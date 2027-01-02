@@ -1918,6 +1918,7 @@ dependencies = [
  "ecad-intent",
  "ecad-library",
  "ecad-mcu",
+ "ecad-measured",
  "ecad-roles",
  "ecad-rules",
  "ecad-schematic",
@@ -1945,12 +1946,14 @@ dependencies = [
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
+ "ecad-roles",
  "ecad-rules",
  "ecad-save",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
+ "ecad-sim",
  "ecad-update",
  "rayon",
 ]
@@ -2006,6 +2009,7 @@ name = "ecad-compute"
 version = "0.2.0"
 dependencies = [
  "rayon",
+ "rustix 1.1.6",
 ]
 
 [[package]]
@@ -2380,6 +2384,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-measured"
+version = "0.2.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "zip",
+]
+
+[[package]]
 name = "ecad-metal"
 version = "0.2.0"
 dependencies = [
@@ -2688,6 +2701,7 @@ dependencies = [
  "ecad-board",
  "ecad-casing",
  "ecad-compute",
+ "ecad-edit",
  "ecad-flex",
  "ecad-geom",
  "ecad-library",

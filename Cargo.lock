@@ -1604,6 +1604,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-metal",
@@ -1796,6 +1797,7 @@ dependencies = [
  "ecad-intent",
  "ecad-library",
  "ecad-mcu",
+ "ecad-measured",
  "ecad-roles",
  "ecad-rules",
  "ecad-schematic",
@@ -1823,12 +1825,14 @@ dependencies = [
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
+ "ecad-roles",
  "ecad-rules",
  "ecad-save",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
+ "ecad-sim",
  "ecad-update",
  "rayon",
 ]
@@ -1969,6 +1973,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-metal",
@@ -2044,6 +2049,7 @@ name = "ecad-compute"
 version = "0.2.0"
 dependencies = [
  "rayon",
+ "rustix 1.1.7",
 ]
 
 [[package]]
@@ -2425,8 +2431,10 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geom",
  "ecad-gerber",
  "ecad-import",
+ "ecad-ltspice",
  "ecad-pads",
  "ecad-pcad",
  "ecad-save",
@@ -2643,6 +2651,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-ltspice"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+]
+
+[[package]]
 name = "ecad-mate"
 version = "0.2.0"
 dependencies = [
@@ -2676,6 +2692,15 @@ dependencies = [
  "num-bigint",
  "sha1",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-measured"
+version = "0.2.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "zip",
 ]
 
 [[package]]
@@ -3257,6 +3282,7 @@ dependencies = [
  "ecad-geom",
  "ecad-ibis",
  "ecad-library",
+ "ecad-measured",
  "ecad-project",
  "ecad-roles",
  "ecad-schematic",
@@ -3306,6 +3332,7 @@ dependencies = [
  "ecad-board",
  "ecad-casing",
  "ecad-compute",
+ "ecad-edit",
  "ecad-flex",
  "ecad-geom",
  "ecad-library",

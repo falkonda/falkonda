@@ -127,10 +127,10 @@ impl App {
                     (sin, cos) = (0.0, 1.0);
                 }
                 // Letters run along the pad, and are never upside down.
-                let mut along = [cos * self.camera.side(), -sin];
+                let mut along = self.camera.way_on_screen([cos, -sin]);
                 if size[1] > size[0] * 1.15 {
                     size.swap(0, 1);
-                    along = [sin * self.camera.side(), cos];
+                    along = self.camera.way_on_screen([sin, cos]);
                 }
                 let along = upright(along);
                 let net = &*connected(short(doc.net_name(p.net)));

@@ -3,10 +3,11 @@
 
 use crate::hash::FastMap;
 use crate::item::{Layers, Net};
+use crate::stack::Stack;
 use crate::world::ItemId;
 use ecad_geom::Rect;
 use ecad_shape::Tree;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Copy, Debug)]
 struct Entry {
@@ -22,8 +23,17 @@ struct Sorted {
     trees: Vec<(Tree, Vec<(ItemId, Layers)>)>,
 }
 
-/// A branch has few items, which are looked at one after another. Those of the board are in
-/// trees, except for the latest.
+/// Items of branches that nobody changes any more.
+#[derive(Debug, Default)]
+struct Block {
+    entries: Vec<Entry>,
+    /// Both are made when they are first asked for, if there are many items.
+    tree: OnceLock<Tree>,
+    nets: OnceLock<FastMap<Net, Vec<u32>>>,
+}
+
+/// The latest items are looked at one after another. Those of the board before them are in trees,
+/// and those of a branch in blocks, which it shares with the branches that were made from it.
 #[derive(Clone, Debug, Default)]
 pub struct Index {
     entries: Vec<Entry>,
@@ -31,10 +41,47 @@ pub struct Index {
     sorted: Option<Arc<Sorted>>,
     /// All sorted items of each net.
     nets: FastMap<Net, Vec<ItemId>>,
+    /// From the first to the latest, for branches only.
+    blocks: Vec<Arc<Block>>,
+    /// What was removed from the blocks.
+    gone: Stack<ItemId, ()>,
 }
 
 /// So many new items are not sorted in yet.
 const FEW: usize = 256;
+/// Blocks with fewer are looked at one after another.
+const MANY: usize = 32;
+/// Each block has at least so many times as much as the one after it, so there are never many.
+const RATIO: usize = 4;
+
+impl Block {
+    /// Calls `f` with each item that touches a box, until it returns false. Gives false if it did.
+    fn visit(&self, near: &Rect, mut f: impl FnMut(&Entry) -> bool) -> bool {
+        if self.entries.len() < MANY {
+            return self.entries.iter().filter(|e| e.bounds.touches(near)).all(f);
+        }
+        let make = || Tree::new(&self.entries.iter().map(|e| e.bounds).collect::<Vec<_>>());
+        let mut go_on = true;
+        self.tree.get_or_init(make).visit(near, |n| {
+            go_on = f(&self.entries[n]);
+            go_on
+        });
+        go_on
+    }
+
+    fn in_net(&self, net: Net) -> impl Iterator<Item = ItemId> + '_ {
+        let make = || {
+            let mut nets: FastMap<Net, Vec<u32>> = FastMap::default();
+            self.entries.iter().enumerate().for_each(|(i, e)| nets.entry(e.net).or_default().push(i as u32));
+            nets
+        };
+        let is_few = self.entries.len() < MANY;
+        let few: &[Entry] = if is_few { &self.entries } else { &[] };
+        let many = (!is_few).then(|| self.nets.get_or_init(make).get(&net)).flatten().into_iter().flatten();
+        let few = few.iter().filter(move |e| e.net == net).map(|e| e.id);
+        few.chain(many.map(|&i| self.entries[i as usize].id))
+    }
+}
 
 impl Index {
     pub fn add(&mut self, id: ItemId, bounds: Rect, layers: Layers, net: Net) {
@@ -44,12 +91,39 @@ impl Index {
     pub fn remove(&mut self, id: ItemId) {
         if let Some(i) = self.entries.iter().rposition(|e| e.id == id) {
             self.entries.swap_remove(i);
+        } else if !self.blocks.is_empty() {
+            self.gone.insert(id, ());
         }
     }
 
-    /// The items that are not in the trees, by age.
+    /// Puts the latest items into a block, so that a copy of this costs next to nothing.
+    pub fn share(&mut self) {
+        debug_assert!(self.sorted.is_none());
+        if !self.entries.is_empty() {
+            let mut top = std::mem::take(&mut self.entries);
+            while let Some(under) = self.blocks.pop_if(|b| b.entries.len() < RATIO * top.len()) {
+                let there = under.entries.iter().filter(|e| !self.gone.has(&e.id));
+                let mut all: Vec<Entry> = there.copied().collect();
+                all.append(&mut top);
+                top = all;
+            }
+            if self.blocks.is_empty() {
+                self.gone = Stack::default();
+            }
+            self.blocks.push(Arc::new(Block { entries: top, ..Block::default() }));
+        }
+        self.gone.share();
+    }
+
+    /// The items that are not in the trees of the board, in no order.
+    pub fn latest(&self) -> impl Iterator<Item = ItemId> + '_ {
+        let blocks = self.blocks.iter().flat_map(|b| &b.entries).map(|e| e.id);
+        blocks.filter(|id| !self.gone.has(id)).chain(self.entries.iter().map(|e| e.id))
+    }
+
+    /// The same by age.
     pub fn added(&self) -> Vec<ItemId> {
-        let mut ids: Vec<ItemId> = self.entries.iter().map(|e| e.id).collect();
+        let mut ids: Vec<ItemId> = self.latest().collect();
         ids.sort_unstable();
         ids
     }
@@ -57,7 +131,8 @@ impl Index {
     /// The items of a net, perhaps with some that were removed.
     pub fn in_net(&self, net: Net) -> impl Iterator<Item = ItemId> + '_ {
         let sorted = self.nets.get(&net).into_iter().flatten().copied();
-        self.entries.iter().filter(move |e| e.net == net).map(|e| e.id).chain(sorted)
+        let blocks = self.blocks.iter().flat_map(move |b| b.in_net(net)).filter(|id| !self.gone.has(id));
+        self.entries.iter().filter(move |e| e.net == net).map(|e| e.id).chain(blocks).chain(sorted)
     }
 
     /// Sorts new items into the trees, if there are many. `find` gives the place of those that
@@ -94,6 +169,10 @@ impl Index {
     /// Calls `f` with each item that touches a box on any of the layers, until it returns
     /// false. Gives false if it did.
     pub fn visit(&self, near: &Rect, layers: Layers, mut f: impl FnMut(ItemId) -> bool) -> bool {
+        let is_gone = |e: &Entry| !e.layers.touch(layers) || self.gone.has(&e.id);
+        if !self.blocks.iter().all(|b| b.visit(near, |e| is_gone(e) || f(e.id))) {
+            return false;
+        }
         for e in &self.entries {
             if e.bounds.touches(near) && e.layers.touch(layers) && !f(e.id) {
                 return false;

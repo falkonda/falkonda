@@ -119,7 +119,8 @@ pub fn find(
             None => by_words.push((c, is_here, entry)),
         }
     }
-    if !query.is_empty() && !found.iter().any(|f| is_command(&f.1)) {
+    // Several words can mean another tool too, not only the one that has them in this order. It comes after.
+    if query.contains(char::is_whitespace) || !query.is_empty() && !found.iter().any(|f| is_command(&f.1)) {
         let fits = sentence(&query, &by_words.iter().map(|w| w.0).collect::<Vec<_>>());
         for ((_, is_here, entry), fit) in by_words.into_iter().zip(fits) {
             if fit > 0 {

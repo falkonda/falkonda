@@ -3,7 +3,7 @@
 
 use super::super::model::Model;
 use super::{HZ, Parts, base, first::START, sleep::Sleep};
-use crate::meter::{Meter, Need};
+use crate::meter::{Meter, Need, Phase};
 
 struct Figures {
     /// The processor with the clocks of all parts off, and what each hertz adds while it works and waits.
@@ -225,16 +225,17 @@ impl Parts {
             Model::H2 => &H2,
         };
         match self.rest.sleep {
-            Sleep::Deep => return Need::flat(f.deep),
+            Sleep::Deep => return Need::flat(f.deep, Phase::Sleeps),
             // Bit 31 takes the power from all but the smallest part.
-            Sleep::Light if self.get(base::POWER + 0x68) >> 31 != 0 => return Need::flat(f.lighter),
-            Sleep::Light => return Need::flat(f.light),
+            Sleep::Light if self.get(base::POWER + 0x68) >> 31 != 0 => return Need::flat(f.lighter, Phase::Naps),
+            Sleep::Light => return Need::flat(f.light, Phase::Naps),
             Sleep::Awake | Sleep::Soon => {}
         }
         let hz = HZ as f64 / f64::from(self.step);
         let parts = f.parts * self.awake_parts();
         let is_on = match self.model() {
-            Model::C3 | Model::S3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
+            // These clocks are on from the start, whether a program has to do with the radio or not.
+            Model::C3 | Model::S3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0 && (self.is_on_air() || self.has_bluetooth()),
             // Its radio doesn't run here.
             Model::H2 => false,
             Model::First => self.own(FIRST_RADIO_CLOCKS) & FIRST_RADIO == FIRST_RADIO,
@@ -242,18 +243,18 @@ impl Parts {
             Model::C6 => self.get(RADIO_CLOCKS) & FRONT != 0 && self.get(RADIO_OFF) & IS_OFF == 0,
         };
         let is_near = self.blue.is_used;
-        let radio = match self.sends_now() {
-            Some(rate) if rate <= 11.0 && rate != 6.0 && rate != 9.0 => f.sends_old,
-            Some(_) => f.sends,
+        let (radio, phase) = match self.sends_now() {
+            Some(rate) if rate <= 11.0 && rate != 6.0 && rate != 9.0 => (f.sends_old, Phase::Sends),
+            Some(_) => (f.sends, Phase::Sends),
             None if is_near && !self.is_on_air() => match self.blue.sends() {
-                None => 0.0,
-                Some(true) => f.near_sends,
-                Some(false) => f.near_hears,
+                None => (0.0, Phase::Works),
+                Some(true) => (f.near_sends, Phase::Sends),
+                Some(false) => (f.near_hears, Phase::Hears),
             },
-            None if is_on => f.hears,
-            None => 0.0,
+            None if is_on => (f.hears, Phase::Hears),
+            None => (0.0, Phase::Works),
         };
         let rest = f.base + parts + radio;
-        Need { works: rest + f.works * hz, waits: rest + f.waits * hz }
+        Need { works: rest + f.works * hz, waits: rest + f.waits * hz, phase }
     }
 }

@@ -561,7 +561,7 @@ impl Pairs {
         let mut pressed = None;
         let mut rest = area;
         let is_busy = self.running.is_some() || self.work.is_some();
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Pairs.name(), if is_busy { say!("Working…") } else { Said::default() }, "close pairs") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(crate::app::Command::Pairs.name()), if is_busy { say!("Working…") } else { Said::default() }, "close pairs") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);

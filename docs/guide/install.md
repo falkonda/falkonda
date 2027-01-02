@@ -97,7 +97,7 @@ about you or your projects.
 
 ## Tell us what is wrong, or what you wish for
 
-This comes with the next version. Press `Ctrl K` and type *report*, or open *Settings*, *About*, *Report a problem*.
+This comes with the version after 0.8.1. Press `Ctrl K` and type *report*, or open *Settings*, *About*, *Report a problem*.
 
 A form opens in the browser with your words, the version and your system in it. Falkonda shows you everything that goes along first, and
 sends nothing itself: you press the button on GitHub. Everybody can read it there, so only add files and pictures that may be seen. You
@@ -131,6 +131,6 @@ Falkonda tries several ways to draw its window by itself. If none works, it says
 | Linux | `~/.local/state/ecad/problem.txt` |
 | Mac | `~/Library/Application Support/ecad/problem.txt`, or a report named Falkonda in the program **Console**, under **Crash Reports** |
 
-With the next version Falkonda also asks whether you would like to report it, and fills in the form for you. Until then
+With the version after 0.8.1 Falkonda also asks whether you would like to report it, and fills in the form for you. Until then
 [send it to us](https://github.com/falkonda/falkonda/issues/new/choose) with a word on what you did. If it names `libxkbcommon-x11.so`, that
 library is missing. On Ubuntu or Debian: `sudo apt install libxkbcommon-x11-0`.

@@ -1,6 +1,7 @@
 //! Shows how a tool is used: a short moving picture under the tools while the pointer rests on
 //! one, with a line of words. Beside the list of a job it shows what the line does. The pictures are drawn here, in the colours of the design.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Command};
 use crate::jobs::Does;
 use crate::theme::{self, Color};
@@ -44,11 +45,11 @@ pub enum Films {
 impl Films {
     pub const ALL: [Films; 3] = [Films::Moving, Films::Still, Films::Off];
 
-    pub fn name(self) -> &'static str {
+    pub fn name(self) -> Said {
         match self {
-            Films::Moving => "Moving",
-            Films::Still => "Still",
-            Films::Off => "Off",
+            Films::Moving => say!("Moving"),
+            Films::Still => say!("Still"),
+            Films::Off => say!("Off"),
         }
     }
 }
@@ -84,7 +85,7 @@ pub(crate) struct Watched {
 
 struct Film {
     seconds: f32,
-    words: String,
+    words: Said,
     draw: fn(&mut Stage),
 }
 
@@ -168,7 +169,7 @@ impl App {
         if self.film_shown() != Some(Does::Run(command)) {
             return false;
         }
-        let head = (command.title(self.doc.as_ref()), self.keys_for(command));
+        let head = (ecad_say::Word(command.title(self.doc.as_ref())), self.keys_for(command));
         self.film_panel(under, Some(head), window)
     }
 
@@ -178,7 +179,7 @@ impl App {
     }
 
     /// To the right of something, or else to its left. Gives `false` if it fits nowhere.
-    fn film_panel(&mut self, by: Area, head: Option<(&str, &str)>, window: Area) -> bool {
+    fn film_panel(&mut self, by: Area, head: Option<(ecad_say::Word, &str)>, window: Area) -> bool {
         const K: f32 = 1.6;
         let Some(film) = self.film_shown().and_then(|d| self.film_of(d)) else { return false };
         let (main, side) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
@@ -320,7 +321,7 @@ impl Stage<'_> {
         self.dot(p, 2.6, theme::GROUND);
     }
 
-    fn words(&mut self, p: At, words: &str, size: f32, color: Color) {
+    fn words(&mut self, p: At, words: impl Say, size: f32, color: Color) {
         let [x, y] = self.at(p);
         let h = 20.0 * self.k;
         let style = text(size * self.k, color).medium();
@@ -346,14 +347,14 @@ impl Stage<'_> {
     }
 
     /// A key that is pressed at a time.
-    fn key(&mut self, p: At, keys: &str, at: f32) {
+    fn key(&mut self, p: At, keys: impl Say, at: f32) {
         let near = self.since(at - 0.25, 0.2) - self.since(at + 0.7, 0.3);
         if near <= 0.0 {
             return;
         }
         let k = self.k;
         let style = text(11.0 * k, theme::INK.fade(near)).semibold();
-        let w = self.ui.width(keys, style) / k + 12.0;
+        let w = self.ui.width(&keys, style) / k + 12.0;
         let down = if (at..at + 0.18).contains(&self.t) { 1.5 } else { 0.0 };
         let (a, b) = ([p[0] - w / 2.0, p[1] - 9.0], [p[0] + w / 2.0, p[1] + 9.0]);
         self.field([a[0], a[1] + 2.0], [b[0], b[1] + 2.0], 3.0, theme::CONTROL.fade(near));
@@ -457,40 +458,40 @@ impl Stage<'_> {
 
 fn film(does: Does, turn: &str) -> Option<Film> {
     let of_job =
-        |(seconds, words, draw): (f32, &str, _)| Film { seconds, words: words.to_owned(), draw };
+        |(seconds, words, draw): (f32, &'static str, _)| Film { seconds, words: Said::known(words), draw };
     let Does::Run(command) = does else { return jobs::film(does).map(of_job) };
-    let (seconds, words, draw): (f32, &str, fn(&mut Stage)) = match command {
+    let (seconds, words, draw): (f32, Said, fn(&mut Stage)) = match command {
         Command::Pointer => {
             let words = match turn {
-                "" => "Drag a part to move it.".to_owned(),
-                turn => format!("Drag a part to move it. {turn} turns it."),
+                "" => say!("Drag a part to move it."),
+                turn => say!("Drag a part to move it. {turn} turns it."),
             };
             return Some(Film { seconds: 4.0, words, draw: moving });
         }
-        Command::Track => (4.5, "Click a pad, then where it goes. V changes sides.", track),
-        Command::Lengths => (3.4, "Drag along a track to make it longer.", lengths),
-        Command::Stroke => (4.6, "Draw roughly from chip to chip. Tracks follow.", stroke),
-        Command::Fanout => (3.6, "Click a chip. Each pad gets its own way out.", ways_out),
-        Command::Pattern => (4.0, "Click one of them. Pull, and the ring follows your hand.", pattern),
-        Command::Rows => (3.2, "Click a track. Vias on both sides keep its waves in.", rows),
-        Command::Outline => (3.0, "Pull it open, or type its size.", outline),
-        Command::Zone => (3.0, "Enter fills the board with copper, or click corners.", zone),
-        Command::Line => (4.2, "Click each corner, double click to end.", lines),
-        Command::Arc => (4.0, "Click both ends, then where it goes through.", arc),
-        Command::Rectangle => (3.0, "Click a corner, then the one across.", rectangle),
-        Command::Circle => (3.0, "Click the middle, then the edge.", circle),
-        Command::Polygon => (4.2, "Click each corner, double click to fill it.", polygon),
-        Command::Measure => (4.0, "Click both ends, then where the line goes.", size),
-        Command::Note => (4.0, "Click what it is about, then where the words go.", note),
-        Command::KeepOut => (3.4, "Pull it open. Copper stays out of it.", keep_out),
-        Command::BoardText => (3.5, "Click where it goes, then type.", board_text),
-        Command::Part => (3.7, "Type what you need, then click where it goes.", part),
-        Command::Power => (2.8, "Pick a supply or ground, then click a pin.", power),
-        Command::Wire => (3.2, "Click a pin, then the pin it goes to.", wire),
-        Command::Bus => (4.0, "Click along it. One thick line for many wires.", bus),
-        Command::Label => (4.6, "Wires with the same name are joined, without a line.", label),
-        Command::Unused => (2.4, "Click a pin that stays open on purpose.", unused),
-        Command::Text => (3.5, "Click where it goes, then type.", page_text),
+        Command::Track => (4.5, say!("Click a pad, then where it goes. V changes sides."), track),
+        Command::Lengths => (3.4, say!("Drag along a track to make it longer."), lengths),
+        Command::Stroke => (4.6, say!("Draw roughly from chip to chip. Tracks follow."), stroke),
+        Command::Fanout => (3.6, say!("Click a chip. Each pad gets its own way out."), ways_out),
+        Command::Pattern => (4.0, say!("Click one of them. Pull, and the ring follows your hand."), pattern),
+        Command::Rows => (3.2, say!("Click a track. Vias on both sides keep its waves in."), rows),
+        Command::Outline => (3.0, say!("Pull it open, or type its size."), outline),
+        Command::Zone => (3.0, say!("Enter fills the board with copper, or click corners."), zone),
+        Command::Line => (4.2, say!("Click each corner, double click to end."), lines),
+        Command::Arc => (4.0, say!("Click both ends, then where it goes through."), arc),
+        Command::Rectangle => (3.0, say!("Click a corner, then the one across."), rectangle),
+        Command::Circle => (3.0, say!("Click the middle, then the edge."), circle),
+        Command::Polygon => (4.2, say!("Click each corner, double click to fill it."), polygon),
+        Command::Measure => (4.0, say!("Click both ends, then where the line goes."), size),
+        Command::Note => (4.0, say!("Click what it is about, then where the words go."), note),
+        Command::KeepOut => (3.4, say!("Pull it open. Copper stays out of it."), keep_out),
+        Command::BoardText => (3.5, say!("Click where it goes, then type."), board_text),
+        Command::Part => (3.7, say!("Type what you need, then click where it goes."), part),
+        Command::Power => (2.8, say!("Pick a supply or ground, then click a pin."), power),
+        Command::Wire => (3.2, say!("Click a pin, then the pin it goes to."), wire),
+        Command::Bus => (4.0, say!("Click along it. One thick line for many wires."), bus),
+        Command::Label => (4.6, say!("Wires with the same name are joined, without a line."), label),
+        Command::Unused => (2.4, say!("Click a pin that stays open on purpose."), unused),
+        Command::Text => (3.5, say!("Click where it goes, then type."), page_text),
         _ => return jobs::film(does).map(of_job),
     };
     Some(Film { seconds, words: words.to_owned(), draw })
@@ -704,7 +705,7 @@ fn zone(s: &mut Stage) {
         s.line(&ends, 2.6, front.fade(0.75 * filled));
     }
     s.pad(ground, front);
-    s.key([96.0, 72.0], "Enter", 1.0);
+    s.key([96.0, 72.0], say!("Enter"), 1.0);
 }
 
 fn pattern(s: &mut Stage) {
@@ -788,7 +789,7 @@ fn size(s: &mut Stage) {
             s.line(&[[end[0], end[1] - 3.0], [end[0], y - 4.0]], 1.0, ink);
         }
         arrows(s, [a[0], y], [b[0], y], ink);
-        s.words([54.0, y - 8.0], "38 mm", 11.0, ink);
+        s.words([54.0, y - 8.0], say!("38 mm"), 11.0, ink);
     }
     s.hand(&way, &[0.7, 1.7, 2.9]);
 }
@@ -807,7 +808,7 @@ fn note(s: &mut Stage) {
         let typed = s.typed("Gets hot", 2.0).to_owned();
         s.words([to[0] + 4.0, to[1]], &typed, 12.0, ink);
     }
-    s.key([96.0, 56.0], "Enter", 3.1);
+    s.key([96.0, 56.0], say!("Enter"), 3.1);
     s.hand(&way, &[0.7, 1.7]);
 }
 
@@ -916,26 +917,26 @@ fn polygon(s: &mut Stage) {
     s.hand(&way, &[0.7, 1.5, 2.3, 3.1, 3.3]);
 }
 
-fn write(s: &mut Stage, words: &str, color: Color) {
+fn write(s: &mut Stage, words: impl Say, color: Color) {
     let p = [36.0, 34.0];
     let way = [(0.1, [90.0, 84.0]), (0.7, p), (1.0, p), (1.4, [104.0, 76.0])];
     if s.t > 0.8 {
-        let typed = s.typed(words, 1.3).to_owned();
+        let typed = s.typed(words.english(), 1.3).to_owned();
         s.words(p, &typed, 17.0, color);
         if s.t < 2.6 {
-            s.typing([30.0, 52.0], 76.0, words, 1.3);
+            s.typing([30.0, 52.0], 76.0, words.english(), 1.3);
         }
     }
-    s.key([68.0, 80.0], "Enter", 2.5);
+    s.key([68.0, 80.0], say!("Enter"), 2.5);
     s.hand(&way, &[0.8]);
 }
 
 fn board_text(s: &mut Stage) {
-    write(s, "Made by me", layer(Layer::F_SILK));
+    write(s, say!("Made by me"), layer(Layer::F_SILK));
 }
 
 fn page_text(s: &mut Stage) {
-    write(s, "Set to 5 V", ink(Ink::Note));
+    write(s, say!("Set to 5 V"), ink(Ink::Note));
 }
 
 fn part(s: &mut Stage) {
@@ -947,7 +948,7 @@ fn part(s: &mut Stage) {
             s.field([18.0, 37.0], [118.0, 53.0], 2.0, theme::PRESSED);
             s.words([24.0, 45.0], "LED", 11.0, theme::TEXT);
         }
-        s.key([98.0, 76.0], "Enter", 1.35);
+        s.key([98.0, 76.0], say!("Enter"), 1.35);
         return;
     }
     s.led(on_way(&way, s.t));

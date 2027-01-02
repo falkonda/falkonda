@@ -63,10 +63,11 @@ impl Joints {
             self.known.borrow_mut().insert(net, all.clone());
             all
         });
-        let (gone, new) = world.changes(node);
-        let gone: HashSet<ItemId> = gone.into_iter().collect();
-        let stays = old.iter().filter(|(id, _)| !gone.contains(id)).cloned();
-        let new = new.into_iter().filter(|&id| world.item(id).net == net).collect();
+        if node == ROOT {
+            return (*old).clone();
+        }
+        let stays = old.iter().filter(|(id, _)| !world.is_hidden(node, *id)).cloned();
+        let new = world.new_in_net(node, net);
         stays.chain(look_up(new)).collect()
     }
 

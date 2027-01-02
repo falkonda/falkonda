@@ -2,7 +2,9 @@
 //! says what is not finished yet, and [`files`] gives what a factory needs.
 
 mod build;
+mod columns;
 mod create;
+mod distances;
 mod doubts;
 mod factories;
 mod facts;
@@ -26,7 +28,9 @@ mod suits;
 mod trim;
 
 pub use build::{Built, How, Wish, build, build_with, complete};
+pub use columns::{columns, field_names, set_columns};
 pub use create::{create, home};
+pub use distances::{Distance, distances, distances_of, told_of_distances};
 pub use doubts::{About, Doubt, count_open, doubts, left_out};
 pub use factories::{FACTORIES, Factory, Film, Sort, Verdict};
 pub use facts::{Facts, Warmth};
@@ -41,7 +45,7 @@ pub use pools::{add_supply_areas, told_supply_areas};
 pub use quiet::add_emi_filter;
 pub use ready::{Ready, is_open, marked, ready, titled, with_open_edge};
 pub use spread::{HEAT, add_heat_areas};
-pub use sizes::{ALL_NETS, Limit, NetClass, Size, Sizes, amps, too_large, why, why_limit};
+pub use sizes::{ALL_NETS, Limit, NetClass, Size, Sizes, amps, read_color, too_large, why, why_limit};
 pub use smaller::Swap;
 pub use suits::{Point, Suits, suits};
 pub use holes::widen_holes;

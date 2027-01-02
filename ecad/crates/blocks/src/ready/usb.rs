@@ -19,7 +19,7 @@ pub fn usb_c(ask: UsbC) -> Ready {
         true => (
             "Connector:USB_C_Receptacle_USB2.0_16P",
             "USB-C 16P",
-            "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
+            "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12",
             -8,
             18,
         ),
@@ -70,7 +70,7 @@ pub fn usb_c(ask: UsbC) -> Ready {
     d.ground((92, top + 8));
     d.ground_flag = vec![(34, y + ground), (24, y + ground)];
     d.flag((82, top));
-    d.ports.push(("VBUS", Shape::Output, (102, top), true));
+    d.ports.push(("VBUS".into(), Shape::Output, (102, top), true));
 
     if ask.data {
         // Both rows of the connector have the data pins, as it can be plugged in either way.
@@ -92,8 +92,8 @@ pub fn usb_c(ask: UsbC) -> Ready {
         d.wire(&[(72, y + 12), (72, y + 8), (86, y + 8), (86, top)]);
         d.wire(&[(76, y + 16), (102, y + 16)]);
         d.wire(&[(76, y + 18), (102, y + 18)]);
-        d.ports.push(("USB_D-", Shape::Bidirectional, (102, y + 16), true));
-        d.ports.push(("USB_D+", Shape::Bidirectional, (102, y + 18), true));
+        d.ports.push(("USB_D-".into(), Shape::Bidirectional, (102, y + 16), true));
+        d.ports.push(("USB_D+".into(), Shape::Bidirectional, (102, y + 18), true));
         d.crosses = vec![(52, y + 10), (52, y + 12)];
     }
 

@@ -30,6 +30,7 @@ const STEP: f32 = 18.0;
 const MOST: usize = 5;
 /// A row of a factory or a file.
 const SMALL_ROW: f32 = 22.0;
+const MOST_FIELDS: usize = 12;
 /// For a button at the end of a row.
 const BUTTON: f32 = 60.0;
 
@@ -48,6 +49,9 @@ struct Order {
     suits: Result<Vec<Suits>, String>,
     /// The one whose limits the board has, or else the first that can make it.
     best: &'static str,
+    /// Fields of the parts, and those that are further columns of the list of positions.
+    fields: Vec<String>,
+    columns: Vec<String>,
 }
 
 /// The page with the files for the board house.
@@ -55,9 +59,11 @@ pub struct Making {
     folder: PathBuf,
     order: Option<Order>,
     looking: Option<Receiver<Order>>,
-    writing: Option<Receiver<Result<(), String>>>,
+    writing: Option<Receiver<Result<(), ecad_say::Said>>>,
     /// They are on the disk.
     written: bool,
+    /// The design had changes, and is saved with them.
+    saved: bool,
     /// The factory that a person opened, or none if all were closed.
     opened: Option<Option<&'static str>>,
 }
@@ -97,6 +103,8 @@ fn order(board: &Board, name: &str, old: bool) -> Order {
         files,
         suits,
         best,
+        fields: ecad_finish::field_names(board),
+        columns: ecad_finish::columns(board),
     }
 }
 
@@ -165,7 +173,7 @@ impl App {
         let folder = doc.path.parent().map_or(PathBuf::new(), |p| p.join(FOLDER));
         self.palette = None;
         let (order, looking, writing) = (None, None, None);
-        self.making = Some(Making { folder, order, looking, writing, written: false, opened: None });
+        self.making = Some(Making { folder, order, looking, writing, written: false, saved: false, opened: None });
     }
 
     /// Works out in the background what belongs on the page, once the copper is as it will be.
@@ -228,7 +236,7 @@ impl App {
         let (files, folder) = (std::mem::take(&mut order.files), making.folder.clone());
         order.files = files
             .iter()
-            .map(|f| Output { name: f.name.clone(), about: f.about, bytes: Vec::new() })
+            .map(|f| Output { name: f.name.clone(), about: f.about.clone(), bytes: Vec::new() })
             .collect();
         let (send, writing) = channel();
         let wake = self.wake.clone();
@@ -275,11 +283,16 @@ impl App {
         }
         if let Some(done) = making.writing.as_ref().and_then(answered) {
             making.writing = None;
-            let done = done.unwrap_or_else(|| Err(FAULT.to_owned()));
+            let done = done.unwrap_or_else(|| Err(FAULT.into()));
             if let Err(e) = done {
-                return self.tell(format!("The files could not be written: {e}"), true);
+                return self.tell(ecad_say::say!("The files could not be written: {e}"), true);
             }
             making.written = true;
+            // A design that is lost while its files are ordered can't be mended any more.
+            if self.is_unsaved() {
+                self.save(None);
+                making.saved = !self.is_unsaved();
+            }
             self.made = self.doc.as_ref().map(|d| Arc::downgrade(&d.board));
             self.unsettle();
         }
@@ -325,7 +338,11 @@ impl App {
             14.0 + 2.0 * SMALL_ROW + suits.len() as f32 * SMALL_ROW + points
         };
         let told_height = told.iter().map(|t| t.height).sum::<f32>().max(ROW);
-        let lists = told_height + makers + 14.0 + files.len().max(1) as f32 * SMALL_ROW;
+        // At most as many fields as somebody would look through.
+        let fields: Vec<&String> = order.map_or(Vec::new(), |o| o.fields.iter().take(MOST_FIELDS).collect());
+        let columns = order.map_or(&[][..], |o| &o.columns);
+        let more = if fields.is_empty() { 0.0 } else { 14.0 + SMALL_ROW + fields.len().div_ceil(2) as f32 * ROW };
+        let lists = told_height + makers + 14.0 + files.len().max(1) as f32 * SMALL_ROW + more;
         let pressing = order.and_then(|o| o.pressing.as_deref()).unwrap_or("");
         let small = text(theme::SMALL, theme::QUIET);
         let pressing = self.ui.wrapped(pressing, w - 48.0, MOST, small);
@@ -339,7 +356,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Make.name(), head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Make.name()), head);
         let is_filling = making.looking.is_none();
         let wait =
             if is_filling { "Filling the copper areas…" } else { "Looking at the board…" };
@@ -351,7 +368,7 @@ impl App {
         rest.cut_top(14.0);
 
         let (mut show, mut fill) = (None, false);
-        let mut press = None;
+        let (mut press, mut column) = (None, None);
         let light = self.ui.light;
         self.ui.scrolled("making", rest.cut_top(shown), |ui, inside| {
             // Beside the bar that shows how far down one is.
@@ -421,9 +438,22 @@ impl App {
             rest.cut_top(14.0);
             for f in files {
                 let mut row = rest.cut_top(SMALL_ROW);
-                let room = ui.width(f.about, small) + 12.0;
-                ui.text(row.cut_right(room), Side::Right, f.about, small);
+                let room = ui.width(&f.about, small) + 12.0;
+                ui.text(row.cut_right(room), Side::Right, &f.about, small);
                 ui.text(row, Side::Left, &f.name, body);
+            }
+            if !fields.is_empty() {
+                rest.cut_top(14.0);
+                ui.text(rest.cut_top(SMALL_ROW), Side::Left, "Also as columns in the list of positions", quiet.semibold());
+            }
+            for pair in fields.chunks(2) {
+                let mut row = rest.cut_top(ROW);
+                for name in pair {
+                    let place = row.cut_left(rest.w / 2.0);
+                    if ui.check(&format!("column {name}"), place, name, columns.contains(name)) {
+                        column = Some((*name).clone());
+                    }
+                }
             }
             lists
         });
@@ -433,7 +463,8 @@ impl App {
         rest.cut_top(10.0);
         let place = rest.cut_top(20.0);
         let words = if making.written { "They are in" } else { "They go to" };
-        let words = format!("{words} the folder “{FOLDER}” next to the board");
+        let saved = if making.saved { ". Your design is saved too" } else { "" };
+        let words = format!("{words} the folder “{FOLDER}” next to the board{saved}");
         self.ui.text(place, Side::Left, &words, small);
         let words = "Some kinds of mistakes are not checked yet";
         let faint = text(theme::SMALL, theme::FAINT);
@@ -475,6 +506,16 @@ impl App {
             if go && ready {
                 self.write_files(&mut making);
             }
+        }
+        if let (Some(name), Some(o), Some(doc)) = (column, &mut making.order, &self.doc) {
+            match o.columns.iter().position(|c| *c == name) {
+                Some(i) => _ = o.columns.remove(i),
+                None => o.columns.push(name),
+            }
+            if let Err(e) = ecad_finish::set_columns(&doc.path, &o.columns) {
+                self.tell(format!("The project file could not be written: {e}"), true);
+            }
+            (making.looking, making.written) = (self.look_at_order(), false);
         }
         if let Some(nodes) = show {
             let targets = self.doc.as_ref().map(|d| d.targets_of(&nodes));

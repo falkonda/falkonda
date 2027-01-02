@@ -2,6 +2,7 @@
 
 use crate::document::{Document, LayerRow, Target};
 use crate::facts::Unit;
+use crate::cuts;
 use crate::keep;
 use crate::measure;
 use crate::pages::{Owner, Pages, What};
@@ -9,6 +10,7 @@ use crate::drops;
 use crate::printed;
 use ecad_arrange::{FIELD, names};
 use ecad_board::{DimensionKind, EditError, Footprint, Keepout, Layer, NetId, Text, Units, Zone};
+use ecad_draft::Slot;
 use ecad_edit::values::{format_angle, quoted, set_value};
 use ecad_geom::{Angle, Nm, Pt, format_mm, pt};
 use ecad_scene::{Source, Surface};
@@ -26,9 +28,15 @@ pub enum Setting {
     /// The words of a text or label.
     Words,
     SheetName,
+    /// The number of a sheet. Others make room.
+    Page,
     X,
     Y,
     Angle,
+    /// How far a 3D model without a part stands over the board, and how it is turned around x and y.
+    Rise,
+    TurnX,
+    TurnY,
     Width,
     /// Of letters.
     Size,
@@ -46,6 +54,8 @@ pub enum Setting {
     OnBoard,
     /// Whether tracks get wider at a pad or via.
     Teardrop,
+    /// Whether a track ends square.
+    SquareEnds,
     /// Where a person wants a part.
     Place,
     /// Whether the name of a part is on the board.
@@ -118,8 +128,10 @@ impl Setting {
             Setting::Field(name) => name,
             Setting::Words => "text",
             Setting::SheetName => "name of the sheet",
+            Setting::Page => "page number",
             Setting::X | Setting::Y => "position",
-            Setting::Angle => "rotation",
+            Setting::Angle | Setting::TurnX | Setting::TurnY => "rotation",
+            Setting::Rise => "height",
             Setting::Width => "width",
             Setting::Size => "size",
             Setting::Diameter => "diameter",
@@ -133,6 +145,7 @@ impl Setting {
             Setting::Fitted | Setting::InPartsList | Setting::OnBoard => "use",
             Setting::Place => "place",
             Setting::Teardrop => "teardrops",
+            Setting::SquareEnds => "ends of the track",
             Setting::Printed => "printed name",
             Setting::AreaName => "name of the area",
             Setting::OnLayer(_) => "layers",
@@ -164,7 +177,7 @@ impl Setting {
     /// Whether it can only be on or off.
     pub(crate) fn is_tick(&self) -> bool {
         use Setting::*;
-        matches!(self, Fitted | InPartsList | OnBoard | Teardrop | OnLayer(_) | Forbids(_))
+        matches!(self, Fitted | InPartsList | OnBoard | Teardrop | SquareEnds | OnLayer(_) | Forbids(_))
     }
 }
 
@@ -177,6 +190,17 @@ impl Document {
         }
         match t {
             Target::Net(_) => Vec::new(),
+            Target::Part(f) if self.slot(f).is_some() => {
+                rows([("Width", Width), (cuts::PLATED, Net), ("X", X), ("Y", Y), ("Rotation", Angle)])
+            }
+            Target::Part(f) if self.model3d(f).is_some() => rows([
+                ("Over the board", Rise),
+                ("Rotation X", TurnX),
+                ("Rotation Y", TurnY),
+                ("X", X),
+                ("Y", Y),
+                ("Rotation", Angle),
+            ]),
             Target::Part(_) => rows([
                 (TITLE, Reference),
                 ("Value", Value),
@@ -189,7 +213,12 @@ impl Document {
                 ("Fitted", Fitted),
             ]),
             Target::Item(i) => match self.item(i).source {
-                Source::Track(_) => rows([(TITLE, Layer), ("Width", Width)]),
+                Source::Track(_) => {
+                    let mut all = rows([(TITLE, Layer), ("Width", Width)]);
+                    let ends = self.has_square_ends(self.node(t));
+                    all.extend(ends.map(|_| (cuts::ENDS.to_owned(), SquareEnds)));
+                    all
+                }
                 source @ Source::Via(_) => {
                     let mut all = rows([("Diameter", Diameter), ("Hole", Hole), ("X", X), ("Y", Y)]);
                     all.extend(self.has_drops(source).then(|| (drops::ROW.to_owned(), Teardrop)));
@@ -274,7 +303,7 @@ impl Document {
                 all.extend(own.map(|f| (f.name.clone(), Field(f.name.clone()))));
                 all
             }
-            Meant::Whole(Owner::Sheet(_)) => rows([(TITLE, SheetName)]),
+            Meant::Whole(Owner::Sheet(_)) => rows([(TITLE, SheetName), ("Page", Page)]),
             Meant::Whole(Owner::Label(i)) => match page.labels[i as usize].kind {
                 LabelKind::Local => rows([(TITLE, Words)]),
                 _ => rows([(TITLE, Words), ("Shape", Shape)]),
@@ -370,6 +399,11 @@ impl Document {
                     Setting::Field(_) => Some(f.lib_id.clone()),
                     Setting::X | Setting::Y => place(f.transform.translate),
                     Setting::Angle => Some(format_angle(f.transform.rotate)),
+                    Setting::Rise => length((ecad_space::Loose::of(b, f)?.rise * 1e6).round() as Nm),
+                    Setting::TurnX => Some(format_angle(Angle(ecad_space::Loose::of(b, f)?.turn[0]))),
+                    Setting::TurnY => Some(format_angle(Angle(ecad_space::Loose::of(b, f)?.turn[1]))),
+                    Setting::Width => length(Slot::of(b, f)?.width),
+                    Setting::Net => Some(self.plated(&Slot::of(b, f)?)),
                     Setting::Place => Some(keep::field_of(f).to_owned()),
                     Setting::Printed => Some(printed::choice_of(f.field(names::FIELD)).to_owned()),
                     Setting::Fitted => {
@@ -384,6 +418,9 @@ impl Document {
         if *s == Setting::Teardrop {
             let is_on = ecad_teardrop::switch::is_on(&b.doc, self.node(t));
             return Some(if is_on { "yes" } else { "no" }.to_owned());
+        }
+        if *s == Setting::SquareEnds {
+            return Some(if self.has_square_ends(self.node(t))? { "yes" } else { "no" }.to_owned());
         }
         let words = |t: &Text| match s {
             Setting::Words => Some(t.text.clone()),
@@ -475,6 +512,7 @@ impl Document {
                     _ => None,
                 }
             }
+            (Owner::Sheet(_), Setting::Page) => Some(pages.design.sheets[pages.below(o)?].number.clone()),
             (Owner::Sheet(i), Setting::SheetName) => Some(page.sheets[i as usize].name.clone()),
             (Owner::Label(i), Setting::Shape) => {
                 Some(shape_name(page.labels[i as usize].shape).to_owned())
@@ -686,6 +724,18 @@ impl Document {
         if let Setting::OnLayer(l) = *s {
             return self.put_on_layer(targets, l, new.on, label);
         }
+        if *s == Setting::SquareEnds {
+            return self.set_ends(targets, new.on, label);
+        }
+        if matches!(s, Setting::Rise | Setting::TurnX | Setting::TurnY) {
+            let value = if *s == Setting::Rise { f64::from(new.length) / 1e6 } else { new.angle };
+            return self.set_loose(targets, s, value, label);
+        }
+        let is_slot = |t: &Target| matches!(*t, Target::Part(f) if self.slot(f).is_some());
+        if matches!(s, Setting::Width | Setting::Net) && targets.iter().any(is_slot) {
+            let is_width = *s == Setting::Width;
+            return self.set_slot(targets, is_width.then_some(new.length), (!is_width).then_some(&new.text), label);
+        }
         let mut todo = Vec::new();
         for &t in targets {
             let (mut node, mut at) = (self.node(t), pt(0, 0));
@@ -814,6 +864,15 @@ impl Document {
         label: &str,
     ) -> Result<(), EditError> {
         let Some(pages) = &self.pages else { return Ok(()) };
+        if *s == Setting::Page {
+            let one = targets.iter().find_map(|&t| match self.meant(pages, t) {
+                Meant::Whole(o) | Meant::Field(o, _) => pages.below(o),
+                _ => None,
+            });
+            let Some(sheet) = one else { return Ok(()) };
+            let order = pages.design.sheets_with(sheet, new.text.parse().unwrap_or(2).max(2));
+            return self.order_sheets(&order, label).map(|_| ());
+        }
         let page = pages.page();
         let path = pages.path().to_owned();
         let mut todo: Vec<(NodeId, Pt, bool)> = Vec::new();
@@ -869,7 +928,7 @@ impl Document {
                     {
                         e.set_text(node, &new.text)?;
                     }
-                    Setting::Words => e.set_text(node, &escape_net_name(&new.text))?,
+                    Setting::Words => e.set_text(node, &escape_net_name(&crate::drawing::named(&new.text)))?,
                     Setting::SheetName => {
                         let old = e.page().sheets.iter().find(|s| s.node == node);
                         let name = old.and_then(|s| {
@@ -1010,8 +1069,8 @@ impl New {
     fn read(doc: &Document, s: &Setting, text: &str, unit: Unit) -> Result<New, String> {
         let mut new = New::default();
         let least = match s {
-            Setting::X | Setting::Y => Nm::MIN,
-            Setting::Width if !doc.selection.iter().any(|t| is_track(doc, *t)) => 0,
+            Setting::X | Setting::Y | Setting::Rise => Nm::MIN,
+            Setting::Width if !doc.selection.iter().any(|t| is_track(doc, *t) || matches!(t, Target::Part(_))) => 0,
             Setting::Clearance => 0,
             _ => 1,
         };
@@ -1046,7 +1105,7 @@ impl New {
                     return Err("This needs some text. Press Del to delete it".to_owned());
                 }
             }
-            Setting::X | Setting::Y | Setting::Width | Setting::Clearance | Setting::Thinnest => {
+            Setting::X | Setting::Y | Setting::Rise | Setting::Width | Setting::Clearance | Setting::Thinnest => {
                 new.length = length(text)?;
             }
             Setting::Diameter | Setting::Hole => {
@@ -1069,9 +1128,13 @@ impl New {
                 let x = parts.next().unwrap_or(Ok(0))?;
                 new.size = pt(x, parts.next().unwrap_or(Ok(x))?);
             }
-            Setting::Angle => {
+            Setting::Angle | Setting::TurnX | Setting::TurnY => {
                 let wrong = || format!("“{}” is not an angle", text.trim());
                 new.angle = measure::angle(text).ok_or_else(wrong)?;
+            }
+            Setting::Page => {
+                let number: Option<u32> = text.trim().parse().ok().filter(|n| *n > 1);
+                new.text = number.ok_or("The number of the page is 2 or more, as the top sheet is page 1")?.to_string();
             }
             Setting::Priority => {
                 let number: Option<u32> = text.trim().parse().ok();
@@ -1098,6 +1161,7 @@ impl New {
             | Setting::InPartsList
             | Setting::OnBoard
             | Setting::Teardrop
+            | Setting::SquareEnds
             | Setting::OnLayer(_)
             | Setting::Forbids(_) => new.on = text == "yes",
         }

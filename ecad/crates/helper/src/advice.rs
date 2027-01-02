@@ -84,6 +84,24 @@ impl Helper {
                 s.value = Some(1e-6);
             }
         }
+        // A charge pump never works without its capacitor, and the DRV8833 has its values in its data sheet.
+        for s in &mut all {
+            let chip = &view.chips[s.chip];
+            let name = chip.pins[s.pin].short.as_str();
+            if s.kind != Kind::Capacitor {
+                continue;
+            }
+            if name == "VCP" && s.why.is_some() {
+                s.sure = s.sure.max(0.9);
+            }
+            if chip.name.starts_with("DRV8833") && s.far == Far::Ground {
+                match name {
+                    "VINT" => s.value = Some(2.2e-6),
+                    "VM" => s.value = Some(1e-5),
+                    _ => {}
+                }
+            }
+        }
         all.retain(|s| s.sure >= WORTH);
         all.retain(|s| s.sure >= LIKELY || s.why.is_some());
         all.sort_by(|a, b| b.sure.total_cmp(&a.sure));
@@ -99,6 +117,10 @@ impl Helper {
             let on_supply = pin.net.is_some_and(|n| view.kinds[n] == NetKind::Supply);
             // One design with nothing else to back it proves nothing.
             if s.proof.of < 2 && s.why.is_none() && !on_supply {
+                continue;
+            }
+            // Without a resistor there it goes to ground at once, as `ground_pins` draws it.
+            if pin.returns && pin.net.is_none_or(|n| n >= nets.all.len()) {
                 continue;
             }
             if pin.crossed || pin.kind == PinKind::NoConnect || !there.is_missing(&view, &s) {
@@ -262,6 +284,12 @@ impl There {
         let pin = &chip.pins[s.pin];
         // Pins on no net at all are told apart by where they are.
         let near = pin.net.unwrap_or(view.kinds.len() + s.chip * 10_000 + s.pin);
+        // Between two pins of the chip it is known by both, whatever their nets are for.
+        if let Some(far) = other_pin(view, s).and_then(|p| chip.pins[p].net)
+            && view.supports.iter().any(|o| o.kind == s.kind && (o.nets == [near, far] || o.nets == [far, near]))
+        {
+            return false;
+        }
         if view.kinds.get(near) == Some(&NetKind::Supply) {
             let left = self.supplies.entry((near, is_large(s.value))).or_default();
             let is_missing = *left == 0;

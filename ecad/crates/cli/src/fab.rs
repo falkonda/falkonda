@@ -9,12 +9,24 @@ use std::process::ExitCode;
 /// Writes everything a board house needs into `folder`.
 pub fn run(board: &str, folder: &str, options: &[&str]) -> Outcome {
     let (variant, options) = crate::variants::taken(options)?;
-    let from_origin = match options[..] {
-        [] => false,
-        ["--drill-origin"] => true,
-        _ => return Err(format!("unknown options: {}", options.join(" ")).into()),
-    };
     let path = Path::new(board);
+    let mut from_origin = false;
+    let mut rest = options.iter();
+    while let Some(o) = rest.next() {
+        match *o {
+            "--drill-origin" => from_origin = true,
+            "--columns" => {
+                let names = rest.next().ok_or("--columns needs names of fields, such as MPN,Tolerance, or none")?;
+                let all: Vec<String> = names.split(',').map(|n| n.trim().to_owned()).filter(|n| !n.is_empty() && n != "none").collect();
+                let known = ecad_finish::field_names(&crate::variants::board(path, variant)?);
+                if let Some(n) = all.iter().find(|n| !known.contains(n)) {
+                    return Err(format!("no part has a field {n}. There are: {}", known.join(", ")).into());
+                }
+                ecad_finish::set_columns(path, &all)?;
+            }
+            _ => return Err(format!("unknown option: {o}").into()),
+        }
+    }
     let mut board = crate::variants::board(path, variant)?;
     ecad_connect::settle_nets(&mut board);
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -26,7 +38,12 @@ pub fn run(board: &str, folder: &str, options: &[&str]) -> Outcome {
     files.extend(excellon(&job, &ExcellonOptions { origin, ..ExcellonOptions::default() }));
     files.push(test_points(&job, origin));
     files.push(ecad_exchange::ipc2581(&job));
-    files.extend(assembly(&job, origin).into_iter().flat_map(|a| [a.places, a.parts]));
+    let put_on = assembly(&job, origin, &ecad_finish::columns(&board));
+    let jlc = put_on.iter().find_map(|a| a.jlc.clone());
+    files.extend(put_on.into_iter().flat_map(|a| {
+        let both = a.jlc.into_iter().flat_map(|j| [j.parts, j.places]);
+        [a.places, a.parts].into_iter().chain(both)
+    }));
     std::fs::create_dir_all(folder)?;
     let mut all: Vec<(String, Vec<u8>, &str)> = files.into_iter().map(|f| (f.name, f.text.into(), "")).collect();
     let zip = ecad_finish::archive(&job, origin);
@@ -42,6 +59,9 @@ pub fn run(board: &str, folder: &str, options: &[&str]) -> Outcome {
     all.iter().for_each(|f| println!("{}{}", f.0, f.2));
     if let Some(says) = ecad_stackup::Pressing::of(&board).says_with_price() {
         println!("{says}");
+    }
+    if let Some(jlc) = jlc {
+        tell_jlcpcb(&jlc);
     }
     let doubts = ecad_finish::doubts(&board, false);
     tell(&doubts);
@@ -84,4 +104,17 @@ pub fn tell_unordered(board: &ecad_board::Board) {
     let names = all[..all.len() - more].join(", ");
     let more = if more > 0 { format!(" and {more} more") } else { String::new() };
     eprintln!("No order number in the list of parts: {names}{more}. The field MPN is the place for it");
+}
+
+/// What to look at when JLCPCB puts the parts on.
+fn tell_jlcpcb(jlc: &ecad_fab::Jlc) {
+    println!("For JLCPCB: upload {} and {}", jlc.parts.name, jlc.places.name);
+    if !jlc.nameless.is_empty() {
+        println!("  No LCSC number, so JLCPCB asks which part it is: {}", jlc.nameless.join(", "));
+        println!("  Give it in a field \"LCSC\" of the part, such as C1525");
+    }
+    if !jlc.unsure.is_empty() {
+        println!("  Look in its preview how these lie: {}", jlc.unsure.join(", "));
+        println!("  If one lies wrongly, say by how much in a field \"JLCPCB Rotation Offset\", such as 180");
+    }
 }

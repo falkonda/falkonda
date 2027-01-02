@@ -48,7 +48,7 @@ fn between(a: &Footprint, b: &Footprint, net: &dyn Fn(&Pad) -> bool) -> f64 {
 
 #[test]
 fn supplies_are_laid_as_their_makers_want() {
-    let all = [("AP63203WU", 12.0, 3.3, 1.0), ("SGM61137A", 12.0, 3.3, 3.0), ("SGM61430", 12.0, 5.0, 3.0), ("SGM61630A", 12.0, 5.0, 3.0), ("SGM66051-ADJ", 3.6, 5.0, 1.0), ("AP2112K-3.3", 5.0, 3.3, 0.3)];
+    let all = [("AP63203WU", 12.0, 3.3, 1.0), ("SGM61137A", 12.0, 3.3, 3.0), ("SGM61430", 12.0, 5.0, 3.0), ("SGM61630A", 12.0, 5.0, 3.0), ("SGM66051-ADJ", 3.6, 5.0, 1.0), ("AP2112K-3.3", 5.0, 3.3, 0.3), ("SGM61060", 5.0, 1.2, 6.0), ("SGM61162", 12.0, 3.3, 4.0), ("SGM62112-ADJ", 3.6, 3.3, 0.8)];
     for (chip, input, output, current) in all {
         let board = laid(chip, input, output, current);
         assert_eq!(open(&board), 0, "{chip}");
@@ -77,10 +77,10 @@ fn supplies_are_laid_as_their_makers_want() {
     }
 }
 
-/// Each of the ten in `references.rs`, on its board, plugged in with its whole load: the output comes up, stays up, goes
+/// Each of those in `references.rs`, on its board, plugged in with its whole load: the output comes up, stays up, goes
 /// hardly over, and rests at what was asked for.
 #[test]
-fn all_ten_start_up() {
+fn all_start_up() {
     let all = [
         ("SGM61137A", 12.0, 3.3, 3.0),
         ("SGM61137A", 12.0, 5.0, 3.0),
@@ -92,13 +92,18 @@ fn all_ten_start_up() {
         ("SGM61630A", 12.0, 5.0, 3.0),
         ("SGM6603-ADJ", 2.4, 3.3, 0.1),
         ("SGM66051-ADJ", 3.6, 5.0, 0.5),
+        ("SGM61060", 5.0, 1.2, 6.0),
+        ("SGM61162", 12.0, 3.3, 6.0),
+        ("SGM62112-ADJ", 4.2, 3.3, 0.5),
     ];
     let lines: Vec<(String, bool)> = all
         .par_iter()
         .map(|&(chip, input, output, current)| {
             let board = laid(chip, input, output, current);
             let net = |end: &str| {
-                let at = board.nets.iter().position(|n| n.rsplit('/').next() == Some(end));
+                // The output goes by the name of its voltage once the supply stands on a page.
+                let is_it = |n: &str| n.rsplit('/').next() == Some(end) || end == "VOUT" && n.starts_with('+');
+                let at = board.nets.iter().position(|n| is_it(n));
                 ecad_board::NetId(at.unwrap_or_else(|| panic!("{end} in {:?}", board.nets)) as u32)
             };
             let (from, to) = (net("VIN"), net("VOUT"));

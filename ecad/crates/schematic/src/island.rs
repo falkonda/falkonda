@@ -175,6 +175,9 @@ struct Port {
     touch: Touch,
 }
 
+/// That many things in one place are compared with all others there.
+const MOST_IN_PLACE: usize = 200;
+
 /// Splits the sheet into sets of touching items. Port of KiCad's `BuildScreenIslands`.
 pub fn find(design: &Design, sheet: usize) -> Vec<Island> {
     let page = design.page(sheet);
@@ -250,7 +253,8 @@ pub fn find(design: &Design, sheet: usize) -> Vec<Island> {
                 }
             }
         }
-        for (k, a) in here.iter().enumerate() {
+        // No page has so much in one place. In a damaged file it can be all that there is, and all pairs would take hours.
+        for (k, a) in here.iter().enumerate().take(MOST_IN_PLACE) {
             for b in &here[k + 1..] {
                 let (na, nb) = (&nodes[a.node as usize], &nodes[b.node as usize]);
                 if na.vertex == nb.vertex {

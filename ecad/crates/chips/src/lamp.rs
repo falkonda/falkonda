@@ -38,11 +38,13 @@ const MIDDLE: f64 = 6e-7;
 const LATE: f64 = 1.5e-7;
 /// The most that a colour takes, in amperes.
 const COLOUR: f64 = 0.012;
-/// What its chip takes while all is dark.
+/// What its chip takes while all is dark, and that of a small SK6805, whose maker says 0.3 mA.
 const DARK: f64 = 0.0007;
+const SMALL: f64 = 0.0003;
 
 #[derive(Clone, Debug)]
 struct Pixel {
+    dark: f64,
     has_power: bool,
     /// How many bits are for it: 32 with a white lamp of its own.
     size: u32,
@@ -62,6 +64,7 @@ impl Pixel {
         let name = name.to_uppercase();
         let has = |words: &[&str]| words.iter().any(|w| name.contains(w));
         Pixel {
+            dark: if has(&["SK6805"]) { SMALL } else { DARK },
             has_power: false,
             size: if has(&["RGBW", "RGBNW", "RGBWW"]) { 32 } else { 24 },
             is_plain: has(&["WS2811", "PL9823", "APA106"]),
@@ -119,7 +122,7 @@ impl Act for Pixel {
     }
 
     fn amps(&self, _now: f64) -> f64 {
-        DARK + self.shown.iter().map(|c| f64::from(*c)).sum::<f64>() / 255.0 * COLOUR
+        self.dark + self.shown.iter().map(|c| f64::from(*c)).sum::<f64>() / 255.0 * COLOUR
     }
 
     fn light(&self) -> Option<[u8; 3]> {

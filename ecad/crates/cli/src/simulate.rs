@@ -1,5 +1,10 @@
 use crate::cases::Changes;
 use ecad_schematic::Nets;
+use ecad_measured::beside::Compared;
+use ecad_simulate::cause::{explained, of_record, switched_on};
+use ecad_measured::line_up::{Simulated, same_name};
+use ecad_measured::why::Around;
+use ecad_measured::Measured;
 use ecad_sim::Samples;
 use ecad_advice::Advisor;
 use ecad_rules::Rules;
@@ -21,6 +26,7 @@ struct Options<'a> {
     only_netlist: bool,
     only_signals: bool,
     changes: Changes<'a>,
+    measured: crate::measured::Asked<'a>,
     /// The board to put the circuit on, or an empty text for the one beside the schematic.
     board: Option<&'a str>,
     /// The tolerances that the schematic tells.
@@ -31,7 +37,7 @@ impl<'a> Options<'a> {
     fn read(mut options: &[&'a str]) -> Result<Options<'a>, String> {
         let mut out = Options::default();
         loop {
-            if out.changes.read(&mut options)? {
+            if out.changes.read(&mut options)? || out.measured.read(&mut options)? {
                 continue;
             }
             options = match options {
@@ -157,7 +163,8 @@ pub fn run_netlist(file: &str, options: &[&str]) -> crate::Outcome {
 
 fn work(options: &Options, own: Vec<Tab>, circuit: &Circuit, sources: &Sources, laid: Option<&Laid>) -> crate::Outcome {
     let tabs = tabs(options, own, circuit, sources)?;
-    let mut is_whole = true;
+    let measured = options.measured.open()?;
+    let (mut is_whole, mut is_beside) = (true, false);
     for (i, tab) in tabs.iter().enumerate() {
         let study = Study::new(circuit, sources, Some(&tab.command))?;
         let command = study.commands.first().ok_or("no analysis is given")?;
@@ -167,8 +174,48 @@ fn work(options: &Options, own: Vec<Tab>, circuit: &Circuit, sources: &Sources, 
         }
         let table = options.table.map(|file| numbered(Path::new(file), i));
         is_whole &= analyse(&study, command, tab, table, options, laid.map(|l| (circuit, sources, l)))?;
+        if let Some(measured) = &measured {
+            is_beside |= beside(&study, circuit, sources, command, measured, options)?;
+        }
+    }
+    if measured.is_some() && !is_beside {
+        return Err("A measurement needs an analysis over time beside it, such as --run \".tran 1u 10m\"".into());
     }
     Ok(if is_whole { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+}
+
+/// Lays a measurement over an analysis over time, and tries which part would explain the difference. Gives false if
+/// it is another analysis.
+fn beside(study: &Study, circuit: &Circuit, sources: &Sources, command: &str, measured: &Measured, options: &Options) -> Result<bool, Box<dyn std::error::Error>> {
+    if !command.to_lowercase().starts_with(".tran") {
+        return Ok(false);
+    }
+    // All voltages, as nobody has to say where the tips were.
+    let mut names = study.signals(command)?;
+    names.retain(|s| s.starts_with("V(") || options.measured.told.iter().any(|t| t.1 == *s));
+    let input = options.changes.input(study, command)?;
+    let record = study.run_with(input.as_ref(), command, &names, &mut |_| true)?;
+    let mut signals: Vec<Simulated> = names.iter().filter_map(|name| {
+        let curve = of_record(&record.axis, &record.curve(name)?.samples)?;
+        Some(Simulated { name: name.clone(), curve })
+    }).collect();
+    let mut command = command.to_owned();
+    if let Some(on) = switched_on(circuit, sources, &command, &signals).filter(|_| input.is_none()) {
+        (command, signals) = on;
+        println!("\nNothing changes in the circuit, so it was compared with how it is switched on.");
+    }
+    let told = options.measured.told.iter().map(|(channel, net)| {
+        let c = measured.channel(channel).ok_or_else(|| format!("The file has no channel {channel}"))?;
+        let s = signals.iter().position(|s| s.name == *net || same_name(net, &s.name)).ok_or_else(|| format!("There is no signal {net}"))?;
+        Ok((c, s))
+    }).collect::<Result<Vec<_>, String>>()?;
+    let around = |_| Around::default();
+    let (compared, causes) = match input {
+        None => explained(circuit, sources, &command, measured, &signals, &told, &around, &|_| true)?,
+        Some(_) => (Compared::of(measured, &signals, &told, &around)?, Vec::new()),
+    };
+    crate::measured::compared(measured, &signals, &compared, &causes);
+    Ok(true)
 }
 
 /// The analyses to run: those of the command line, of the workbook or of the schematic.

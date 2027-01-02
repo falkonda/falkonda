@@ -17,7 +17,7 @@ mod volts;
 mod wave;
 
 use super::around::{Answer, Burn, Move, Shape, Waits, Why};
-use crate::meter::Need;
+use crate::meter::{Need, Phase};
 use crate::{Pin, Reference, Source, Stop};
 use beat::Beat;
 use bus::Bus;
@@ -950,7 +950,7 @@ impl Parts {
     /// only what needs the fast clock counts. From memory, as Nordic doesn't let programs read its data sheets.
     pub fn need(&self, _is_deep: bool) -> Need {
         if self.is_off {
-            return Need::flat(0.5e-6);
+            return Need::flat(0.5e-6, Phase::Sleeps);
         }
         let (most, share) = if self.chip.is_first() { (7.4e-3, 0.5) } else { (6.3e-3, 0.52) };
         let share = if self.clocks.saves { share } else { 1.0 };
@@ -962,7 +962,7 @@ impl Parts {
         let quartz = if self.clocks.is_exact(self.at) { 0.25e-3 } else { 0.0 };
         let volts = if self.volts.is_at_work() { 0.7e-3 } else { 0.0 };
         let fast = if is_fast { 0.5e-3 } else { 0.0 } + quartz + volts;
-        Need { works: (most + volts + quartz) * share, waits: 2e-6 + fast * share }
+        Need::awake((most + volts + quartz) * share, 2e-6 + fast * share)
     }
 }
 

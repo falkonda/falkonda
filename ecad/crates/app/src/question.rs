@@ -1,5 +1,6 @@
 //! Questions that must be answered before work could get lost.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Request};
 use crate::desk::Beside;
 use crate::document::Document;
@@ -105,16 +106,16 @@ impl App {
                 match kept {
                     Ok(words) => self.tell(words, false),
                     Err(e) => {
-                        let words = "Saved, but the version from before could not be kept";
-                        self.tell(format!("{words}: {e}"), true);
+                        let words = say!("Saved, but the version from before could not be kept");
+                        self.tell(say!("{words}: {e}"), true);
                     }
                 }
                 self.keep_parts(next);
             }
             Err(e) => {
                 let why = crate::unread::unwritten(&e);
-                let next = "Your changes are still here, so save again once that is solved";
-                self.tell(format!("Could not save: {why}. {next}"), true);
+                let next = say!("Your changes are still here, so save again once that is solved");
+                self.tell(say!("Could not save: {why}. {next}"), true);
             }
         }
     }
@@ -125,43 +126,42 @@ impl App {
         self.ui.fill(window, 0.0, Color::hex(0).fade(0.45));
         let name = self.doc.as_ref().map(|d| d.name()).unwrap_or_default();
         let note;
-        let (title, note, choices): (_, &str, &[(&str, Answer)]) = match question {
+        let (title, note, choices): (_, Said, Vec<(Said, Answer)>) = match question {
             Question::Unsaved(_) => (
-                format!("Save the changes to {name}?"),
-                "Without saving they are lost.",
-                &[
-                    ("Save", Answer::Save),
-                    ("Don't save", Answer::Leave),
-                    ("Cancel", Answer::Cancel),
+                say!("Save the changes to {name}?"),
+                say!("Without saving they are lost."),
+                vec![
+                        (say!("Save"), Answer::Save),
+                    (say!("Don't save"), Answer::Leave),
+                    (say!("Cancel"), Answer::Cancel),
                 ],
             ),
             Question::ChangedElsewhere(_) => (
-                format!("{name} was changed by another program"),
-                "Saving replaces what that program wrote. It stays under Earlier versions.",
-                &[("Save anyway", Answer::Save), ("Cancel", Answer::Cancel)],
+                say!("{name} was changed by another program"),
+                say!("Saving replaces what that program wrote. It stays under Earlier versions."),
+                vec![(say!("Save anyway"), Answer::Save), (say!("Cancel"), Answer::Cancel)],
             ),
             Question::WrittenElsewhere => (
-                format!("{name} was changed by another program"),
-                "You have changes that are not saved. Undo brings them back.",
-                &[("Show the new one", Answer::Save), ("Keep mine", Answer::Cancel)],
+                say!("{name} was changed by another program"),
+                say!("You have changes that are not saved. Undo brings them back."),
+                vec![(say!("Show the new one"), Answer::Save), (say!("Keep mine"), Answer::Cancel)],
             ),
             Question::Lost => {
                 let Some(lost) = self.rescue.as_ref().and_then(|r| r.lost.first()) else {
                     self.question = None;
                     return;
                 };
-                note = format!(
+                note = say!(
                     "The program stopped {}, before you saved. The design is in {}",
                     lost.age(),
                     short(&lost.folder())
                 );
                 (
-                    format!("Bring back your changes to {}?", lost.name()),
-                    &note,
-                    &[
-                        ("Bring them back", Answer::Save),
-                        ("Throw away", Answer::Leave),
-                        ("Later", Answer::Cancel),
+                    say!("Bring back your changes to {}?", lost.name()),
+                    note,
+                    vec![                        (say!("Bring them back"), Answer::Save),
+                        (say!("Throw away"), Answer::Leave),
+                        (say!("Later"), Answer::Cancel),
                     ],
                 )
             }
@@ -169,8 +169,8 @@ impl App {
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
         let button = text(theme::BODY, theme::INK).semibold();
-        let row: f32 = choices.iter().map(|c| self.ui.width(c.0, button) + 40.0).sum();
-        let inside = self.ui.width(&title, head).max(self.ui.width(note, quiet)).max(row - 8.0);
+        let row: f32 = choices.iter().map(|c| self.ui.width(&c.0, button) + 40.0).sum();
+        let inside = self.ui.width(&title, head).max(self.ui.width(&note, quiet)).max(row - 8.0);
         let w = (inside + 49.0).max(380.0).min(window.w - 24.0);
         let h = 146.0;
         let area = Area::new((window.w - w) / 2.0, (window.h - h) * 0.4, w, h);
