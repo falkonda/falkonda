@@ -8,7 +8,7 @@ measure: when the app differs from the concept, the app is wrong, unless this fi
 
 One native program in Rust, drawn by the graphics card with `wgpu`, in a window made by `winit`. No browser engine, no
 ready-made interface toolkit: an own small one gives exact control over look, speed and text. The kernel sits inside.
-Linux (X11 and Wayland), Windows and the Mac. What only a Mac has (menu at the top of the screen, opened files, buttons of the window) is in `crates/app/src/mac.rs`; how Falkonda is built and tried there: `ecad/docs/notes/mac.md` in falkonda/falkonda. From Linux at least `cargo check -p app --target aarch64-apple-darwin` before a merge.
+Linux (X11 and Wayland), Windows and the Mac. What only a Mac has (menu at the top of the screen, opened files, buttons of the window) is in `crates/app/src/mac.rs`; how Falkonda is built and tried there: `ecad/docs/notes/mac.md` in falkonda/falkonda. From Linux at least `cargo check --all-targets --target aarch64-apple-darwin` and the same with `x86_64-pc-windows-msvc` before a merge. Where the C of another package stops it, `CC_x86_64_pc_windows_msvc` and `AR_…` can name a script that only makes empty files.
 
 ## The parts
 

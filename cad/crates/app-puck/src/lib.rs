@@ -12,7 +12,6 @@ pub mod linux;
 pub mod spnav;
 #[cfg(any(windows, target_os = "macos"))]
 mod desktop;
-#[cfg(target_os = "linux")]
 pub mod allow;
 
 pub use devices::Layout;
