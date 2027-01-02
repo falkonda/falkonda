@@ -22,3 +22,31 @@ pub fn command(words: Vec<String>) -> std::process::ExitCode {
     };
     match done { Ok(()) => ExitCode::SUCCESS, Err(e) => { eprintln!("error: {e}"); ExitCode::FAILURE } }
 }
+
+/// First words that the CAD app does without a window, if something follows them.
+const COMMANDS: [&str; 10] = ["run", "film", "robot", "cable", "sizes", "howto", "page", "stack", "diff", "merge"];
+/// Words anywhere that end without a window.
+const NO_WINDOW: [&str; 17] = [
+    "--do", "--shot", "--test", "--help", "-h", "--version", "--lighter", "--make", "--flatten", "--print", "--mill", "--machine", "--cuts",
+    "--cut-list", "--gcode", "--nest", "--mould",
+];
+/// Whether a window comes from these words, which then is watched over.
+pub fn opens_a_window(words: &[String]) -> bool {
+    !(words.first().is_some_and(|w| COMMANDS.contains(&w.as_str())) || words.iter().any(|w| NO_WINDOW.contains(&w.as_str())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The CAD app gets new ones now and then. Each one it knows has to be known here too.
+    #[test]
+    fn what_needs_no_window_gets_none() {
+        let theirs = include_str!("../../../cad/crates/app/src/lib.rs");
+        let list = theirs.lines().find(|l| l.contains("a != \"film\"")).expect("the list of the CAD app stands elsewhere now");
+        let words: Vec<&str> = list.split("a != \"").skip(1).filter_map(|w| w.split('"').next()).collect();
+        assert!(words.len() > 15, "{words:?}");
+        for w in words { assert!(!opens_a_window(&[w.to_owned(), "file.cad".to_owned()]), "{w} would open a window"); }
+        assert!(opens_a_window(&[]) && opens_a_window(&["merge.cad".to_owned()]));
+    }
+}
