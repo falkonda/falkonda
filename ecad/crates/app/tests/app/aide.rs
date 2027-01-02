@@ -52,7 +52,7 @@ impl Ai {
 
     /// The answer, and whether it is a good one.
     fn hears(&mut self, p: &mut Person) -> (bool, String) {
-        for _ in 0..20_000 {
+        for _ in crate::person::patience() {
             if let Ok(a) = self.from.try_recv() {
                 let content = &a["content"][0];
                 let words = content["text"].as_str().or(content["mimeType"].as_str());

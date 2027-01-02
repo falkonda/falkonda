@@ -58,7 +58,7 @@ fn on_board(name: &str) -> (Person, PathBuf) {
 
 impl Person {
     fn waits_for_measured(&mut self) {
-        for _ in 0..20_000 {
+        for _ in crate::person::patience() {
             self.wait(0.02);
             if !self.app.measured.is_busy() {
                 return self.wait(0.5);

@@ -8,7 +8,7 @@ use ecad_blocks::ready::{Steady, Supply, add, offer_with};
 use ecad_schematic::{Design, Page};
 
 fn waits(p: &mut Person) {
-    for _ in 0..20_000 {
+    for _ in crate::person::patience() {
         p.wait(0.01);
         if !p.app.loops.is_busy() {
             return p.wait(0.3);
@@ -51,7 +51,7 @@ fn one_click_calms_a_supply_that_swings() {
     assert_eq!(p.app.loops.picked.as_deref(), Some("U1"), "the one that swings is open at once");
     assert!(least(&p) < 25.0);
     p.clicks_button("Change these parts");
-    for _ in 0..5_000 {
+    for _ in crate::person::patience() {
         p.wait(0.01);
         if p.app.notice.is_some() {
             break;

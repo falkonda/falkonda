@@ -24,7 +24,7 @@ fn copper(p: &Person) -> String {
 impl Person {
     /// Waits for copper that is not `before`.
     fn waits_for_copper(&mut self, before: &str) {
-        for _ in 0..5000 {
+        for _ in crate::person::patience() {
             if copper(self) != before {
                 return;
             }
@@ -86,7 +86,7 @@ fn a_page_is_tidied_only_when_asked() {
     p.does(Event::Mods(Mods { shift: true, ..Mods::default() }));
     p.presses(Key::Letter('t'));
     p.does(Event::Mods(Mods::default()));
-    for _ in 0..5000 {
+    for _ in crate::person::patience() {
         if p.app.notice.is_some() {
             break;
         }

@@ -46,7 +46,7 @@ fn clicks(p: &mut Person, name: impl std::hash::Hash) {
 }
 
 fn waits(p: &mut Person) {
-    for _ in 0..20_000 {
+    for _ in crate::person::patience() {
         p.wait(0.01);
         if !p.app.broken.is_busy() {
             return p.wait(0.5);

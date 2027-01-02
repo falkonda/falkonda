@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 fn waits(p: &mut Person) {
-    for _ in 0..20_000 {
+    for _ in crate::person::patience() {
         if p.app.swaps().is_some() {
             return;
         }

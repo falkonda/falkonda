@@ -39,7 +39,7 @@ fn board() -> Board {
 
 impl Person {
     fn waits_for_battery(&mut self) {
-        for _ in 0..20_000 {
+        for _ in crate::person::patience() {
             self.wait(0.01);
             if !self.app.battery.is_busy() {
                 return self.wait(0.5);
