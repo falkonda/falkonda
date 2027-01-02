@@ -18,7 +18,7 @@ const TRIES: usize = 6;
 /// twice as long.
 const USUAL: &[(&str, [f64; 3])] = &[
     ("open", [0.252, ANY, 4.17]),
-    ("arrive", [0.181, 0.026, 6.97]),
+    ("arrive", [0.181, 0.026, 13.8]),
     ("look", [0.181, 0.029, ANY]),
     ("point", [0.181, 0.031, ANY]),
     ("small", [0.181, 0.037, 1.16]),

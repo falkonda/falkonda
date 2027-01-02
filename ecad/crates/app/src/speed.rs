@@ -130,7 +130,8 @@ impl Run {
         self.end("open", "Open the board".to_owned(), Some(read));
 
         self.begin();
-        let found = self.until(App::is_at_rest);
+        // The next steps are only asked for a moment after the rest, and count too.
+        let found = self.until(|a| a.is_at_rest() && !a.guide.is_behind());
         self.end("arrive", "Open connections, mistakes and next steps after that".to_owned(), Some(found));
 
         if wants("look") {

@@ -5,6 +5,7 @@ Goal: opening, moving, live checks, fills, 3D and undo without a wait that one f
 - `ecad speed BOARD [--json] [--no-card] [--only look,small,large,fill,space]` (`crates/app/src/speed.rs`) uses the real `App` as a person does, 1920 × 1080, and prints for each step the time until the answer is there, the longest time that the window stood still, and the usual time for a picture. Over 100 ms is called a wait. `small` is a part with two pads in the middle, `large` the one with the most pads.
 - `--no-card` leaves out sending the pictures. Use it where the graphics card is a program (llvmpipe), as that one takes the processor away from everything else. No real card was measured yet.
 - `crates/app/tests/speed.rs` fails when a step takes twice as long as usual on a made board with 5,000 parts. Times count as multiples of a known piece of work, so that slow computers pass too, and the best of six tries counts. After a change that is meant to cost time: `SPEED_TELL=1 cargo test -p ecad-app --test speed -- --nocapture` prints the new table for `USUAL`. Only on Linux.
+- Trap: what comes a moment after the checks (the next steps) has to be waited for in a step of `speed.rs`. Until 2 January it only counted when it came in time, so the same step took 250 or 510 ms by chance.
 
 ## Numbers
 
