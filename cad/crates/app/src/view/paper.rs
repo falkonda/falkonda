@@ -336,14 +336,15 @@ fn size_panel(v: &V<'_>, q: &Size) -> Vec<El> {
     let number_like = !matches!(q.what, Measure::Frame { .. } | Measure::Datum { .. } | Measure::Finish { .. } | Measure::Note { .. });
     let mut l = vec![title(t, None, Said::known(q.what.name()), None)];
     let mut e = section(t, true);
-    if number_like && let Some(x) = value {
-        match a.size_drive(id) {
-            Some(n) => {
+    if number_like && (value.is_some() || a.size_in_hand().is_some()) {
+        match (a.size_drive(id), value) {
+            (Some(n), _) => {
                 let from = a.info(&n).map(|i| i.name).unwrap_or_default();
                 e = e.kid(row().min_h(40.0).gap(6.0).kid(line(say!("Size"), body(), t.ink2).grow(1.0)).kid(a.num(n, "paper", How::Big))).kid(para(if s.unit == Unit::Inch { say!("{from} of the part, in millimetres. Change it here and the part changes too.") } else { say!("{from} of the part. Change it here and the part changes too.") }, small(), t.ink3));
-                if s.unit == Unit::Inch { e = e.kid(kv(t, say!("On the sheet"), value_text(t, reads(s, &Size { tolerance: Tolerance::None, ..q.clone() }, x)))); }
+                if s.unit == Unit::Inch && let Some(x) = value { e = e.kid(kv(t, say!("On the sheet"), value_text(t, reads(s, &Size { tolerance: Tolerance::None, ..q.clone() }, x)))); }
             }
-            None => e = e.kid(kv(t, say!("Size"), value_text(t, reads(s, &Size { tolerance: Tolerance::None, ..q.clone() }, x)))).kid(para(if a.asm().is_some() { say!("It follows from the parts and how they are joined.") } else { say!("It follows from the shape of the part.") }, small(), t.ink3)),
+            (None, Some(x)) => e = e.kid(kv(t, say!("Size"), value_text(t, reads(s, &Size { tolerance: Tolerance::None, ..q.clone() }, x)))).kid(para(if a.asm().is_some() { say!("It follows from the parts and how they are joined.") } else { say!("It follows from the shape of the part.") }, small(), t.ink3)),
+            (None, None) => {}
         }
     } else if number_like { e = e.kid(note(t, Mood::Warn, say!("What it was taken from is gone. Delete it, or undo the change of the part."), vec![])); }
     match &q.what {

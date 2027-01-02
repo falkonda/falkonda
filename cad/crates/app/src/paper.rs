@@ -981,11 +981,18 @@ impl App {
     // ---- sizes and the part ----
     /// The number of the part behind a size: change one and the other follows. None where nothing says it by itself.
     pub fn size_drive(&self, id: SizeId) -> Option<N> {
+        if self.paper().is_some_and(|p| p.sel == Some(On::Size(id))) && let Some(n) = self.size_in_hand() { return Some(n); }
         // in an assembly a size may hang on several parts
         if self.asm().is_some() { return None; }
         let (w, sheet, d) = (self.work()?, self.sheet_now()?, self.paper()?.drawn.as_ref()?);
         let value = d.page.sizes.iter().find(|m| m.size == id)?.value;
         self.drive_of(w, &sheet.get(id)?.what, value)
+    }
+    /// The number of the part that is being typed or slid beside the sheet. The part shows it before the drawing does, so the two
+    /// do not agree for a while, and its field has to stay: without it Enter would reach nothing.
+    pub fn size_in_hand(&self) -> Option<N> {
+        let here = |n: &N, at: u64| (matches!(n, N::Doc(_)) && at == crate::num::place("paper", n)).then(|| n.clone());
+        self.typing.as_ref().and_then(|t| here(&t.n, t.place)).or_else(|| self.live.as_ref().filter(|l| l.moving).and_then(|l| here(&l.n, l.place)))
     }
     fn drive_of(&self, w: &Work, m: &Measure, value: f64) -> Option<N> {
         if !matches!(m, Measure::Distance { .. } | Measure::Coordinate { .. } | Measure::Diameter { .. } | Measure::Radius { .. } | Measure::Angle { .. } | Measure::Hole { .. } | Measure::Circle { .. } | Measure::Chamfer { .. }) { return None; }

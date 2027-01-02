@@ -239,6 +239,29 @@ fn holes_get_a_table_with_one_click() {
     assert_eq!(d.sheet().views.len(), main);
 }
 
+/// Nobody types without a rest. The part shows the number before Enter, and the drawing follows a little later.
+#[test]
+fn a_size_is_typed_slowly() {
+    let mut d = Desk::at_paper("paper-slowly");
+    let id = d.reads("150").id;
+    let open = |d: &mut Desk, text: &str| { d.s.f.app.paper_select(Some(On::Size(id))); let n = d.app().size_drive(id).unwrap(); let k = crate::num::place("paper", &n); d.s.f.app.type_into(n, k, None); d.go(&format!("wait 50; type {text}; wait 1500")); };
+    open(&mut d, "160");
+    assert!(d.s.f.ui.typing() && d.app().typing.is_some());
+    assert_eq!(d.reads("160").id, id);
+    d.go("key Enter; wait 300");
+    assert!(!d.s.f.ui.typing() && d.app().typing.is_none());
+    // a click elsewhere does not take it back
+    d.go("click history; wait 600");
+    assert_eq!(d.reads("160").id, id);
+    d.go("key Esc; wait 50; key Ctrl Z; wait 900");
+    assert_eq!(d.reads("150").id, id);
+    // Escape does
+    open(&mut d, "170");
+    assert_eq!(d.reads("170").id, id);
+    d.go("key Esc; wait 900");
+    assert_eq!(d.reads("150").id, id);
+}
+
 #[test]
 fn a_change_is_written_down_by_itself() {
     let mut d = Desk::at_paper("paper-changes");
