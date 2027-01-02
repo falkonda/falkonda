@@ -251,8 +251,15 @@ fn a_change_is_written_down_by_itself() {
     assert_eq!((made.date.len(), d.sheet().tables.len()), (10, 1));
     assert!(d.says("Nothing on the sheet has changed since A."));
     // the part changes, and the page knows what is different
-    let p = d.text_of("150");
-    d.go("key Esc; wait 50").press(p).go(&format!("double {} {}; type 160; key Enter; wait 300", p.x, p.y));
+    let id = d.reads("150").id;
+    d.go("key Esc; wait 50");
+    // another word of the sheet may lie over the middle of it: where several places are equally good, each system of computers takes its own
+    let (t, mut met) = (d.text_of("150"), vec![]);
+    let p = [(0.0, 0.0), (0.0, 8.0), (-60.0, 8.0), (60.0, 8.0)].into_iter().map(|(x, y)| Pt { x: t.x + x, y: t.y + y }).find(|p| { let sel = d.press(*p).app().paper().unwrap().sel; met.push(sel); sel == Some(On::Size(id)) });
+    let Some(p) = p else { panic!("the size cannot be picked: {met:?} at {t:?}") };
+    if met.len() > 1 { use std::io::Write; let _ = writeln!(std::io::stderr(), "over the size 150 lies {met:?}"); }
+    d.go(&format!("double {} {}; type 160; key Enter; wait 300", p.x, p.y));
+    assert_eq!(d.reads("160").id, id);
     d.go("click history; wait 100");
     // what differs is worked out beside the window
     crate::walk_bring::until(&mut d, "the page knows what changed", |d| !d.app().paper().unwrap().changed.is_empty());
