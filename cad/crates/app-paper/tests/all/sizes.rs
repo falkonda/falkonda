@@ -13,8 +13,8 @@ impl Desk {
     fn new(b: &Body, l: Look) -> Self { let all = Solids::new(std::slice::from_ref(b)); let mut sheet = Sheet::new(Paper::A2, false); let v = sheet.add(What::From(l), v2(290.0, 180.0)); Self { all, sheet, v } }
     fn add(&mut self, m: Measure) -> SizeId { self.sheet.measure(self.v, m) }
     /// The value and the words of a size, or what is wrong with it.
-    fn says(&mut self, m: Measure) -> Result<(f64, Vec<String>), String> { let id = self.add(m); self.look(id) }
-    fn look(&self, id: SizeId) -> Result<(f64, Vec<String>), String> {
+    fn says(&mut self, m: Measure) -> Result<(f64, Vec<String>), ecad_say::Said> { let id = self.add(m); self.look(id) }
+    fn look(&self, id: SizeId) -> Result<(f64, Vec<String>), ecad_say::Said> {
         let d = self.sheet.draw(&self.all);
         if let Some(t) = d.troubles.iter().find(|t| t.size == Some(id)) { assert!(words(&d, id).is_empty()); return Err(t.why.clone()); }
         Ok((d.sizes.iter().find(|s| s.size == id).unwrap().value, words(&d, id)))
@@ -23,7 +23,7 @@ impl Desk {
 }
 fn dist(a: Ref, b: Ref, along: Along) -> Measure { Measure::Distance { a, b, along } }
 #[track_caller]
-fn is(got: Result<(f64, Vec<String>), String>, v: f64, w: &[&str]) { let (x, t) = got.unwrap(); assert!((x - v).abs() < 1e-9, "{x} is not {v}"); assert_eq!(t, w); }
+fn is(got: Result<(f64, Vec<String>), ecad_say::Said>, v: f64, w: &[&str]) { let (x, t) = got.unwrap(); assert!((x - v).abs() < 1e-9, "{x} is not {v}"); assert_eq!(t, w); }
 
 #[test]
 fn distances() {
@@ -276,7 +276,7 @@ fn a_size_whose_face_is_gone_says_so() {
     d.all = Solids::new(std::slice::from_ref(&c));
     let t = d.sheet.follow(&d.all);
     assert_eq!(t.len(), 1);
-    assert_eq!((t[0].size, t[0].why.as_str()), (Some(gone), "Distance: what it was taken from is gone."));
+    assert_eq!((t[0].size, t[0].why.english()), (Some(gone), "Distance: what it was taken from is gone."));
     assert!(!d.all.has(&hole) && d.all.has(&side));
     let p = d.sheet.draw(&d.all);
     assert!(words(&p, gone).is_empty() && words(&p, here) == ["80"] && p.troubles.len() == 1);

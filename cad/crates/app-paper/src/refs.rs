@@ -1,6 +1,7 @@
 //! What sizes hold on to: faces, edges and points of the bodies. They are found again by their numbers after a body has changed, and
 //! where a number fits more than one thing, the nearest to where it was last seen wins.
 
+use ecad_say::{Said, say};
 use crate::known::{Line, Skin, Solid};
 use crate::once::Of;
 use crate::solid::{Curve, Sits};
@@ -59,7 +60,7 @@ pub(crate) enum Spot {
     Axis { a: Vec2, b: Vec2, r: f64 },
 }
 
-pub(crate) const GONE: &str = "What it was taken from is gone.";
+pub(crate) const GONE: Said = say!("What it was taken from is gone.");
 
 impl Solids {
     pub(crate) fn find(&self, r: &Ref) -> Option<Found> {
@@ -126,18 +127,18 @@ impl Solids {
     pub(crate) fn wall(&self, b: usize, f: usize) -> Option<&crate::features::Wall> { let k = self.features(b); k.walls.get(*k.of.get(f)? as usize) }
 
     /// How it shows in a view. The error says in words why it can not be used there.
-    pub(crate) fn spot(&self, l: &Look, r: &Ref) -> Result<Spot, String> { self.spot_of(l, self.find(r).ok_or(GONE)?) }
-    pub(crate) fn spot_of(&self, l: &Look, f: Found) -> Result<Spot, String> {
+    pub(crate) fn spot(&self, l: &Look, r: &Ref) -> Result<Spot, Said> { self.spot_of(l, self.find(r).ok_or(GONE)?) }
+    pub(crate) fn spot_of(&self, l: &Look, f: Found) -> Result<Spot, Said> {
         let along = |d: Vec3| d.cross(l.to).norm() < 1e-6;
         let across = |d: Vec3| d.dot(l.to).abs() < 1e-6;
-        let askew = || Err("It is seen at an angle here, so that it has no true size in this view.".to_string());
+        let askew = || Err(say!("It is seen at an angle here, so that it has no true size in this view."));
         match f {
             Found::Point(p) => Ok(Spot::Point(l.at(p))),
             Found::Face(b, i) => {
                 let (s, f): (&Solid, &Skin) = (&self.all[b], &self.all[b].faces[i]);
                 match f.sits {
                     Sits::Plane { o, n } => {
-                        if along(n) { return Err("This face is seen from the front here. Its place shows in a view from the side.".into()); }
+                        if along(n) { return Err(say!("This face is seen from the front here. Its place shows in a view from the side.")); }
                         if !across(n) { return askew(); }
                         let (m, p) = (Vec2::new(n.dot(l.right), n.dot(l.up)), l.at(o));
                         let d = m.perp();
@@ -147,7 +148,7 @@ impl Solids {
                         Ok(Spot::Line { a: q(lo), b: q(hi) })
                     }
                     Sits::Sphere { o, r } => Ok(Spot::Round { c: l.at(o), r }),
-                    Sits::Other => Err("This face has no simple shape a size could be taken from.".into()),
+                    Sits::Other => Err(say!("This face has no simple shape a size could be taken from.")),
                     sits => {
                         let Some(w) = self.wall(b, i) else { return askew() };
                         if along(w.axis) { return Ok(Spot::Round { c: l.at(w.o), r: match sits { Sits::Cylinder { r, .. } => r, Sits::Torus { major, minor, .. } => major + minor, _ => w.r(w.lo).max(w.r(w.hi)) } }); }
@@ -171,7 +172,7 @@ impl Solids {
                         let x = [box2.min, box2.max, Vec2::new(box2.min.x, box2.max.y), Vec2::new(box2.max.x, box2.min.y)].map(|p| (p - c).dot(d));
                         Ok(Spot::Line { a: c + d * x.iter().copied().fold(f64::INFINITY, f64::min), b: c + d * x.iter().copied().fold(f64::NEG_INFINITY, f64::max) })
                     }
-                    _ => Err("This edge has no simple shape a size could be taken from.".into()),
+                    _ => Err(say!("This edge has no simple shape a size could be taken from.")),
                 }
             }
         }

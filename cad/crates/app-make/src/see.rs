@@ -1,6 +1,7 @@
 //! The colours on the part: what the points are about, how thick it is, what a tool or a mould gets to, how tight it is inside.
 use crate::{Heat, Look, Verdict, Way};
 use app_stage::{Bent, Mesh};
+use ecad_say::word;
 use kern_math::Vec3;
 use std::sync::Arc;
 
@@ -15,9 +16,9 @@ impl Reached {
     pub fn shade(self) -> f32 { match self { Self::Free => 0.17, Self::Other => 0.33, Self::Special => 0.72, Self::Never => 0.95 } }
     pub fn name(self, way: Way) -> &'static str {
         match (way, self) {
-            (Way::Mould, Self::Free) => "One half", (Way::Mould, Self::Other) => "Other half", (Way::Mould, Self::Special) => "Needs a slide", (Way::Mould, Self::Never) => "Cannot leave",
-            (Way::Print, Self::Special) => "Overhangs", (Way::Print, _) => "Holds itself up",
-            (_, Self::Special) => "Special cutter", (_, Self::Never) => "No cutter gets there", _ => "Cut straight",
+            (Way::Mould, Self::Free) => word!("One half"), (Way::Mould, Self::Other) => word!("Other half"), (Way::Mould, Self::Special) => word!("Needs a slide"), (Way::Mould, Self::Never) => word!("Cannot leave"),
+            (Way::Print, Self::Special) => word!("Overhangs"), (Way::Print, _) => word!("Holds itself up"),
+            (_, Self::Special) => word!("Special cutter"), (_, Self::Never) => word!("No cutter gets there"), _ => word!("Cut straight"),
         }
     }
     pub fn all(way: Way) -> &'static [Reached] { match way { Way::Mould => &[Self::Free, Self::Other, Self::Special, Self::Never], Way::Print => &[Self::Free, Self::Special], _ => &[Self::Free, Self::Special, Self::Never] } }

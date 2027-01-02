@@ -271,6 +271,8 @@ impl<'a> Brush<'a> {
     pub fn triangle(&mut self, a: Pt, b: Pt, d: Pt, c: Color) {
         let k = self.scale;
         let (a, b, d) = (a * k, b * k, d * k);
+        // one without an inside has no outside either: the card would fill the whole box around it
+        if ((b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x)).abs() < 1e-3 { return; }
         self.add(Shape::Triangle, Rect::around([a, b, d]).grow(1.0), c, Color::NONE, [0.0; 3], [a.x, a.y, b.x, b.y, d.x, d.y], 0);
     }
     /// A box that lies askew: a corner and its two neighbours.

@@ -233,7 +233,7 @@ fn a_pipe_that_is_not_deep_enough_or_not_known() {
     let h = p.add(Does::Hole(Hole { of: k, fit: Fit::Pipe, screw: "1/4-18 NPT".into(), h: Some(6.0.into()), ..Default::default() }));
     let b = build(&e, &p);
     let r = &b.step(h).unwrap().remarks[0];
-    assert!(r.why.starts_with("1/4-18 NPT needs"), "{}", r.why);
+    assert!(r.why.starts_with("1/4-18 NPT needs"), "{}", r.why.english());
     r.fixes[0].apply(&mut p).unwrap();
     let b = fine(&e, &p);
     let (q, deep) = (pipe("1/4-18 NPT").unwrap(), hole(&mut p.clone(), h).h.clone().unwrap().0.parse::<f64>().unwrap());
@@ -370,7 +370,7 @@ fn a_copy_with_sizes_of_its_own() {
     // a size that does not work is said, and which copy it is about
     pattern(&mut p, t).other[0].own[0].is = (-1.0).into();
     let f = fault(&build(&e, &p), t);
-    assert!(f.why.starts_with("One copy has a size that does not work:"), "{}", f.why);
+    assert!(f.why.starts_with("One copy has a size that does not work:"), "{}", f.why.english());
 }
 
 #[test]

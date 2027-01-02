@@ -14,7 +14,7 @@ fn on(e: EntityId) -> Hold { K::On(New, There(e)) }
 #[track_caller]
 fn is(s: Option<Snap>, say: &str, p: Option<(f64, f64)>, cons: &[Hold]) -> Snap {
     let s = s.unwrap_or_else(|| panic!("no snap, not {say}"));
-    assert_eq!(s.say, say);
+    assert_eq!(s.words(), say);
     assert_eq!(s.cons, cons, "{say}");
     if let Some((x, y)) = p { assert!(s.p.dist(at(x, y)) < 1e-6, "{say} is at {:?}", s.p); }
     s
@@ -140,19 +140,19 @@ fn snapping_at_random() {
             let draw = if from.is_some() && r.next() < 0.1 { Draw::Rect } else { Draw::Line };
             n += 1;
             let Some(q) = s.snap(here, tol, &Pen { draw, from: from.map(|p| pt(&s, p)), chain, ..Pen::default() }) else { none += 1; continue };
-            let word: String = q.say.split(' ').map(|w| if w.starts_with(|c: char| c.is_ascii_digit()) { "n" } else { w }).collect::<Vec<_>>().join(" ");
+            let word: String = q.words().english().split(' ').map(|w| if w.starts_with(|c: char| c.is_ascii_digit()) { "n" } else { w }).collect::<Vec<_>>().join(" ");
             *said.entry(word).or_default() += 1;
-            assert!(q.p.dist(here) <= 1.2 * tol, "{} goes {} tol away", q.say, q.p.dist(here) / tol);
+            assert!(q.p.dist(here) <= 1.2 * tol, "{} goes {} tol away", q.words().english(), q.p.dist(here) / tol);
             assert!(q.p.is_finite() && q.join.is_none_or(|j| pt(&s, j) == q.p && pts.contains(&j)));
             if draw == Draw::Rect { continue; }
             assert!(q.join.is_none() || q.join != from, "offers the beginning of the line");
             let mut t = s.clone();
             let made = t.place(&q, from, false).unwrap();
             assert_eq!(t.entities().len(), s.entities().len() + usize::from(from.is_some()));
-            assert!(moved(&s, &t) < 1e-6 && pt(&t, made.p).dist(q.p) < 1e-6, "{} moves the sketch", q.say);
+            assert!(moved(&s, &t) < 1e-6 && pt(&t, made.p).dist(q.p) < 1e-6, "{} moves the sketch", q.words().english());
             for c in &q.cons {
                 let c = c.map(|p| Some(match p { New => made.p, There(p) => p }), |e| match e { New => made.line, There(e) => Some(e) }).unwrap();
-                match t.add(c) { Ok(Added::Holds { moved, .. }) => assert!(moved < 1e-6, "{}: {c:?} moves something", q.say), Ok(_) => {} Err(e) => assert!(e.already, "{}: {c:?} does not hold: {e}", q.say) }
+                match t.add(c) { Ok(Added::Holds { moved, .. }) => assert!(moved < 1e-6, "{}: {c:?} moves something", q.words().english()), Ok(_) => {} Err(e) => assert!(e.already, "{}: {c:?} does not hold: {e:?}", q.words().english()) }
             }
         }
     }

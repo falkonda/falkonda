@@ -348,6 +348,15 @@ fn values(sweep: &Sweep) -> Vec<f64> {
     if sweep.step == 0.0 {
         return vec![sweep.start];
     }
+    if sweep.spacing != Spacing::Linear {
+        let (sign, mut ends) = (sweep.start.signum(), [sweep.start.abs(), sweep.stop.abs()]);
+        ends.sort_by(f64::total_cmp);
+        let mut values: Vec<f64> = frequencies(sweep.spacing, sweep.step, ends[0], ends[1]);
+        if sweep.start.abs() > sweep.stop.abs() {
+            values.reverse();
+        }
+        return values.into_iter().map(|v| sign * v).collect();
+    }
     let sign = sweep.step.signum();
     let mut values = Vec::new();
     // Added up as in ngspice, so that both have the same number of values.
@@ -406,8 +415,10 @@ mod tests {
 
     #[test]
     fn sweeps_up_and_down() {
-        let sweep = |start, stop, step| Sweep { name: String::new(), start, stop, step };
+        let sweep = |start, stop, step| Sweep { name: String::new(), start, stop, step, spacing: Spacing::Linear };
         assert_eq!(values(&sweep(0.0, 5.0, 0.1)).len(), 51);
         assert_eq!(values(&sweep(1.0, -1.0, -0.5)), [1.0, 0.5, 0.0, -0.5, -1.0]);
+        let by_ten = Sweep { spacing: Spacing::Decade, ..sweep(-1e-3, -10.0, 1.0) };
+        assert!(values(&by_ten).iter().zip([-1e-3, -1e-2, -0.1, -1.0, -10.0]).all(|(a, b)| (a - b).abs() < 1e-9));
     }
 }

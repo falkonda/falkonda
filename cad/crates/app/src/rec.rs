@@ -1,5 +1,6 @@
 //! The window as a film while somebody works in it: with the pointer and its clicks, and with a voice if wanted.
 //! Pictures are taken only when something changes, and packed on a thread of their own.
+use ecad_say::{Said, say, word};
 use crate::app::{App, BAR};
 use crate::front::Front;
 use crate::kit::*;
@@ -32,7 +33,7 @@ enum Shot { Seen { ms: f64, w: u32, h: u32, px: Vec<u8> }, Hand { ms: f64, hand:
 pub struct Runs {
     /// The clock when it began.
     from: f64,
-    to: Sender<Shot>, packs: Option<JoinHandle<Result<Film, String>>>,
+    to: Sender<Shot>, packs: Option<JoinHandle<Result<Film, Said>>>,
     /// Pictures that wait to be packed.
     waits: Arc<AtomicUsize>,
     seen: f64, hand: Option<Hand>, told: f64, glow: f64,
@@ -79,7 +80,7 @@ fn arrow(px: &mut [u8], (w, h): (usize, usize), (ax, ay): (f32, f32), k: f32) {
 fn size_for(w: u32, h: u32) -> (usize, usize) { let k = (f64::from(SIDE) / f64::from(w.max(h).max(1))).min(1.0); let e = |v: u32| ((f64::from(v) * k / 2.0).round() as usize * 2).max(16); (e(w), e(h)) }
 
 /// Makes a film of what comes, until it ends.
-fn pack(shots: &Receiver<Shot>, waits: &AtomicUsize) -> Result<Film, String> {
+fn pack(shots: &Receiver<Shot>, waits: &AtomicUsize) -> Result<Film, Said> {
     let mut film: Option<(Film, (usize, usize))> = None;
     // the window without a pointer; how large it was in its own points
     let (mut base, mut own): (Vec<u8>, (u32, u32)) = (vec![], (1, 1));
@@ -123,14 +124,14 @@ fn pack(shots: &Receiver<Shot>, waits: &AtomicUsize) -> Result<Film, String> {
         f.add_for(&px, lasts)?;
         until += lasts;
     }
-    film.map(|f| f.0).ok_or_else(|| "nothing was drawn".into())
+    film.map(|f| f.0).ok_or_else(|| say!("nothing was drawn"))
 }
 
 impl App {
     /// Offers to record the window.
     pub fn rec_open(&mut self) {
         if matches!(self.rec, Some(Rec::Runs(_) | Rec::Packs)) { return; }
-        if matches!(self.rec, Some(Rec::Done { .. })) { self.tell("Put the last recording somewhere first, or throw it away", None); return; }
+        if matches!(self.rec, Some(Rec::Done { .. })) { self.tell(say!("Put the last recording somewhere first, or throw it away"), None); return; }
         (self.menu, self.find, self.sheet) = (None, None, None);
         self.rec = Some(Rec::Asks { voice: false });
         self.dirty = true;
@@ -160,7 +161,7 @@ impl App {
         let Some(packs) = r.packs.take() else { return };
         self.worker.later(move |_| {
             let made = (|| {
-                let film = packs.join().map_err(|_| "packing it failed".to_string())??;
+                let film = packs.join().map_err(|_| say!("packing it failed"))??;
                 let long = film.long();
                 let track = match voice {
                     Some(((rate, l), at)) if rate > 0 && l.iter().any(|v| v.abs() > 0.002) => {
@@ -174,14 +175,14 @@ impl App {
             })();
             move |a: &mut App| {
                 a.dirty = true;
-                a.rec = match made { Ok((film, long)) => Some(Rec::Done { film: Arc::new(film), long }), Err(e) => { a.tell(&format!("The window could not be recorded: {e}"), None); None } };
+                a.rec = match made { Ok((film, long)) => Some(Rec::Done { film: Arc::new(film), long }), Err(e) => { a.tell(&say!("The window could not be recorded: {e}"), None); None } };
             }
         });
     }
     pub fn rec_forget(&mut self) { self.rec = None; self.dirty = true; }
     pub fn rec_save(&mut self) {
         let Some(Rec::Done { .. }) = &self.rec else { return };
-        crate::dialog::save(self, "Save the recording", "Recording.mp4", ("MP4", "mp4"), |a, p| a.rec_write(p));
+        crate::dialog::save(self, say!("Save the recording"), say!("Recording.mp4"), ("MP4", "mp4"), |a, p| a.rec_write(p));
     }
     pub fn rec_write(&mut self, to: PathBuf) {
         let Some(Rec::Done { film, .. }) = &self.rec else { return };
@@ -208,16 +209,17 @@ impl App {
         if ready == Ok(true) { r.mic_at = Some(clock); }
         if down && !r.hand.is_some_and(|h| h.down) { r.glow = clock + GLOW; }
         let hand = Hand { x: at.x * scale, y: at.y * scale, down: down || clock < r.glow };
-        // a slow computer gets fewer pictures, and the film never falls behind
-        if r.hand != Some(hand) && clock - r.told >= EACH && r.waits.load(Ordering::Relaxed) <= 3 { r.waits.fetch_add(1, Ordering::Relaxed); let _ = r.to.send(Shot::Hand { ms: clock - r.from, hand }); (r.hand, r.told) = (Some(hand), clock); }
+        // a slow computer gets fewer pictures, and the film never falls behind. But a click is always told, when it came: it lasts shorter than such a computer may need for the pictures that wait
+        let clicks = r.hand.is_some_and(|h| h.down) != hand.down;
+        if r.hand != Some(hand) && (clicks || clock - r.told >= EACH && r.waits.load(Ordering::Relaxed) <= 3) { r.waits.fetch_add(1, Ordering::Relaxed); let _ = r.to.send(Shot::Hand { ms: clock - r.from, hand }); (r.hand, r.told) = (Some(hand), clock); }
         let second = |t: f64| ((t - r.from) / 1000.0) as i64;
         let turned = second(clock) != second(clock - 60.0) || r.mic.is_some();
         if let Some(m) = &r.mic { r.loud = (r.loud * 0.85).max(m.loud()); }
         let draws = r.owed && clock - r.seen >= EACH;
         let over = (clock - r.from) / 1000.0 >= LONGEST;
         if turned { self.dirty = true; }
-        if let Err(e) = ready { if let Some(Rec::Runs(r)) = &mut self.rec { r.mic = None; } self.tell(&format!("Only the window is recorded, not your voice: {e}"), None); }
-        if over { self.rec_stop(); self.tell("A recording ends after 20 minutes", None); }
+        if let Err(e) = ready { if let Some(Rec::Runs(r)) = &mut self.rec { r.mic = None; } self.tell(&say!("Only the window is recorded, not your voice: {e}"), None); }
+        if over { self.rec_stop(); self.tell(say!("A recording ends after 20 minutes"), None); }
         draws
     }
     pub fn rec_wake(&self) -> Option<f64> {
@@ -240,7 +242,7 @@ impl Front {
     /// Takes a picture of the window for the film, if one runs. The mark that says so is not in it.
     pub fn record(&mut self, d: &mut Draw, size: Size) {
         if !self.app.rec_wants() { return; }
-        match self.picture_without(d, size, key("rec")) { Ok(px) => self.app.rec_seen(size.w, size.h, px), Err(e) => { self.app.rec_forget(); self.app.tell(&format!("The window cannot be recorded: {e}"), None); } }
+        match self.picture_without(d, size, key("rec")) { Ok(px) => self.app.rec_seen(size.w, size.h, px), Err(e) => { self.app.rec_forget(); self.app.tell(&say!("The window cannot be recorded: {e}"), None); } }
     }
 }
 
@@ -252,15 +254,15 @@ pub fn mark(v: &V<'_>) -> Option<El> {
     let red = || app_ui::el::draw(move |b, n| b.fill(n.r, 6.0, t.red)).size(12.0, 12.0);
     let away = |tip: &str| ib_small(t, "close", false, act(App::rec_forget)).tip(tip, "", "");
     let plate = match r {
-        Rec::Asks { voice } => { let on = *voice; plate.kid(icon("record", 20.0).ink(t.red)).kid(text("Record this window", bold()).ink(t.ink))
-            .kid(seg_words(t, "rec-voice", vec![(None, "Silent".into(), !on, act(|a| { a.rec = Some(Rec::Asks { voice: false }); a.dirty = true; })), (Some("mic"), "With my voice".into(), on, act(|a| { a.rec = Some(Rec::Asks { voice: true }); a.dirty = true; }))]))
-            .kid(btn(t, None, "Start recording", Look::Main, act(App::rec_start))).kid(away("Not now")) }
+        Rec::Asks { voice } => { let on = *voice; plate.kid(icon("record", 20.0).ink(t.red)).kid(text(say!("Record this window"), bold()).ink(t.ink))
+            .kid(seg_words(t, "rec-voice", vec![(None, say!("Silent"), !on, act(|a| { a.rec = Some(Rec::Asks { voice: false }); a.dirty = true; })), (Some("mic"), say!("With my voice"), on, act(|a| { a.rec = Some(Rec::Asks { voice: true }); a.dirty = true; }))]))
+            .kid(btn(t, None, say!("Start recording"), Look::Main, act(App::rec_start))).kid(away(word!("Not now"))) }
         Rec::Runs(r) => { let loud = r.loud.sqrt().clamp(0.0, 1.0); let s = a.rec_long() as u32; plate.kid(red()).kid(text(format!("{}:{:02}", s / 60, s % 60), bold()).ink(t.ink))
             .maybe(r.mic.is_some().then(|| app_ui::el::draw(move |b, n| { b.fill(n.r, 3.0, t.well); b.fill(app_ui::geom::rect(n.r.x, n.r.y, n.r.w * loud, n.r.h), 3.0, t.red); }).size(60.0, 6.0)))
-            .kid(btn(t, None, "Stop recording", Look::Main, act(App::rec_stop)).tip("Stop recording", "", "This mark is not in the film")) }
-        Rec::Packs => plate.pads(6.0, 14.0, 6.0, 14.0).kid(text("Packing the recording", bold()).ink(t.ink)),
-        Rec::Done { long, .. } => { let part = a.work().is_some() || a.page().is_some(); plate.kid(icon("film", 20.0).ink(t.ink2)).kid(text(format!("Recorded: {}", App::long_words(*long)), bold()).ink(t.ink))
-            .maybe(part.then(|| btn(t, None, "Put it in the video", Look::Main, act(App::rec_put)).tip("Put it in the video", "", "It becomes a scene of the video of this part"))).kid(btn(t, None, "Save it", if part { Look::Plain } else { Look::Main }, act(App::rec_save))).kid(away("Throw it away")) }
+            .kid(btn(t, None, say!("Stop recording"), Look::Main, act(App::rec_stop)).tip(say!("Stop recording"), "", say!("This mark is not in the film"))) }
+        Rec::Packs => plate.pads(6.0, 14.0, 6.0, 14.0).kid(text(say!("Packing the recording"), bold()).ink(t.ink)),
+        Rec::Done { long, .. } => { let part = a.work().is_some() || a.page().is_some(); plate.kid(icon("film", 20.0).ink(t.ink2)).kid(text(say!("Recorded: {}", App::long_words(*long)), bold()).ink(t.ink))
+            .maybe(part.then(|| btn(t, None, say!("Put it in the video"), Look::Main, act(App::rec_put)).tip(say!("Put it in the video"), "", say!("It becomes a scene of the video of this part")))).kid(btn(t, None, say!("Save it"), if part { Look::Plain } else { Look::Main }, act(App::rec_save))).kid(away(word!("Throw it away"))) }
     };
     let s = if a.here.is_some() { a.stage() } else { app_ui::geom::rect(0.0, BAR, a.size.x, a.size.y - BAR) };
     Some(row().abs(Some(s.x), Some(s.y + 10.0), Some(a.size.x - s.right()), None).justify(Put::Center).through().kid(col().kid(plate)))

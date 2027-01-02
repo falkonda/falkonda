@@ -2,6 +2,7 @@
 //! something to hold, and how high it stands.
 use crate::form::{AS_DRAWN, Part, Place, Shape, after};
 use crate::plan::{Hold, OVER, holdable};
+use ecad_say::word;
 use rayon::prelude::*;
 
 /// One way to lay it, and what comes of it.
@@ -36,7 +37,7 @@ pub fn lays(s: Shape, hold: Option<Hold>, both: Option<bool>) -> Vec<Lay> {
         let other = holdable(&p, 0);
         if other && !holds || p.size[1] > p.size[0] * 1.001 && other == holds { turn = quarter(&turn, 1); p = Part::new(s, &turn)?; holds = other; }
         let [never, below] = p.hidden().map(|h| h.0);
-        let name = if up[2] > 0.999 { "As it is drawn" } else if up[2] < -0.999 { if flat { "On its face" } else { "Upside down" } } else if up[2].abs() < 0.03 { "On its side" } else { "Tilted" };
+        let name = if up[2] > 0.999 { word!("As it is drawn") } else if up[2] < -0.999 { if flat { word!("On its face") } else { word!("Upside down") } } else if up[2].abs() < 0.03 { word!("On its side") } else { word!("Tilted") };
         Some(Lay { turn, name, never, below, holds, size: p.size })
     }).collect();
     rank(&mut l, hold, both);

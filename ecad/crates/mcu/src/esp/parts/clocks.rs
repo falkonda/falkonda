@@ -302,6 +302,10 @@ impl Parts {
             (base::LOW_TIMER, _) => {
                 self.set(at, value);
                 if k < 8 {
+                    if self.model() == Model::First {
+                        // Its programs never take back that it rang, as only what happens in sleep wakes it.
+                        self.low_rang &= !(1 << 31);
+                    }
                     self.look_at_low_timer(now);
                 }
                 self.tell_low_timer();

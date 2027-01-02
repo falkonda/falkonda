@@ -9,6 +9,7 @@ use app_doc::Body as Name;
 use app_doc::pic::Pic;
 use app_doc::reel::{Come, Cut, Drive, Eye, Pace, Place, Scene, Style};
 use kern_math::{Aabb3, Transform, Vec3};
+use ecad_say::{Said as Told};
 use std::f64::consts::TAU;
 use std::sync::Arc;
 
@@ -79,7 +80,7 @@ pub fn ready(style: Style, f: &Facts) -> Vec<Scene> {
     let eye = |turn, tilt, zoom| Eye { turn, tilt, zoom, ..Eye::default() };
     let near = |turn, tilt, zoom| Eye { blur: 0.55, ..eye(turn, tilt, zoom) };
     let several = f.bodies > 1;
-    let parts = if several { format!("{} parts", f.bodies) } else { String::new() };
+    let parts = if several { app_ui::tongue::shown(&ecad_say::say!("{n} part|{n} parts", n = f.bodies)) } else { String::new() };
     let mut l = match style {
         Style::Launch => {
             let mut l = vec![
@@ -163,7 +164,7 @@ impl Plan {
     }
     pub fn scenes(&self) -> &[Scene] { &self.scenes }
     /// The scene whose joints cannot move as it says, and why.
-    pub fn trouble(&self) -> Option<&(usize, String)> { self.motion.trouble.as_ref() }
+    pub fn trouble(&self) -> Option<&(usize, Told)> { self.motion.trouble.as_ref() }
     /// In seconds.
     pub fn long(&self) -> f64 { self.scenes.iter().map(Scene::long).sum::<f64>().min(app_doc::reel::LONGEST) }
     /// So many of them the renderer makes, the others are clips.

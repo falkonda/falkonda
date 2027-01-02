@@ -59,8 +59,8 @@ fn main() {
         let d = sheet.draw(&all);
         println!("{name}: {} at {}, {} views, {} sizes, {} of them tight, {} missing, {} not drawn; proposed in {took:.1?}, drawn in {:.1?}", sheet.paper.name(), scale_name(sheet.scale), sheet.views.len(), sheet.sizes.len(), d.sizes.iter().filter(|s| s.tight).count(), sheet.missing(&all).len(), d.troubles.len(), start.elapsed());
         for s in d.sizes.iter().filter(|s| s.tight) { println!("   tight: {}", words(&d, s.size).join(" | ")); }
-        for t in &d.troubles { println!("   {}", t.why); }
-        for l in sheet.missing(&all) { println!("   {}: {}", l.name, l.why); }
+        for t in &d.troubles { println!("   {}", t.why.english()); }
+        for l in sheet.missing(&all) { println!("   {}: {}", l.name.english(), l.why.english()); }
         for (end, data) in [("pdf", d.pdf()), ("svg", d.svg().into_bytes()), ("dxf", d.dxf().into_bytes()), ("txt", sheet.to_text().into_bytes())] { if let Err(e) = std::fs::write(format!("{to}/{name}.{end}"), data) { println!("   {e}"); } }
     }
 }

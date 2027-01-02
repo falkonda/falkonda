@@ -64,7 +64,7 @@ fn a_cam_in_the_way() {
     assert!(a.follow(l).ok);
     a.set_limits(j[1], Some(0.0), Some(26.0)).unwrap();
     let e = a.drive(j[0], 90.0).unwrap_err();
-    assert!(e.why.contains("“Rod” is at its limit"), "{}", e.why);
+    assert!(e.why.contains("“Rod” is at its limit"), "{}", e.why.english());
     near(lift(e.reach.unwrap(), 5.0, 20.0, 4.0), 26.0, 1e-4, "as far as it goes");
     // a rod held where no angle brings it
     let mut b = a.clone();
@@ -162,7 +162,7 @@ fn what_moves_against_what() {
     for (bad, why) in [
         (Couple::new(one, one, 1.0), "itself"), (Couple::new(one, rack, f64::NAN), "not a number"), (Couple::new(one, rack, 0.0), "too large or too small"),
         (Couple::new(one, rack, 1.0).how(How::Rack { turn: 0.0 }), "above zero"), (Couple::cam(rack, one, law(1.0, 5.0, 1.0)), "has to turn"), (Couple::new(one, rack, 1.0).with(rack, 1.0), "twice"),
-    ] { let e = a.couple(bad).unwrap_err().why; assert!(e.contains(why), "{e}"); }
+    ] { let e = a.couple(bad).unwrap_err().why; assert!(e.contains(why), "{e:?}"); }
 }
 
 /// A cam in the simulation: speeds have to be those of the law, also where the rod drives nothing for a while.

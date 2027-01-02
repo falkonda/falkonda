@@ -1,12 +1,12 @@
 //! The steps for the printer as text.
 use crate::machines::{Filament, Printer, Speaks};
-use crate::settings::{ACCEL_FIRST, Kind, bead};
+use crate::settings::{ACCEL_FIRST, Kind, Swap, Tune, bead};
 use crate::work::{Print, SLOWEST};
 use std::f64::consts::PI;
 use std::fmt::Write;
 
 /// How the kinds of strands are called in the text, so that every viewer can colour them.
-fn called(k: Kind, bridge: bool) -> &'static str { match k { Kind::Outer => "External perimeter", Kind::Inner => "Perimeter", Kind::Solid if bridge => "Bridge infill", Kind::Solid => "Solid infill", Kind::Infill => "Internal infill", Kind::Support => "Support material", Kind::Brim => "Skirt/Brim" } }
+fn called(k: Kind, bridge: bool) -> &'static str { match k { Kind::Outer => "External perimeter", Kind::Inner => "Perimeter", Kind::Solid if bridge => "Bridge infill", Kind::Solid => "Solid infill", Kind::Infill => "Internal infill", Kind::Support => "Support material", Kind::Brim => "Skirt/Brim", Kind::Iron => "Ironing", Kind::Tower => "Wipe tower" } }
 /// A number with at most `d` places behind the point, without zeros at the end.
 fn num(o: &mut String, v: f64, d: u32) {
     let ten = 10i64.pow(d);
@@ -19,21 +19,30 @@ fn num(o: &mut String, v: f64, d: u32) {
 }
 fn hours(s: f64) -> (u64, u64) { let m = (s / 60.0).round() as u64; (m / 60, m % 60) }
 
+/// As long as it is true, it is said on the page, in the file and in the guide.
+pub const NEW: &str = ecad_say::word!("Nobody has printed a file from here yet. Stay beside your printer for the first one.");
 /// The whole text. `name` = of the part, `by` = the program that made it.
-pub fn gcode(r: &Print, p: &Printer, f: &Filament, name: &str, by: &str) -> String {
+pub fn gcode(r: &Print, p: &Printer, f: &Filament, name: &str, by: &str) -> String { gcode_of(r, p, &[f], name, by) }
+/// The same for several filaments, in the order of their numbers.
+pub fn gcode_of(r: &Print, p: &Printer, all: &[&Filament], name: &str, by: &str) -> String {
+    let of = |ink: u8| all.get(ink as usize).or(all.first()).copied().unwrap_or(&crate::machines::FILAMENTS[1]);
+    let mut ink = r.layers.iter().flat_map(|l| &l.steps).next().map_or(0, |s| s.ink);
+    let mut f = of(ink);
     let (o, w) = (&r.set, &mut String::with_capacity(r.layers.iter().flat_map(|l| &l.steps).map(|s| s.run.p.len() * 30 + 60).sum::<usize>() + 4000));
-    let per = 1.0 / (PI * o.strand * o.strand / 4.0);
+    let per = o.feed / (PI * o.strand * o.strand / 4.0);
     macro_rules! say { ($($t:tt)*) => { { let _ = writeln!(w, $($t)*); } } }
     let line = |s: &str| s.replace(['\n', '\r'], " ");
     let (h, m) = hours(r.time);
     say!("; {}, made with {by} for {}", line(name), p.name);
-    say!("; {} layers of {} mm, {}, {:.1} g, {:.2} m", r.layers.len(), o.layer, f.name, r.grams(), r.metres());
+    say!("; {} layers of {} mm, {}, {:.1} g, {:.2} m", r.layers.len(), o.layer, if r.swaps > 0 { let mut l: Vec<String> = vec![]; for (i, _) in r.inks.iter().enumerate().filter(|v| *v.1 > 0.0) { l.push(format!("{}: {}", i + 1, of(i as u8).name)); } format!("{}, {} changes", l.join(", "), r.swaps) } else { f.name.to_owned() }, r.grams(), r.metres());
+    say!("; {NEW}");
     say!("; estimated printing time (normal mode) = {h}h {m}m 0s");
     say!("; filament used [g] = {:.2}", r.grams());
     say!("; filament used [mm] = {:.2}", r.metres() * 1000.0);
     say!("; total layers count = {}", r.layers.len());
     if p.speaks == Speaks::Bambu { say!("; This printer takes its jobs from Bambu Studio. This text is only for reading."); }
     say!("");
+    if r.swaps > 0 && o.swap == Swap::Own { say!("T{ink}"); }
     start(w, p, f);
     let begun = purge(w, r);
     let mut pulled = begun.is_some();
@@ -42,27 +51,44 @@ pub fn gcode(r: &Print, p: &Printer, f: &Filament, name: &str, by: &str) -> Stri
     let klipper = matches!(p.speaks, Speaks::Klipper { .. });
     let mut before = 0.0;
     let mut told = u64::MAX;
+    let (mut pull, mut before_z) = (o.pull, -1.0);
     for (i, l) in r.layers.iter().enumerate() {
         say!(";LAYER_CHANGE\n;Z:{:.3}\n;HEIGHT:{:.3}", l.z, l.h);
         let left = ((r.time - before) / 60.0).round() as u64;
         if klipper { if i == 0 { say!("SET_PRINT_STATS_INFO TOTAL_LAYER={}", r.layers.len()); } say!("SET_PRINT_STATS_INFO CURRENT_LAYER={}", i + 1); } else if left != told { say!("M73 P{} R{left}", (before / r.time * 100.0) as u64); told = left; }
         before = l.until;
-        if !pulled { say!("G1 E-{} F{}", o.pull, o.pull_speed * 60.0); pulled = true; }
+        // what a test changes here
+        for (from, t) in &o.tune { if l.z - l.h >= from - 1e-6 && before_z < from - 1e-6 { match t {
+            Tune::Nozzle(t) => if i == 0 { say!("M109 S{t}") } else { say!("M104 S{t}") },
+            Tune::Pull(v) => { if pulled { say!("G1 E{} F{}", pull, o.pull_speed * 60.0); pulled = false; } pull = *v; }
+            Tune::Press(v) => match p.speaks { Speaks::Klipper { .. } => say!("SET_PRESSURE_ADVANCE ADVANCE={v}"), Speaks::Prusa { whole: false, .. } => say!("M572 S{v}"), _ => say!("M900 K{v}") },
+        } } }
+        before_z = l.z - l.h;
+        if !pulled { say!("G1 E-{} F{}", pull, o.pull_speed * 60.0); pulled = true; }
         w.push_str("G1 Z"); num(w, l.z, 3); w.push_str(" F720\n");
         let mut feed = 0;
         // the fan starts slowly, so that the first layers stick
         let ramp = [0.0, 0.33, 0.66, 1.0][i.min(3)];
         for s in &l.steps {
             let q = &s.run;
+            if s.ink != ink {
+                if !pulled { say!("G1 E-{} F{}", pull, o.pull_speed * 60.0); pulled = true; }
+                let was = f;
+                (ink, f) = (s.ink, of(s.ink));
+                say!(";COLOR_CHANGE,{}", ink + 1);
+                if o.swap == Swap::Own { say!("T{ink}"); } else if klipper { say!("PAUSE ; now filament {}, {}", ink + 1, f.name); } else { say!("M600 ; now filament {}, {}", ink + 1, f.name); }
+                if f.nozzle != was.nozzle { say!("M109 S{}", f.nozzle); }
+                (fan, accel, feed, x) = (-1, 0.0, 0, f64::MAX);
+            }
             let (px, py) = (q.p[0][0] as f64, q.p[0][1] as f64);
             let a = o.accel_of(q.kind, i == 0);
             if a != accel { if klipper { say!("M204 S{a}"); } else { say!("M204 P{a} T{}", if i == 0 { ACCEL_FIRST.max(o.accel / 2.0) } else { o.accel }); } accel = a; }
-            if s.pull && !pulled { say!("G1 E-{} F{}", o.pull, o.pull_speed * 60.0); pulled = true; }
+            if s.pull && !pulled { say!("G1 E-{} F{}", pull, o.pull_speed * 60.0); pulled = true; }
             if (px - x).hypot(py - y) > 0.002 { w.push_str("G0 X"); num(w, px, 3); w.push_str(" Y"); num(w, py, 3); say!(" F{}", o.speed.travel * 60.0); feed = 0; }
             if last != Some((q.kind, q.bridge)) { say!(";TYPE:{}\n;WIDTH:{:.3}", called(q.kind, q.bridge), q.w); last = Some((q.kind, q.bridge)); }
             let want = ((if q.bridge || l.slow > 1.3 { f.fan[1] } else { f.fan[0] }) * ramp * 2.55).round() as i32;
             if want != fan { if want == 0 { say!("M107"); } else { say!("M106 S{want}"); } fan = want; }
-            if pulled { say!("G1 E{} F{}", o.pull, o.pull_speed * 60.0); pulled = false; feed = 0; }
+            if pulled { say!("G1 E{} F{}", pull, o.pull_speed * 60.0); pulled = false; feed = 0; }
             let v = ((q.v / l.slow).max(SLOWEST.min(q.v)) * 60.0).round() as i64;
             if v != feed { say!("G1 F{v}"); feed = v; }
             (x, y) = (px, py);

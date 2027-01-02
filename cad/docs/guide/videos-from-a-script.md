@@ -173,7 +173,11 @@ film([base,pin,arm],"arm.mp4")
 
 It is not in the pictures and videos of the script. It is in the project that `assembly` writes, and in the pictures and videos you make there.
 
+`stackup(motor,[0,0,35],lid,[0,0,40],min=0.2,max=6)` watches a gap in the project of `assembly`: does it still fit when every part is a bit off? Each face is told by a place in its middle. `cad-app stack arm.cad` gives the answer, and the window shows it under [Tolerance stack-up](assemblies.md#does-it-still-fit-when-every-part-is-a-bit-off). `out=3` lets 3 of 1,000 be off.
+
 `assembly([base,pin,arm],"arm.cad")` writes a project. Open it in Falkonda to drag its parts, change joints and see the parts list, see [Put parts together](assemblies.md).
+
+`robot([base,pin,arm],"arm.urdf")` makes a folder that ROS and Isaac Sim take, with `.sdf` one for Gazebo, and with `.xml` one for MuJoCo. What everything looks like it is made of says how heavy it is. `free=True` is for what walks, drives or falls. More: [Robots for simulators](robots.md).
 
 ## Size and quality
 

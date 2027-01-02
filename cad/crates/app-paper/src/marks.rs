@@ -45,6 +45,12 @@ fn seen(all: &Solids, s: &Stand) -> Vec<Vec<bool>> {
 
 /// All centre lines of a view, on the paper.
 pub(crate) fn centres(all: &Solids, s: &Stand) -> Vec<Mark> {
+    if !s.parts.is_empty() {
+        let mut out: Vec<Mark> = vec![];
+        // an axis right at a bend belongs to both planes
+        for m in s.parts.iter().flat_map(|p| centres(all, p)) { if !out.iter().any(|o| m.trace.ends().iter().all(|p| o.trace.nearest(*p).1 < 0.01) && o.trace.nearest(m.trace.at(0.5)).1 < 0.01) { out.push(m); } }
+        return out;
+    }
     let all = all.at(s.lay);
     let (l, k) = (s.look, s.scale());
     let size = all.bounds().size().norm();
@@ -109,7 +115,7 @@ pub(crate) fn centres(all: &Solids, s: &Stand) -> Vec<Mark> {
     let mut arms: Vec<(Vec2, Vec2)> = vec![];
     for &(c, r) in &crosses {
         let arm = r + past(r * k) / k;
-        for d in [Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)] {
+        for d in [s.axis, s.axis.perp()] {
             let (a, b) = (c - d * arm, c + d * arm);
             // an axis that runs through the middle anyway is the arm of the cross
             if lines.iter().any(|(p, q)| { let m = Trace::line(*p, *q); [a, b].iter().all(|x| m.nearest(*x).1 < 0.01 / k) }) { continue; }
@@ -129,7 +135,7 @@ pub(crate) fn centres(all: &Solids, s: &Stand) -> Vec<Mark> {
 /// Axes a part is the same on both sides of, where holes or slots stand on both sides of them.
 fn mirrors(all: &Solids, body: &Solid, b: usize, s: &Stand, e: f64) -> Vec<(Vec2, Vec2)> {
     let (f, l) = (all.features(b), s.look);
-    let (m, Some(on)) = (body.bounds.center(), s.flat.bounds) else { return vec![] };
+    let (m, Some(on)) = (body.bounds.center(), s.own.or(s.flat.bounds)) else { return vec![] };
     let mut out = vec![];
     for (i, d) in [Vec3::X, Vec3::Y, Vec3::Z].into_iter().enumerate() {
         if !f.even[i] || d.dot(l.to).abs() > 1e-6 { continue; }
@@ -175,9 +181,13 @@ impl CutLine {
     }
 }
 
+/// Places for a letter beside an arrow: outwards from its tip, and along it to where one stands.
+const LETTERS: [(f64, f64); 13] = [(3.6, 6.2), (3.6, 4.6), (3.6, 8.0), (-3.6, 6.2), (-3.6, 8.4), (0.0, 12.2), (3.6, 11.0), (-3.6, 11.0), (7.4, 6.2), (7.4, 9.5), (0.0, 14.5), (7.4, 13.0), (0.0, 17.0)];
+
 /// `on` is the box around the view the line stands in; `k` makes everything larger with the pen.
 pub(crate) fn cut_line(p: &Stand, plan: &Plan, k: f64) -> Option<CutLine> {
-    let b = p.flat.bounds?;
+    let b = p.own?;
+    if !plan.way.is_empty() { return bent_line(p, plan, k); }
     let (side, from) = (plan.side, plan.from);
     let corners = [b.min, b.max, Vec2::new(b.min.x, b.max.y), Vec2::new(b.max.x, b.min.y)];
     let ends = |d: Vec2| corners.iter().map(|c| c.dot(d)).fold((f64::INFINITY, f64::NEG_INFINITY), |a, x| (a.0.min(x), a.1.max(x)));
@@ -207,17 +217,116 @@ pub(crate) fn cut_line(p: &Stand, plan: &Plan, k: f64) -> Option<CutLine> {
         let tip = if down { end + d * (6.5 * k) } else { m + f * (0.35 * k) };
         out.arrows[i] = (tip + f * (8.6 * k), tip);
         let o = if down { s * if i == 0 { -1.0 } else { 1.0 } } else { d };
-        out.letters[i] = [(3.6, 6.2), (3.6, 4.6), (3.6, 8.0), (-3.6, 6.2), (-3.6, 8.4), (0.0, 12.2), (3.6, 11.0), (-3.6, 11.0), (7.4, 6.2), (7.4, 9.5), (0.0, 14.5), (7.4, 13.0), (0.0, 17.0)].map(|(u, h)| tip + o * (u * k) + f * (h * k)).to_vec();
+        out.letters[i] = LETTERS.map(|(u, h)| tip + o * (u * k) + f * (h * k)).to_vec();
     }
-    for i in 1..n - 1 {
-        for q in [way[i - 1], way[i + 1]] { let d = out_of(q, way[i]); let l = (3.0 * k).min(0.4 * q.dist(way[i])); out.thick.push((way[i], way[i] + d * l)); }
-    }
+    bends(&mut out, &way, k);
     Some(out)
+}
+
+/// Every corner of a cutting line is thick.
+fn bends(out: &mut CutLine, way: &[Vec2], k: f64) {
+    for i in 1..way.len() - 1 {
+        for q in [way[i - 1], way[i + 1]] { let d = (q - way[i]).normalized().unwrap_or_default(); let l = (3.0 * k).min(0.4 * q.dist(way[i])); out.thick.push((way[i], way[i] + d * l)); }
+    }
+}
+
+/// The line of a section that is unfolded: each piece as it leans, and the arrow at each end square to its own piece.
+fn bent_line(p: &Stand, plan: &Plan, k: f64) -> Option<CutLine> {
+    let b = p.own?;
+    let mut way: Vec<Vec2> = plan.way.iter().map(|q| p.fold.on(*q)).collect();
+    let n = way.len();
+    let on = Rect::of([p.fold.on(b.min), p.fold.on(b.max)]);
+    let eyes = crate::unfold::eyes(&plan.way);
+    // on to where the line leaves the part, and a little further
+    let out_of = |a: Vec2, d: Vec2| { let far = |x: f64, d: f64, lo: f64, hi: f64| if d.abs() < 1e-9 { f64::INFINITY } else if d > 0.0 { (hi - x) / d } else { (lo - x) / d }; a + d * (far(a.x, d.x, on.min.x, on.max.x).min(far(a.y, d.y, on.min.y, on.max.y)).max(0.0).min(1e5) + 4.0 * k) };
+    let d = [(way[0] - way[1]).normalized()?, (way[n - 1] - way[n - 2]).normalized()?];
+    (way[0], way[n - 1]) = (out_of(way[0], d[0]), out_of(way[n - 1], d[1]));
+    let mut out = CutLine { thin: way.windows(2).map(|w| (w[0], w[1])).collect(), ..CutLine::default() };
+    for (i, (end, f)) in [(way[0], eyes.first()?), (way[n - 1], eyes.last()?)].into_iter().enumerate() {
+        let (d, f) = (d[i], p.fold.dir(*f));
+        out.thick.push((end - d * (0.5 * k), end + d * (6.5 * k)));
+        let tip = end + d * (3.5 * k) + f * (0.35 * k);
+        out.arrows[i] = (tip + f * (8.6 * k), tip);
+        out.letters[i] = LETTERS.map(|(u, h)| tip + d * (u * k) + f * (h * k)).to_vec();
+    }
+    bends(&mut out, &way, k);
+    Some(out)
+}
+
+/// The arrow that shows where one stands for a view from the side, with its letter.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Pointer { /** From the end of the shaft to the tip, the best place first. */ pub ways: Vec<(Vec2, Vec2)>, /** The middle of the letter for each. */ pub letters: Vec<Vec2>, pub at: usize }
+
+/// `d` is the direction on the paper from the part to who looks at it, `at` what is looked at: a line, or all of the view.
+pub(crate) fn pointer(p: &Stand, d: Vec2, at: Option<(Vec2, Vec2)>, k: f64) -> Option<Pointer> {
+    let b = p.own?;
+    let on = Rect::of([p.fold.on(b.min), p.fold.on(b.max)]);
+    let n = d.perp();
+    let c = [on.min, on.max, Vec2::new(on.min.x, on.max.y), Vec2::new(on.max.x, on.min.y)];
+    let span = |v: Vec2| c.iter().map(|c| c.dot(v)).fold((f64::INFINITY, f64::NEG_INFINITY), |a, x| (a.0.min(x), a.1.max(x)));
+    // in front of what is looked at, or of the side of the view it is seen from
+    let (a, z) = at.unwrap_or_else(|| { let ((lo, hi), (_, far)) = (span(n), span(d)); (n * lo + d * far, n * hi + d * far) });
+    let len = a.dist(z);
+    let mut out = Pointer::default();
+    for lift in [2.5, 9.0, 16.0, 26.0, 40.0] { for t in [0.5, 0.25, 0.75, 0.1, 0.9] {
+        if len < 12.0 * k && t != 0.5 { continue; }
+        let tip = a.lerp(z, t) + d * (lift * k);
+        let end = tip + d * (9.0 * k);
+        for s in [1.0, -1.0] { out.ways.push((end, tip)); out.letters.push(end - d * (1.5 * k) + n * (s * 4.6 * k)); }
+        out.ways.push((end, tip));
+        out.letters.push(end + d * (4.2 * k));
+    } }
+    Some(out)
+}
+
+/// What a view is cut off by, where there is something of the part to cut: wavy, or straight with a zigzag in the middle of each piece.
+pub(crate) fn torn(all: &Solids, s: &Stand) -> Vec<Trace> {
+    let Some(c) = &s.crop else { return vec![] };
+    if s.round.is_some() { return vec![]; }
+    let all = all.at(s.lay);
+    let lines: Vec<&Trace> = s.flat.lines.iter().filter(|l| l.kind == crate::once::Kind::Visible).map(|l| &l.trace).collect();
+    // pieces over the part, each as the places it runs through
+    let mut out: Vec<Vec<Vec2>> = vec![];
+    for (a, b) in c.sides() {
+        let t = Trace::line(a, b);
+        let mut k = vec![0.0];
+        k.extend(crate::region::crossings(&t, lines.iter().copied()));
+        k.push(1.0);
+        for w in k.windows(2) {
+            let m = a.lerp(b, 0.5 * (w[0] + w[1]));
+            let (q, m) = s.part(m);
+            let near = q.plan.as_ref().and_then(|l| { let x = m.dot(l.side); l.runs.iter().find(|r| x >= r.from && x < r.to).map(|r| r.near) }).unwrap_or(f64::INFINITY);
+            if !crate::region::covered(all, &q.look, near, m) { continue; }
+            let (p, z) = (a.lerp(b, w[0]), a.lerp(b, w[1]));
+            match out.last_mut() { Some(l) if l[l.len() - 1].dist(p) < 1e-9 => l.push(z), _ => out.push(vec![p, z]) }
+        }
+    }
+    // it goes on over its start
+    if out.len() > 1 && out[0][0].dist(out[out.len() - 1][out[out.len() - 1].len() - 1]) < 1e-9 { let first = out.remove(0); if let Some(l) = out.last_mut() { l.extend(first.into_iter().skip(1)); } }
+    if !c.wavy { for l in &mut out { zigzag(l, s.scale()); } }
+    out.into_iter().flat_map(|l| s.fold.trace(&Trace::Run(l))).flat_map(|t| t.inside(&s.area)).filter(|t| t.len() > 0.4).collect()
+}
+
+/// A bend to both sides in the middle of each straight piece that has room for it.
+fn zigzag(l: &mut Vec<Vec2>, scale: f64) {
+    let k = 1.0 / scale;
+    let was = std::mem::take(l);
+    let mut i = 0;
+    while i + 1 < was.len() {
+        let a = was[i];
+        let Some(d) = (was[i + 1] - a).normalized() else { i += 1; continue };
+        while i + 2 < was.len() && (was[i + 2] - was[i + 1]).normalized().is_none_or(|e| e.dist(d) < 1e-9) { i += 1; }
+        let b = was[i + 1];
+        l.push(a);
+        if a.dist(b) > 8.0 * k { let (m, n) = ((a + b) * 0.5, d.perp()); l.extend([m - d * (1.6 * k), m - d * (0.8 * k) + n * (1.3 * k), m + d * (0.8 * k) - n * (1.3 * k), m + d * (1.6 * k)]); }
+        i += 1;
+        if i + 1 == was.len() { l.push(b); }
+    }
 }
 
 /// The lines at both sides of what a broken view leaves out: thin, with a bend in the middle, a little longer than the part.
 pub(crate) fn breaks(s: &Stand) -> Vec<Vec<Vec2>> {
-    let Some(b) = s.flat.bounds else { return vec![] };
+    let Some(b) = s.own else { return vec![] };
     let on = Rect::of([s.fold.on(b.min), s.fold.on(b.max)]);
     let mut out = vec![];
     for (up, gaps) in [(false, &s.fold.x), (true, &s.fold.y)] {
@@ -236,15 +345,17 @@ pub(crate) fn breaks(s: &Stand) -> Vec<Vec<Vec2>> {
     out
 }
 
-/// Where a flat sheet is bent: thin lines, as ISO 128 has them.
+/// Where a flat sheet is bent and what is pressed into it: thin lines, as ISO 128 has them.
 pub(crate) fn creases(all: &Solids, s: &Stand) -> Vec<Trace> {
     if s.lay != crate::solids::Lay::Flat || s.plan.is_some() || s.look.to.cross(Vec3::Z).norm() > 1e-9 { return vec![]; }
     let at = |p: Vec2| s.look.at(Vec3::new(p.x, p.y, 0.0));
-    all.at(s.lay).creases.iter().flat_map(|c| &c.at).flat_map(|(a, b)| s.lay(&Trace::line(at(*a), at(*b)))).collect()
+    all.at(s.lay).creases.iter().flat_map(|c| &c.at).flat_map(|(a, b)| s.lay(&Trace::line(at(*a), at(*b))))
+        .chain(all.at(s.lay).forms.iter().filter(|q| q.ring.len() > 2).flat_map(|q| s.lay(&Trace::Run(q.ring.iter().chain(q.ring.first()).map(|p| at(*p)).collect())))).collect()
 }
 
 /// Threads as ISO 6410 shows them: a thin line where the cylinder ends that is not there, as three quarters of a circle from the front.
 pub(crate) fn threads(all: &Solids, s: &Stand) -> Vec<Trace> {
+    if !s.parts.is_empty() { return s.parts.iter().flat_map(|p| threads(all, p)).collect(); }
     let all = all.at(s.lay);
     let l = s.look;
     let mut out = vec![];

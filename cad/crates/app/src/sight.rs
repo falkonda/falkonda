@@ -38,7 +38,7 @@ impl Work {
         let mut out: BTreeSet<usize> = match (g, &self.asm) {
             // a board has one row together with all that is on it
             (Goal::Body(b), None) => self.shown.iter().enumerate().filter(|(_, s)| s.solid.id == b || b.piece == 0 && s.solid.id.step == b.step && self.part.circuit(b).is_some()).map(|s| s.0).collect(),
-            (Goal::Comp(c), Some(a)) => a.pieces.iter().enumerate().filter(|(_, p)| a.doc.mech.is_in(p.comp, c)).map(|p| p.0).collect(),
+            (Goal::Comp(c), Some(a)) => { let all = a.doc.mech.all_in([c]); a.pieces.iter().enumerate().filter(|(_, p)| all.contains(&p.comp)).map(|p| p.0).collect() }
             _ => return BTreeSet::new(),
         };
         for (i, r) in &self.drawn { if out.contains(i) { out.extend(r.clone()); } }
@@ -46,7 +46,7 @@ impl Work {
         out
     }
     /// Whether the document shows a body on the stage.
-    fn shows(&self, i: usize) -> bool { match &self.asm { Some(a) => a.howto.as_ref().and_then(|h| h.stands(i)).map_or_else(|| a.pieces.get(i).is_some_and(|p| !p.is().hide && !a.doc.hidden(p.comp)), |s| s.0), None => self.shown.get(i).is_some_and(|s| !self.part.look(s.solid.id).hide) } }
+    fn shows(&self, i: usize) -> bool { match self.mounts() { Some(a) => a.howto.as_ref().and_then(|h| h.stands(i)).map_or_else(|| a.pieces.get(i).is_some_and(|p| !p.is().hide && !a.doc.hidden(p.comp)), |s| s.0), None => self.shown.get(i).is_some_and(|s| !self.part.look(s.solid.id).hide) && !self.aside.contains(&i) } }
     /// A component the list was used for shows as picked, also when it runs into something.
     pub fn is_found(&self, c: CompId) -> bool { matches!((self.sight.goal, &self.asm), (Some(Goal::Comp(g)), Some(a)) if a.sel == [On::Comp(g)] && a.doc.mech.is_in(c, g)) }
     fn still_picked(&self, g: Goal) -> bool {
@@ -57,7 +57,7 @@ impl Work {
         if self.sight.goal.is_some_and(|g| !self.still_picked(g)) { self.sight.goal = None; }
         let own = self.sight.goal.map(|g| self.things_of(g)).unwrap_or_default();
         let clears = self.sight.clears && !own.is_empty();
-        let bodies = self.asm.as_ref().map_or(self.shown.len(), |a| a.pieces.len());
+        let bodies = self.mounts().map_or(self.shown.len(), |a| a.pieces.len());
         for i in 0..self.scene.items.len() {
             let mine = own.contains(&i);
             let shows = i >= bodies || self.shows(i);
@@ -92,7 +92,7 @@ impl Work {
 impl App {
     /// Goes to what was clicked in the list. It has to be picked already.
     pub fn find_on_stage(&mut self, g: Goal) {
-        if self.page().is_some() || self.paper().is_some() || self.test().is_some() || self.makes().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.nests().is_some() { return; }
+        if self.page().is_some() || self.paper().is_some() || self.test().is_some() || self.makes().is_some() || self.cloths().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.nests().is_some() || self.differs().is_some() { return; }
         let (now, ms, t) = (self.clock, self.flight(), self.t);
         let Some(w) = self.work_mut().filter(|w| w.film.is_none() && w.still_picked(g)) else { return };
         let own = w.things_of(g);

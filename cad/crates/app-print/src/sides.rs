@@ -4,6 +4,7 @@ use crate::notes::{fits, spot};
 use crate::settings::{Kind, Settings};
 use crate::skin::{AS_DRAWN, Place, Shape, Skin, cross, dot, length, placed};
 use crate::work::{Watch, slice};
+use ecad_say::{Said, say, word};
 use std::collections::HashMap;
 
 type V = [f64; 3];
@@ -58,6 +59,11 @@ pub fn around(s: Shape, m: &Place) -> (V, V) {
     if s.tri.is_empty() { ([0.0; 3], [0.0; 3]) } else { (lo, hi) }
 }
 
+/// Much longer than the longest way through the room of the printer, and of any a little larger.
+pub fn giant(s: Shape, set: &Settings) -> bool {
+    let (lo, hi) = around(s, &AS_DRAWN);
+    (0..3).any(|k| hi[k] - lo[k] > 1.5 * length(set.plate))
+}
 /// Every side a part can lie on: as it is drawn, the six main ones, and large flat faces that nothing sticks out of.
 pub fn turns(s: Shape) -> Vec<Place> {
     let (lo, hi) = around(s, &AS_DRAWN);
@@ -116,12 +122,12 @@ impl Reach {
     fn across(&self, z: V) -> f64 { if self.slim() { ((self.along(z) - self.least) / (self.most - self.least)).clamp(0.0, 1.0).powi(2) } else { 0.0 } }
     fn weak(&self, z: V) -> &'static str {
         let e = self.along(z);
-        if !self.slim() { return "between its layers"; }
-        if e > 0.93 * self.most { return "along its length"; }
-        if e < self.least * 1.12 { return "through its thickness"; }
+        if !self.slim() { return word!("between its layers"); }
+        if e > 0.93 * self.most { return word!("along its length"); }
+        if e < self.least * 1.12 { return word!("through its thickness"); }
         // a main direction of the part is one it does not lean out of
         let q: V = std::array::from_fn(|i| dot(self.c[i], z) - e * e * z[i]);
-        if length(q) < 0.08 * self.most * self.most { "across its width" } else { "at an angle" }
+        if length(q) < 0.08 * self.most * self.most { word!("across its width") } else { word!("at an angle") }
     }
 }
 
@@ -136,10 +142,10 @@ pub fn weigh(s: Shape, turn: &Place, set: &Settings, z: f64, watch: &Watch) -> O
     let most = size.iter().copied().fold(0.0, f64::max);
     let flat = size[2] < most * 0.5;
     let long = (0..3).max_by(|a, b| size[*a].total_cmp(&size[*b])).unwrap_or(0);
-    let name = if up[2] > 0.999 { if flat { "Flat on its back" } else { "As it is drawn" } } else if up[2] < -0.999 { if flat { "Flat on its face" } else { "Upside down" } } else if up[long].abs() > 0.97 && r.slim() { "Standing on end" } else if up[2].abs() < 0.03 { "On its side" } else { "Tilted" };
+    let name = if up[2] > 0.999 { if flat { word!("Flat on its back") } else { word!("As it is drawn") } } else if up[2] < -0.999 { if flat { word!("Flat on its face") } else { word!("Upside down") } } else if up[long].abs() > 0.97 && r.slim() { word!("Standing on end") } else if up[2].abs() < 0.03 { word!("On its side") } else { word!("Tilted") };
     let high = p.hi[2] - p.lo[2];
     let skin = Skin::new(s, Some(&place), set.plate);
-    let fits = high <= set.plate[2] && (0..180).step_by(3).any(|a| fits(&skin, a as f64, set));
+    let fits = high <= set.plate[2] && (0..180).step_by(3).any(|a| fits(std::slice::from_ref(&skin), a as f64, set));
     let strong = 1.0 - (1.0 - z) * r.across(up);
     // a high part needs a broad foot
     let need = (high * high / 36.0).max(25.0);
@@ -184,15 +190,13 @@ pub fn few(all: &[Side], n: usize, now: &Place) -> Vec<usize> {
     out
 }
 /// Why the first one is the best.
-pub fn why(all: &[Side]) -> String {
-    let Some((best, rest)) = all.split_first() else { return String::new() };
-    if rest.is_empty() { return "It is the only side it can stand on.".into(); }
+pub fn why(all: &[Side]) -> Said {
+    let Some((best, rest)) = all.split_first() else { return Said::default() };
+    if rest.is_empty() { return say!("It is the only side it can stand on."); }
     let mut l = vec![];
-    if best.support < 0.3 && rest.iter().any(|s| s.support > 1.0) { l.push("needs no support"); } else if rest.iter().any(|s| s.support > best.support + 2.0) && rest.iter().all(|s| best.support <= s.support + 0.5) { l.push("needs the least support"); }
-    if rest.iter().any(|s| s.time > best.time * 1.05) && rest.iter().all(|s| best.time <= s.time * 1.02) { l.push("is done first"); }
-    if rest.iter().any(|s| s.touch < best.touch * 0.9) && rest.iter().all(|s| best.touch >= s.touch * 0.999) { l.push("holds best on the plate"); }
-    if rest.iter().any(|s| s.strong < best.strong - 0.05) { l.push("is strongest along the part"); }
-    let s = match l.split_last() { None if rest.iter().all(|s| (s.score - best.score).abs() < 0.1) => "All sides come to about the same".into(), None => "has the best balance".into(), Some((a, [])) => (*a).to_string(), Some((a, more)) => format!("{} and {a}", more.join(", ")) };
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str() + ".")
+    if best.support < 0.3 && rest.iter().any(|s| s.support > 1.0) { l.push(say!("needs no support")); } else if rest.iter().any(|s| s.support > best.support + 2.0) && rest.iter().all(|s| best.support <= s.support + 0.5) { l.push(say!("needs the least support")); }
+    if rest.iter().any(|s| s.time > best.time * 1.05) && rest.iter().all(|s| best.time <= s.time * 1.02) { l.push(say!("is done first")); }
+    if rest.iter().any(|s| s.touch < best.touch * 0.9) && rest.iter().all(|s| best.touch >= s.touch * 0.999) { l.push(say!("holds best on the plate")); }
+    if rest.iter().any(|s| s.strong < best.strong - 0.05) { l.push(say!("is strongest along the part")); }
+    match &l[..] { [] if rest.iter().all(|s| (s.score - best.score).abs() < 0.1) => say!("All sides come to about the same"), [] => say!("has the best balance"), [a] => a.clone(), [a, b] => say!("{a} and {b}"), [a, b, c] => say!("{a}, {b} and {c}"), [a, b, c, d, ..] => say!("{a}, {b}, {c} and {d}") }.sentence()
 }

@@ -81,7 +81,7 @@ fn what_stands_on_a_plate_is_said() {
 #[test]
 fn what_is_no_sheet_says_so() {
     for (b, w) in [(block(0.0, 0.0, 0.0, [20.0, 20.0, 20.0]), "bar"), (block(0.0, 0.0, 0.0, [200.0, 300.0, 80.0]), "too thick"), (Occt.sphere(&cx(), &at(0.0, 0.0, 0.0), 10.0).unwrap(), "flat")] {
-        let e = cutout(&b, None).unwrap_err(); let e = format!("{e:?}"); assert!(e.contains(w), "{e}");
+        let e = cutout(&b, None).unwrap_err(); let e = format!("{e:?}"); assert!(e.contains(w), "{e:?}");
     }
 }
 #[test]

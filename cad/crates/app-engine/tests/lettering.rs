@@ -122,8 +122,8 @@ fn round_a_circle() {
     p.set_text(&At::Step(of, Key("size", d.number())), "8").unwrap();
     let b = build(&Engine::default(), &p);
     let Is::Fails(f) = &b.steps[0].is else { panic!("{:?}", b.steps[0].is) };
-    assert!(f.why.starts_with("The text is longer than its line. Up to "), "{}", f.why);
-    let most: f64 = f.why.split(' ').nth(9).unwrap().parse().unwrap();
+    assert!(f.why.starts_with("The text is longer than its line. Up to "), "{:?}", f.why);
+    let most: f64 = f.why.english().split(' ').nth(9).unwrap().parse().unwrap();
     p.set_text(&At::Step(of, Key("tall", 1)), &most.to_string()).unwrap();
     assert_eq!(build(&Engine::default(), &p).steps[0].is, Is::Fine, "it fits as it was told");
 }
@@ -197,7 +197,7 @@ fn it_goes_with_the_part() {
     p.set_text(&At::Param("tall".into()), "9").unwrap();
     near(volume(&fine(&p)), ink(&plain("t 9", 9.0)), 1e-5);
     // what cannot be is told, not drawn
-    let tell = |p: &Part| match &build(&Engine::default(), p).steps[0].is { Is::Fails(f) => f.why.clone(), o => format!("{o:?}") };
+    let tell = |p: &Part| match &build(&Engine::default(), p).steps[0].is { Is::Fails(f) => f.why.english().to_string(), o => format!("{o:?}") };
     if let Does::Sketch(k) = &mut p.step_mut(of).unwrap().does { k.texts[0].words = "a☃".into(); }
     assert_eq!(tell(&p), "The sign ☃ is not in this font");
     if let Does::Sketch(k) = &mut p.step_mut(of).unwrap().does { k.texts[0].words = "{wide}".into(); }

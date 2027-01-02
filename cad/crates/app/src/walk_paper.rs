@@ -3,7 +3,7 @@ use crate::num::N;
 use crate::paper::On;
 use crate::walk::Desk;
 use app_doc::At;
-use app_paper::{Measure, Sheet, Size, Tag, Tolerance, Unit, ViewId, What};
+use app_paper::{Cell, Measure, Sheet, Size, Tag, Tolerance, Unit, ViewId, What};
 use app_ui::geom::Pt;
 
 impl Desk {
@@ -14,12 +14,12 @@ impl Desk {
         d
     }
     #[track_caller]
-    fn sheet(&self) -> &Sheet { self.app().sheet_now().expect("no sheet is open") }
+    pub fn sheet(&self) -> &Sheet { self.app().sheet_now().expect("no sheet is open") }
     /// The size on the paper that reads like this.
     #[track_caller]
     fn reads(&self, words: &str) -> &Size {
         let p = self.app().paper().unwrap().drawn.as_ref().unwrap();
-        let of = |q: &Size| p.page.sizes.iter().find(|m| m.size == q.id).map_or(String::new(), |m| crate::paper::reads(self.sheet(), q, m.value));
+        let of = |q: &Size| p.page.sizes.iter().find(|m| m.size == q.id).map_or(String::new(), |m| String::from(crate::paper::reads(self.sheet(), q, m.value)));
         let s = self.sheet();
         s.sizes.iter().find(|q| of(q) == words).unwrap_or_else(|| panic!("no size reads {words}: {:?}", s.sizes.iter().map(of).collect::<Vec<_>>()))
     }
@@ -239,6 +239,29 @@ fn holes_get_a_table_with_one_click() {
     assert_eq!(d.sheet().views.len(), main);
 }
 
+/// Nobody types without a rest. The part shows the number before Enter, and the drawing follows a little later.
+#[test]
+fn a_size_is_typed_slowly() {
+    let mut d = Desk::at_paper("paper-slowly");
+    let id = d.reads("150").id;
+    let open = |d: &mut Desk, text: &str| { d.s.f.app.paper_select(Some(On::Size(id))); let n = d.app().size_drive(id).unwrap(); let k = crate::num::place("paper", &n); d.s.f.app.type_into(n, k, None); d.go(&format!("wait 50; type {text}; wait 1500")); };
+    open(&mut d, "160");
+    assert!(d.s.f.ui.typing() && d.app().typing.is_some());
+    assert_eq!(d.reads("160").id, id);
+    d.go("key Enter; wait 300");
+    assert!(!d.s.f.ui.typing() && d.app().typing.is_none());
+    // a click elsewhere does not take it back
+    d.go("click history; wait 600");
+    assert_eq!(d.reads("160").id, id);
+    d.go("key Esc; wait 50; key Ctrl Z; wait 900");
+    assert_eq!(d.reads("150").id, id);
+    // Escape does
+    open(&mut d, "170");
+    assert_eq!(d.reads("170").id, id);
+    d.go("key Esc; wait 900");
+    assert_eq!(d.reads("150").id, id);
+}
+
 #[test]
 fn a_change_is_written_down_by_itself() {
     let mut d = Desk::at_paper("paper-changes");
@@ -251,9 +274,18 @@ fn a_change_is_written_down_by_itself() {
     assert_eq!((made.date.len(), d.sheet().tables.len()), (10, 1));
     assert!(d.says("Nothing on the sheet has changed since A."));
     // the part changes, and the page knows what is different
-    let p = d.text_of("150");
-    d.go("key Esc; wait 50").press(p).go(&format!("double {} {}; type 160; key Enter; wait 300", p.x, p.y));
+    let id = d.reads("150").id;
+    d.go("key Esc; wait 50");
+    // another word of the sheet may lie over the middle of it: where several places are equally good, each system of computers takes its own
+    let (t, mut met) = (d.text_of("150"), vec![]);
+    let p = [(0.0, 0.0), (0.0, 8.0), (-60.0, 8.0), (60.0, 8.0)].into_iter().map(|(x, y)| Pt { x: t.x + x, y: t.y + y }).find(|p| { let sel = d.press(*p).app().paper().unwrap().sel; met.push(sel); sel == Some(On::Size(id)) });
+    let Some(p) = p else { panic!("the size cannot be picked: {met:?} at {t:?}") };
+    if met.len() > 1 { use std::io::Write; let _ = writeln!(std::io::stderr(), "over the size 150 lies {met:?}"); }
+    d.go(&format!("double {} {}; type 160; key Enter; wait 300", p.x, p.y));
+    assert_eq!(d.reads("160").id, id);
     d.go("click history; wait 100");
+    // what differs is worked out beside the window
+    crate::walk_bring::until(&mut d, "the page knows what changed", |d| !d.app().paper().unwrap().changed.is_empty());
     assert!(d.says("160 was 150"), "{:?}", d.app().paper().unwrap().changed);
     d.snap("change");
     d.go("click Write it down as B; wait 200").snap("changed");
@@ -437,8 +469,272 @@ fn a_bent_part_shows_what_it_is_cut_from() {
     // a side that gets higher makes the sheet larger, by itself
     let was = d.app().paper().unwrap().drawn.as_ref().unwrap().page.sizes.iter().map(|q| q.value).fold(0.0, f64::max);
     let step = d.app().work().unwrap().part.steps[1].id;
-    d.s.f.app.edit(|p| p.set_value(&app_doc::At::Step(step, app_doc::steps::Key::new("h")), 30.0)).unwrap();
+    d.s.f.app.edit(|p| p.set_value(&app_doc::At::Step(step, app_doc::steps::Key::new("h")), 30.0).map_err(Into::into)).unwrap();
     d.go("wait 1500");
     let now = d.app().paper().unwrap().drawn.as_ref().unwrap().page.sizes.iter().map(|q| q.value).fold(0.0, f64::max);
     assert!((now - was - 20.0).abs() < 1e-3, "{was} {now}: {}", d.told());
+}
+
+#[test]
+fn a_word_typed_before_a_click_on_the_paper_is_one_step_back() {
+    let mut d = Desk::at_paper("paper-words");
+    let old = d.sheet().title.by.clone();
+    d.s.f.app.paper_select(Some(On::Cell(Cell::ALL.iter().position(|c| *c == Cell::By).unwrap() as u8)));
+    // the sheet with the word on it comes while the button is down
+    d.go("wait 100; key Ctrl A; type Ann; click 330 880; wait 400");
+    assert_eq!(d.sheet().title.by, "Ann");
+    assert!(!d.app().work().unwrap().past.is_open(), "the word is not a step of its own");
+    d.go("key Ctrl Z; wait 400");
+    assert_eq!(d.sheet().title.by, old);
+}
+
+/// A block with a slanted face and two holes in it, a disc with a hole in the middle and others around it, and a shaft too long for its paper.
+pub const SLANTED: &str = "code b=poly([0,0],[80,0],[80,15],[45,45],[0,45]).rotate(X,90).extrude(40); wait 300; tool hole; wait 200; click @62.5,-10,30; wait 300; click @62.5,-30,30; wait 300; key Enter";
+pub const DISC: &str = "code b=cylinder(40,10); code b-=cylinder(8,30,center=True); code b-=cylinder(4,30,center=True).at(x=28).around(3)";
+pub const SHAFT: &str = "code b=cylinder(8,400); code b+=cylinder(14,340)";
+
+impl Desk {
+    fn drawing_of(name: &str, code: &str) -> Self {
+        let mut d = Self::empty(name);
+        d.draw_it(code);
+        d
+    }
+    /// Makes this in an empty part, and its drawing.
+    #[track_caller]
+    pub fn draw_it(&mut self, code: &str) -> &mut Self {
+        self.go(&format!("{code}; wait 300; key Esc; key Esc; wait 300"));
+        self.s.f.app.open_paper();
+        self.go("wait 1500");
+        assert!(self.app().paper().unwrap().drawn.is_some(), "{}", self.told());
+        self
+    }
+}
+
+
+/// A view straight onto a slanted face comes by itself, by a click on its line, and by "Add" where it is missing.
+#[test]
+fn straight_onto_a_slanted_face_by_clicks() {
+    let mut d = Desk::drawing_of("paper-slanted", SLANTED);
+    let pointed = |d: &Desk| d.sheet().views.iter().find(|v| matches!(v.what, What::Beside { onto: Some(_), .. })).cloned();
+    let own = pointed(&d).expect("it comes by itself");
+    assert!(own.only && d.says("Everything has its size") && d.says("View A"), "{:?}", d.app().paper().unwrap().lacks);
+    assert!(!d.sheet().sizes.iter().any(|q| matches!(q.what, Measure::Chamfer { .. })));
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+    d.snap("slanted");
+    // without it something is missing, and one click brings it back with its sizes
+    d.go("click View A; wait 100; key Del; wait 600");
+    assert!(pointed(&d).is_none() && !d.says("Everything has its size"));
+    d.go("click Add; wait 800");
+    assert!(pointed(&d).is_some() && d.says("Everything has its size"), "{:?}", d.app().paper().unwrap().lacks);
+    // by hand: the tool, then the line of the face. All of the part shows there until somebody wants only the face
+    d.go("key Del; wait 600; click View; wait 100; click Auxiliary view; wait 100");
+    let front = d.sheet().views[0].id;
+    let on = d.in_view(front, 52.0, 39.0);
+    d.press(on).go("wait 600");
+    let v = pointed(&d).expect("the click made it");
+    assert!(!v.only && d.says("Only the face"), "{}", d.told());
+    d.go("click Only the face; wait 500");
+    assert!(pointed(&d).unwrap().only);
+    d.go("click Turned upright; wait 500");
+    assert_ne!(pointed(&d).unwrap(), v);
+    d.snap("slanted-by-hand");
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+    // a line that leans nowhere is refused in words
+    d.go("key Esc; click View; wait 100; click Auxiliary view");
+    let (on, n) = (d.in_view(front, 0.0, 30.0), d.sheet().views.len());
+    d.press(on).go("wait 300");
+    assert!(d.told().contains("slanted face") && d.app().paper().is_some() && d.sheet().views.len() == n, "{}", d.told());
+}
+
+/// A section from hole to hole: three clicks and Enter, with every place taken back by Escape.
+#[test]
+fn a_section_along_several_planes_by_clicks() {
+    let mut d = Desk::drawing_of("paper-aligned", DISC);
+    let cut = |d: &Desk| d.sheet().views.iter().find(|v| matches!(v.what, What::Section { .. })).cloned();
+    assert!(cut(&d).is_some(), "it comes by itself");
+    d.go("click Section A-A; key Del; wait 600; click View; wait 100; click Aligned section; wait 100");
+    let v = d.sheet().views[0].id;
+    let c = (120f64.to_radians().cos() * 28.0, 120f64.to_radians().sin() * 28.0);
+    for (i, (x, y)) in [c, (0.0, 0.0), (20.0, 20.0)].into_iter().enumerate() { let p = d.in_view(v, x + 0.3, y - 0.3); d.press(p); assert_eq!(d.app().paper().unwrap().trail.len(), i + 1, "{}", d.told()); }
+    d.go("key Esc; wait 50");
+    assert_eq!(d.app().paper().unwrap().trail.len(), 2);
+    let p = d.in_view(v, 28.0, 0.0);
+    d.press(p).snap("aligned-line");
+    d.go("key Enter; wait 800");
+    let s = cut(&d).unwrap_or_else(|| panic!("{}", d.told()));
+    d.snap("aligned");
+    // laid flat: both ways out, and all of them as long as they are
+    let page = &d.app().paper().unwrap().drawn.as_ref().unwrap().page;
+    let on = page.views.iter().find(|q| q.view == s.id).unwrap();
+    assert!((on.on.w().max(on.on.h()) / on.scale() - 80.0).abs() < 1e-3, "{:?}", on.on);
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+}
+
+/// Only a piece of a view: by corners, by a line with the button held, and back.
+#[test]
+fn a_view_is_cropped_by_clicks() {
+    let mut d = Desk::drawing_of("paper-crop", DISC);
+    let v = d.sheet().views.iter().find(|v| !matches!(v.what, What::Section { .. })).unwrap().id;
+    let crop = |d: &Desk| d.sheet().view(v).unwrap().crop.clone();
+    d.go("click View; wait 100; click Crop view; wait 50");
+    for (x, y) in [(-12.0, 14.0), (44.0, 14.0), (44.0, -14.0), (-12.0, -18.0)] { let p = d.in_view(v, x, y); d.press(p); }
+    d.snap("crop-line");
+    d.go("key Enter; wait 800");
+    assert!(crop(&d).is_some_and(|c| !c.wavy), "{}", d.told());
+    d.go("click By hand; wait 500");
+    assert!(crop(&d).unwrap().wavy);
+    d.snap("crop");
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+    d.go("click Show all of it; wait 500");
+    assert!(crop(&d).is_none());
+    // a line that leads nowhere is no mistake that stops anything
+    d.go("click Crop it; wait 50");
+    let (a, k) = (d.in_view(v, -10.0, 0.0), d.in_view(v, 10.0, 0.0));
+    d.go(&format!("pull {} {} {} {}; up; wait 500", a.x, a.y, k.x - a.x, k.y - a.y));
+    assert!(crop(&d).is_none() && !d.told().is_empty());
+}
+
+/// A long shaft is shortened by itself. Shown whole it gets a scale at which it fits, and the old one again.
+#[test]
+fn a_long_part_is_shortened_by_a_switch() {
+    let mut d = Desk::drawing_of("paper-long", SHAFT);
+    let (v, was) = (d.sheet().views[0].id, d.sheet().scale);
+    assert_eq!(d.sheet().view(v).unwrap().breaks.len(), 1);
+    d.s.f.app.paper_select(Some(On::View(v)));
+    d.go("wait 100").snap("long");
+    d.go("click Shortened; wait 800");
+    assert!(d.sheet().view(v).unwrap().breaks.is_empty() && d.sheet().scale < was && d.told().contains("scale"), "{}", d.told());
+    d.snap("long-whole");
+    d.go("click Shortened; wait 800");
+    assert!(d.sheet().view(v).unwrap().breaks.len() == 1 && d.sheet().scale == was);
+    // how much is left out is a number to write
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+    d.go("key Ctrl Z; wait 500; key Ctrl Z; wait 500");
+    assert!(d.sheet().view(v).unwrap().breaks.len() == 1 && d.sheet().scale == was);
+    d.go("key Esc; click View; wait 100; click Broken view; wait 800");
+    assert!(d.sheet().views.iter().all(|v| v.breaks.is_empty()), "{}", d.told());
+}
+
+/// The rules of a company: begun with a drawing, broken, mended with one click, kept for new drawings, and carried in a file.
+#[test]
+fn rules_of_a_company_by_clicks() {
+    let mut d = Desk::drawing_of("paper-rules", DISC);
+    d.low("Company rules").go("wait 200");
+    d.snap("rules-none");
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+    d.go("click Begin with this drawing; wait 800");
+    let empty = |d: &Desk| d.says("The field “Drawing number” is empty");
+    assert!(empty(&d) && d.says("The field “Drawn by” is empty"), "{:?}", d.app().paper().unwrap().breaches);
+    d.snap("rules");
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+    d.go("move 1470 500; wheel 9000; wait 200").snap("rules-end");
+    d.go("move 1470 500; wheel -9000; wait 200");
+    // another paper, the nearest one and not the largest
+    d.go("click A3; wait 800");
+    assert!(d.says("The paper is A3"), "{}", d.told());
+    d.go("click Mend; wait 1000");
+    assert!(d.sheet().paper == app_paper::Paper::A2 && !d.says("The paper is A3"), "{:?}", d.sheet().paper);
+    // several at once
+    d.go("click A2; wait 800; click Third angle; wait 800; click Mend all of them; wait 1200");
+    assert!(d.sheet().third && d.sheet().paper != app_paper::Paper::A2 && empty(&d) && d.told().contains("2 left"), "{}", d.told());
+    // what is missing is filled in
+    for (c, t) in [(Cell::Number, "AB-0001"), (Cell::By, "Ann")] {
+        d.s.f.app.paper_select(Some(On::Cell(Cell::ALL.iter().position(|x| *x == c).unwrap() as u8)));
+        d.go(&format!("wait 100; key Ctrl A; type {t}; key Enter; wait 800"));
+    }
+    assert!(d.says("It keeps the rules of the company"), "{:?}", d.app().paper().unwrap().breaches);
+    // kept for new drawings
+    d.s.f.app.paper_select(Some(On::Rules));
+    d.s.f.app.rules_set(|r| r.name = "ACME".into());
+    d.go("wait 300; click Use them for new drawings; wait 300");
+    assert!(d.app().rules_kept() && d.app().rules_all() == ["ACME"], "{:?}", d.app().rules_all());
+    // as a file and back
+    let file = d.app().homes.data.join("acme.rules");
+    d.s.f.app.rules_write(file.clone());
+    d.go("wait 300");
+    let rules = d.sheet().rules.clone().unwrap();
+    d.s.f.app.rules_take(None);
+    d.go("wait 800");
+    assert!(d.sheet().rules.is_none() && !d.says("It keeps the rules of the company"));
+    d.s.f.app.rules_open(file.clone());
+    d.go("wait 800");
+    assert_eq!(d.sheet().rules, Some(rules.clone()));
+    std::fs::write(&file, "falkonda rules 1\nnonsense 7\n").unwrap();
+    d.s.f.app.rules_open(file);
+    d.go("wait 300");
+    assert!(d.told().contains("cannot be used") && d.sheet().rules == Some(rules.clone()), "{}", d.told());
+    // the next drawing begins with them, and breaks only what nobody can know
+    d.s.f.app.close_paper();
+    d.s.f.app.new_part();
+    d.go("code c=cylinder(20,10); key Esc; key Esc; wait 300");
+    d.s.f.app.open_paper();
+    d.go("wait 1500");
+    assert_eq!(d.sheet().rules.as_ref().unwrap().name, "ACME");
+    assert!(d.sheet().third && empty(&d) && d.app().paper().unwrap().breaches.as_ref().unwrap().iter().all(|b| b.fix.is_none()), "{:?}", d.app().paper().unwrap().breaches);
+}
+
+/// Real parts, a folded sheet, a frame and products: every tool at any place of any view either does its work or says why not, soon, and
+/// what comes out can be written and read.
+#[test]
+fn the_new_views_on_hard_parts() {
+    use app_paper::{Draw, Ref};
+    use kern_math::Vec2;
+    let step = |name: &str| format!("{}/../app-exchange/tests/data/sldprt/{name}.STEP", env!("CARGO_MANIFEST_DIR"));
+    let (a, b) = (step("cut_two_dir_unequal"), step("sketch_concentric_ring"));
+    let setups: Vec<(&str, Box<dyn Fn(&mut Desk)>)> = vec![
+        ("sample", Box::new(|d| { d.go("home; sample; wait 1000"); })),
+        ("tray", Box::new(|d| { d.go("home; click New project; key Enter").a_tray(); })),
+        ("frame", Box::new(|d| { d.a_table().go("key Enter; wait 1500"); })),
+        ("barrier", Box::new(|d| d.bring_barrier(true))),
+        ("slanted", Box::new(|d| { d.go("home; click New project; key Enter").go(SLANTED); })),
+        ("step a", Box::new(move |d| { d.go(&format!("opens {a}; wait 500")); })),
+        ("step b", Box::new(move |d| { d.go(&format!("opens {b}; wait 500")); })),
+    ];
+    let mut seed = 7u64;
+    let mut rnd = move || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; (seed >> 11) as f64 / (1u64 << 53) as f64 };
+    let mut done = [0; 4];
+    for (name, setup) in setups {
+        let mut d = Desk::new(&format!("paper-hard-{}", name.replace(' ', "-")));
+        setup(&mut d);
+        d.go("key Esc; key Esc; wait 300");
+        d.s.f.app.open_paper();
+        d.go("wait 2500").snap(&format!("hard-{}", name.replace(' ', "-")));
+        let p = d.app().paper().unwrap_or_else(|| panic!("{name}: {}", d.told()));
+        let all = p.solids.clone().unwrap();
+        for first in d.app().work().unwrap().sheets().iter().filter(|s| !s.views.is_empty()) {
+            let page = first.draw(&all);
+            assert!(page.sizes.iter().filter(|q| q.tight).count() <= page.sizes.len() / 10, "{name}: hard to read");
+            let mut worst = (0.0, 0);
+            for n in 0..40 {
+                let mut s = (**first).clone();
+                let v = &page.views[(rnd() * page.views.len() as f64) as usize];
+                let at = |r: [f64; 2]| v.on.min + Vec2::new(r[0] * v.on.w(), r[1] * v.on.h());
+                let began = std::time::Instant::now();
+                let what = n % 4;
+                let ok = match what {
+                    0 => {
+                        let lines: Vec<(Tag, Vec2)> = page.items.iter().filter_map(|i| if let (Tag::Line { view, .. }, Draw::Line { trace, .. }) = (&i.of, &i.draw) { (*view == v.view).then(|| (i.of, trace.at(0.5))) } else { None }).collect();
+                        if lines.is_empty() { continue; }
+                        let (tag, q) = lines[(rnd() * lines.len() as f64) as usize];
+                        let Tag::Line { of, .. } = tag else { continue };
+                        let (look, q) = v.there(q);
+                        s.solids_of(&all, v.view).line_ref(&look, of, q, 1.0).is_some_and(|r| s.straight_on(&all, v.view, &r).is_ok())
+                    }
+                    1 => { let way: Vec<Ref> = (0..3).filter_map(|_| s.spot_near(&all, v.view, v.there(at([rnd(), rnd()])).1, 2.0)).collect(); s.cut_along(&all, v.view, &way).is_ok() }
+                    2 => { let m = at([rnd(), rnd()]); let r = 5.0 + 0.5 * rnd() * v.on.w(); let l: Vec<Vec2> = (0..24).map(|i| m + Vec2::new((i as f64 * 0.2618).cos(), (i as f64 * 0.2618).sin()) * r).collect(); s.crop(&all, v.view, &l, n % 8 == 2).is_ok() }
+                    _ => s.shorten(&all, v.view).is_ok(),
+                };
+                if ok { done[what] += 1; } else { assert_eq!(s, **first, "{name} {what}: a refusal changes nothing"); }
+                let now = s.draw(&all);
+                let took = began.elapsed().as_secs_f64();
+                if took > worst.0 { worst = (took, what); }
+                for t in [now.svg(), now.dxf()] { assert!(!t.contains("NaN") && !t.contains("inf"), "{name} {n}"); }
+                assert!(!now.pdf().is_empty());
+                assert_eq!(Sheet::from_text(&s.to_text()).unwrap(), s, "{name} {n}");
+            }
+            eprintln!("{name}: {} lines, slowest {:.0} ms with {}", page.items.len(), worst.0 * 1e3, ["straight on", "along", "crop", "shorten"][worst.1]);
+        }
+    }
+    eprintln!("{done:?}");
+    assert!(done.iter().all(|n| *n > 3), "{done:?}");
 }

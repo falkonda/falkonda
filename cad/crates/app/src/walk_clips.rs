@@ -1,6 +1,7 @@
 //! Films and voices of somebody in a video, at the desk: dropped, changed, spoken, saved, and measured in the file.
 use crate::walk::Desk;
 use app_clip::{Movie, Pcm, Reader};
+use app_doc::pic::Size;
 use app_doc::reel::{Come, Cut, Place};
 use app_picture::film::Film;
 use app_picture::sound;
@@ -31,6 +32,8 @@ fn wav(name: &str, p: &Pcm) -> PathBuf {
 fn still(name: &str, rgb: [u8; 3]) -> PathBuf { file(name, &crate::view::home::png(&[rgb[0], rgb[1], rgb[2], 255].repeat(64 * 36), 64, 36).unwrap()) }
 
 impl Desk {
+    /// The page of a video with a film of somebody in it.
+    pub(crate) fn at_video(name: &str) -> Self { let mut d = Self::at_page(name); d.go("click Video; wait 100"); d.drops(flashes("clip.mp4", 2.0, &[1.0])); d }
     fn drops(&mut self, f: PathBuf) -> &mut Self { self.s.f.dropped(f); self.go("wait 200") }
     fn scenes(&self) -> Vec<app_doc::reel::Scene> { self.app().page().unwrap().reel.plan.as_ref().unwrap().scenes().to_vec() }
     /// Writes a number beside these words, as a hand does.
@@ -103,9 +106,10 @@ fn a_voice_is_spoken_and_words_move() {
     d.go("click Throw it away; wait 50");
     assert!(!d.app().page().unwrap().plays() && d.says("Speak it"));
     // nothing of the strip gets lost in a small window
-    for size in ["960x600", "1280x760"] {
+    for size in ["960x540", "1280x760"] {
         d.go(&format!("size {size}; wait 50"));
-        for n in ["Add a clip", "Record", "Add a scene"] { let r = d.s.place(n, 0).unwrap_or_else(|| panic!("{size}: no {n}")); let v = d.s.f.ui.tree.n.iter().filter(|e| matches!(e.kind, app_ui::el::Kind::Text(_))).map(|e| e.r).filter(|q| (q.mid().y - r.mid().y).abs() < 6.0 && q.x < r.x).map(|q| q.right()).fold(0.0, f32::max); assert!(v <= r.x, "{size}: {n} lies on another word"); }
+        // with little room the first two are signs
+        for n in if size == "960x540" { &["Add a scene"][..] } else { &["Add a clip", "Record", "Add a scene"] } { let r = d.s.place(n, 0).unwrap_or_else(|| panic!("{size}: no {n}")); let v = d.s.f.ui.tree.n.iter().filter(|e| matches!(e.kind, app_ui::el::Kind::Text(_))).map(|e| e.r).filter(|q| (q.mid().y - r.mid().y).abs() < 6.0 && q.x < r.x).map(|q| q.right()).fold(0.0, f32::max); assert!(v <= r.x, "{size}: {n} lies on another word"); }
         assert_eq!(d.s.cut(), Vec::<String>::new(), "{size}");
         d.s.f.app.voice_speak();
         let _ = d.s.f.tick();
@@ -145,7 +149,8 @@ fn a_voice_is_spoken_and_words_move() {
 fn a_minute_made_by_hand_is_together_at_its_end() {
     let mut d = Desk::at_page("minute");
     d.go("size 1700x2000; click Video; click One turn; wait 100");
-    d.s.f.app.pic_set(|p| p.samples = 64);
+    // only the times count, and a small picture gives those on a busy computer too
+    d.s.f.app.pic_set(|p| (p.size, p.w, p.h, p.samples) = (Size::Own, 160, 120, 4));
     d.go("wait 50");
     d.writes("Takes", "0.5");
     d.go("click Title; type Falkonda; wait 50; click Slide; wait 50");
@@ -203,11 +208,15 @@ fn the_window_is_recorded() {
     d.s.f.app.rec_seen(1200, 800, grey(200));
     let on = |d: &mut Desk, ms: f64| for _ in 0..(ms / 20.0) as usize { d.s.f.ahead += 20.0; let _ = d.s.f.tick(); d.app().rec_keeps_up(); };
     on(&mut d, 1000.0);
+    // a busy computer is late, so the film is asked about the time at which it happened
+    let first = d.app().rec_long();
     d.s.f.moved(app_ui::geom::pt(620.0, 420.0));
     d.s.f.down(1);
     let _ = d.s.f.tick();
+    let click = d.app().rec_long();
     d.s.f.release(1);
     on(&mut d, 1000.0);
+    let dark = d.app().rec_long();
     d.s.f.app.rec_seen(1200, 800, grey(60));
     on(&mut d, 2000.0);
     let long = d.app().rec_long();
@@ -222,13 +231,69 @@ fn the_window_is_recorded() {
     assert!((m.long - long).abs() < 0.12 && m.size() == (1200, 800), "{} {long}", m.long);
     let mut r = Reader::new(b, &m).unwrap();
     let mut at = |t: f64, x: usize, y: usize| { let p = r.at(t).unwrap(); let i = (y * p.w + x) * 4; [p.px[i], p.px[i + 1], p.px[i + 2]] };
-    let (still, off) = (at(0.6, 303, 408), at(0.6, 700, 100));
+    let (still, off) = (at(first * 0.6, 303, 408), at(first * 0.6, 700, 100));
     assert!(still[0] < 60 && off[0].abs_diff(200) < 5, "the arrow: {still:?}, the window: {off:?}");
-    let (ring, later) = (at(1.2, 604, 420), at(1.9, 604, 420));
-    assert!(ring[0] > ring[2] + 60 && later[0].abs_diff(later[2]) < 12, "the click: {ring:?}, later {later:?}");
+    let (ring, later) = (at(click + 0.2, 604, 420), at(dark - 0.08, 604, 420));
+    assert!(ring[0] > ring[2].saturating_add(60) && later[0].abs_diff(later[2]) < 12, "the click: {ring:?}, later {later:?}");
     assert!(at(long - 0.5, 700, 100)[0].abs_diff(60) < 6);
     // it opens the video of the part and becomes a scene there
     d.go("click Put it in the video; wait 200");
     let s = d.scenes();
     assert!(d.app().rec.is_none() && s.iter().any(|s| s.show.as_ref().is_some_and(|q| q.clip == "Recording 1") && (s.long - m.long).abs() < 0.1), "{} {}", d.told(), s.len());
+}
+
+/// A click lasts a third of a second. Where packing the pictures takes longer than that, it was not told and is missing in the film.
+#[test]
+fn a_click_on_a_busy_computer_is_recorded() {
+    let mut d = Desk::new("busy");
+    (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (3, true);
+    d.go("size 1200x800; sample; wait 100");
+    d.s.f.app.find_here();
+    d.go("wait 50; type screen recording; wait 50; key Enter; wait 50; click Start recording");
+    d.s.f.frozen = Some(d.s.f.now());
+    let t = d.app().rec_long();
+    d.s.f.moved(app_ui::geom::pt(620.0, 420.0));
+    // thirty pictures at once, and nobody waits for them
+    for i in 0..30u8 { d.s.f.app.rec_seen(1200, 800, [150 + i, 200, 200, 255].repeat(1200 * 800)); }
+    let on = |d: &mut Desk, n: usize| for _ in 0..n { *d.s.f.frozen.as_mut().unwrap() += 20.0; let _ = d.s.f.tick(); };
+    d.s.f.down(1);
+    on(&mut d, 1);
+    d.s.f.release(1);
+    on(&mut d, 30);
+    d.app().rec_keeps_up();
+    d.s.f.ahead += 700.0;
+    d.s.f.frozen = None;
+    d.go("click Stop recording; wait 100");
+    let Some(crate::rec::Rec::Done { film, .. }) = &d.app().rec else { panic!("{}", d.told()) };
+    let b = film.clone();
+    let mut r = Reader::new(b.clone(), &Movie::read(&b).unwrap()).unwrap();
+    let mut at = |t: f64| { let p = r.at(t).unwrap(); let i = (420 * p.w + 604) * 4; [p.px[i], p.px[i + 1], p.px[i + 2]] };
+    let (ring, later) = (at(t + 0.2), at(t + 0.55));
+    assert!(i32::from(ring[0]) > i32::from(ring[2]) + 60 && later[0].abs_diff(later[2]) < 40, "the click: {ring:?}, later {later:?}");
+}
+
+/// Whatever stands in the strip, in a small window too it stays below the picture.
+#[test]
+fn the_strip_has_room() {
+    let mut d = Desk::at_video("strip");
+    let inside = |d: &Desk, what: &str| {
+        let r = d.app().stage();
+        let n = &d.s.f.ui.tree.n;
+        let row: Vec<_> = n.iter().filter(|e| e.on.click.is_some() && e.r.x >= r.x - 1.0 && e.r.x < r.right() && (r.bottom()..r.bottom() + 36.0).contains(&e.r.mid().y)).collect();
+        assert!(row.len() >= 2 && row.iter().all(|e| e.r.right() <= r.right() + 0.5), "{what}: {:?} of {r:?}", row.iter().map(|e| e.r).collect::<Vec<_>>());
+    };
+    for size in ["960x600", "1100x700", "1280x760", "1600x940"] {
+        d.go(&format!("size {size}; wait 50"));
+        inside(&d, size);
+        d.s.f.app.voice_speak();
+        let _ = d.s.f.tick();
+        d.s.f.view();
+        inside(&d, &format!("{size}, speaking"));
+        d.go("click Throw it away; wait 50");
+        let m = d.app().stage().mid();
+        d.go(&format!("drag {} {} 40 20; wait 50", m.x, m.y));
+        assert!(d.says("Back to the video"), "{size}");
+        inside(&d, &format!("{size}, own view"));
+        d.go("click Back to the video; wait 50");
+    }
 }

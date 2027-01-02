@@ -1,5 +1,6 @@
 //! Cables, hoses and pipes in the window: two clicks put one in, points on it are pulled, and it is laid beside the window as soon as anything
 //! changed. How it runs is worked out in `app-cable`, what somebody asked for is kept in `app_doc::cables`.
+use ecad_say::{Said, say};
 use super::joining::{What, found, places};
 use super::{Asm, Form, On};
 use crate::app::{App, Grab};
@@ -23,7 +24,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The place of a stop that was put anywhere on a face, and not at one of its own places.
-const FREE: u32 = 99;
+pub const FREE: u32 = 99;
 /// Faces up to this size are plugs and the like: a cable begins in their middle, in mm.
 const PLUG: f64 = 32.0;
 /// So near the pointer has to come to a point, in pixels.
@@ -44,6 +45,8 @@ struct Drawn { cable: u32, items: Range<usize>, /** The components as they stood
 #[derive(Default)]
 pub struct Cabling {
     pub runs: BTreeMap<u32, Arc<Run>>,
+    /// The components in their order when those were laid: a run knows them by their number there.
+    of: Vec<CompId>,
     pub making: Option<Making>, pub hand: Option<Hand>, pub hot: Option<Handle>,
     /// The point of the picked cable whose numbers show.
     pub point: Option<u32>,
@@ -68,9 +71,9 @@ impl Cabling {
 pub fn icon(s: &Sort) -> &'static str { match s { Sort::Cable => "cable", Sort::Bundle => "bundle", Sort::Hose => "hose", Sort::Pipe => "pipe" } }
 
 /// What is wrong with a cable, in one sentence.
-pub fn say(a: &Asm, id: u32, w: &Wrong) -> String {
-    let Some(run) = a.cables.runs.get(&id) else { return String::new() };
-    let what = |tag: usize| if tag >= OTHER { a.doc.cables.get(&((tag - OTHER) as u32)).map_or("another cable".into(), |c| c.name.clone()) } else { a.pieces.get(tag).map_or("a part".into(), |p| { let own = a.name(p.comp); if p.form.len() > 1 && !p.is().name.is_empty() && p.only.is_none() { format!("{} of {own}", p.is().name) } else { own } }) };
+pub fn say(a: &Asm, id: u32, w: &Wrong) -> Said {
+    let Some(run) = a.cables.runs.get(&id) else { return Said::default() };
+    let what = |tag: usize| if tag >= OTHER { a.doc.cables.get(&((tag - OTHER) as u32)).map_or(say!("another cable"), |c| Said::name(c.name.clone())) } else { a.pieces.get(tag).map_or(say!("a part"), |p| { let own = a.name(p.comp); if p.form.len() > 1 && !p.is().name.is_empty() && p.only.is_none() { say!("{} of {own}", p.is().name) } else { own } }) };
     run.say(w, &what)
 }
 
@@ -140,7 +143,7 @@ impl Asm {
     /// Where a point of a cable is now.
     pub fn stop_at(&self, s: &Stop) -> Vec3 { self.doc.mech.world(CompId::new(s.on)).transform().point(s.p()) }
     /// The name of what a point sits on.
-    pub fn stop_name(&self, s: &Stop) -> String { let own = self.name(CompId::new(s.on)); if s.name.is_empty() || s.name == own { own } else { format!("{} on {own}", s.name) } }
+    pub fn stop_name(&self, s: &Stop) -> Said { let own = self.name(CompId::new(s.on)); if s.name.is_empty() || s.name == own { own } else { say!("{} on {own}", s.name) } }
     /// Every component where it shows now, also while it glides.
     fn groups(&self, clock: f64) -> Vec<Transform> {
         match &self.glide {
@@ -180,6 +183,7 @@ impl Work {
     pub fn put_cables(&mut self) {
         let Some(a) = &mut self.asm else { return };
         a.cables.drawn.clear();
+        a.fit_runs();
         if a.apart > 0.0 || a.explode || a.howto.is_some() { return; }
         let at = a.groups(self.clock);
         let held = a.cables.hand.is_some_and(|h| h.moved);
@@ -197,6 +201,8 @@ impl Work {
     /// They follow what they are fastened to.
     pub fn cables_along(&mut self) {
         let Some(a) = &mut self.asm else { return };
+        a.fit_runs();
+        if a.cables.runs.is_empty() && !a.cables.drawn.is_empty() { self.show_cut(); return; }
         let away = a.apart > 0.0 || a.explode || a.howto.is_some();
         let some = a.doc.cables.iter().any(|(k, c)| !c.hide && a.cables.runs.contains_key(k));
         if some && away != a.cables.drawn.is_empty() { self.show_cut(); return; }
@@ -257,7 +263,7 @@ impl Work {
         };
         let held = list.first().and_then(|l| a.held(piece, what, l)).map(|h| h.grip).filter(|_| own).unwrap_or_default();
         let (at, z) = (q.local.point(at), q.local.direction(z));
-        let name = if form.name.is_empty() || form.plate() || !(q.form.len() > 1) { a.name(q.comp) } else { form.name.clone() };
+        let name = if form.name.is_empty() || form.plate() || !(q.form.len() > 1) { a.name(q.comp).english().into() } else { form.name.clone().into() };
         Some(Stop { id: 0, on: q.comp.number(), at: [at.x, at.y, at.z], way: Some([z.x, z.y, z.z]), up: None, grip: Grip { spot, ..held }, high: 0.0, name, tie: None })
     }
     /// The place on something under the pointer where a cable of this thickness could lie.
@@ -277,7 +283,7 @@ impl Work {
         let at = a.doc.mech.world(q.comp).transform().inverse().point(hit.p) + n * high;
         let own = matches!(a.doc.of(q.comp), Of::Part(_));
         let on = form.shown.solid.faces.get(hit.face as usize).map(|f| Pick::Face(*f)).filter(|_| own);
-        Some(Stop { id: 0, on: q.comp.number(), at: [at.x, at.y, at.z], way: None, up: Some([n.x, n.y, n.z]), grip: Grip { body: own.then_some(form.shown.solid.id), on, spot: FREE }, high, name: String::new(), tie: None })
+        Some(Stop { id: 0, on: q.comp.number(), at: [at.x, at.y, at.z], way: None, up: Some([n.x, n.y, n.z]), grip: Grip { body: own.then_some(form.shown.solid.id), on, spot: FREE, inner: vec![] }, high, name: String::new(), tie: None })
     }
     /// What of the picked cable is under the pointer.
     fn handle_under(&self, p: Pt) -> Option<(Handle, Vec3)> {
@@ -307,12 +313,15 @@ impl Asm {
     /// The bodies a cable has to keep clear of. What is hidden is still there.
     pub fn solids(&self) -> Vec<Solid> { self.pieces.iter().enumerate().filter(|(_, p)| !p.is().hide).map(|(tag, p)| Solid { comp: p.comp, at: p.local, skin: p.is().skin.clone(), sheet: p.is().shown.solid.body.sheet, tag }).collect() }
     /// Lays all cables here and now, for whoever can wait.
-    pub fn lay_all(&mut self) { if let Some(r) = plan(&self.doc.mech, &self.doc.cables, &self.solids(), &meant(&self.doc), &self.cables.runs, &AtomicBool::new(false)) { self.cables.runs = r; } }
+    pub fn lay_all(&mut self) { if let Some(r) = plan(&self.doc.mech, &self.doc.without().cables, &self.solids(), &meant(&self.doc), &self.cables.runs, &AtomicBool::new(false)) { (self.cables.runs, self.cables.of) = (r, order(&self.doc)); } }
+    /// A component was taken out or came back among the others: the runs would follow a wrong one, or none. They are laid again.
+    fn fit_runs(&mut self) { if !order(&self.doc).starts_with(&self.cables.of) { self.cables.runs.clear(); self.cables.of.clear(); self.cables.want = !self.doc.cables.is_empty(); } }
 }
+fn order(doc: &app_doc::Assembly) -> Vec<CompId> { doc.mech.components().iter().map(|c| c.id).collect() }
 
 impl App {
     /// Something changed that a cable may feel.
-    pub fn cables_soon(&mut self) { if let Some(a) = self.asm_mut() { a.cables.want = !a.doc.cables.is_empty(); if a.doc.cables.is_empty() { a.cables.runs.clear(); } } }
+    pub fn cables_soon(&mut self) { if let Some(a) = self.asm_mut() { a.fit_runs(); a.cables.want = !a.doc.cables.is_empty(); if a.doc.cables.is_empty() { a.cables.runs.clear(); } } }
     pub fn cables_tick(&mut self) {
         self.looms_tick();
         let ready = self.shapes_ready();
@@ -325,17 +334,19 @@ impl App {
         a.cables.stop = Arc::default();
         a.cables.turn += 1;
         let (turn, stop) = (a.cables.turn, a.cables.stop.clone());
-        let (mech, cables, solids, ok, before) = (a.doc.mech.clone(), a.doc.cables.clone(), a.solids(), meant(&a.doc), a.cables.runs.clone());
-        self.worker.later(move |_| { let r = plan(&mech, &cables, &solids, &ok, &before, &stop); move |a: &mut App| a.cables_laid(work, turn, r) });
+        // a run knows its components by their place among all, so those that are left out stay in the list
+        let (mech, cables, solids, ok, before) = (a.doc.mech.clone(), a.doc.without().cables.clone(), a.solids(), meant(&a.doc), a.cables.runs.clone());
+        let of = order(&a.doc);
+        self.worker.later(move |_| { let r = plan(&mech, &cables, &solids, &ok, &before, &stop); move |a: &mut App| a.cables_laid(work, turn, of, r) });
     }
-    fn cables_laid(&mut self, work: u32, turn: u64, r: Option<BTreeMap<u32, Arc<Run>>>) {
+    fn cables_laid(&mut self, work: u32, turn: u64, of: Vec<CompId>, r: Option<BTreeMap<u32, Arc<Run>>>) {
         let t = self.t;
         let Some(w) = self.works.iter_mut().find(|w| w.id == work) else { return };
         let Some(a) = &mut w.asm else { return };
         if a.cables.turn != turn { return; }
         a.cables.busy = false;
         let Some(r) = r else { a.cables.want = true; return };
-        a.cables.runs = r;
+        (a.cables.runs, a.cables.of) = (r, of);
         w.show_cut();
         w.paint_asm(t, true);
         self.dirty = true;
@@ -344,15 +355,18 @@ impl App {
 
     // ---- making one ----
     pub fn cable_start(&mut self, sort: Sort) {
+        self.close_howto();
+        self.close_trial();
         self.asm_halt();
+        self.close_stack();
         let t = self.t;
         let Some(a) = self.asm() else { return };
-        if a.pieces.is_empty() { self.tell("A cable begins at a part. Insert one first.", None); return; }
+        if a.pieces.is_empty() { self.tell(say!("A cable begins at a part. Insert one first."), None); return; }
         self.close_fasten();
         self.close_norms();
         self.note_used("cable");
         if let Some(w) = self.work_mut() {
-            if let Some(a) = &mut w.asm { (a.sel, a.hot, a.list, a.joining) = (vec![], None, false, None); (a.apart, a.apart_to, a.explode) = (0.0, 0.0, false); a.cables.making = Some(Making { own: sort != Sort::Cable, sort, first: None, hot: None }); }
+            if let Some(a) = &mut w.asm { (a.sel, a.hot, a.list, a.joining, a.want, a.swap) = (vec![], None, false, None, None, None); (a.apart, a.apart_to, a.explode) = (0.0, 0.0, false); a.cables.making = Some(Making { own: sort != Sort::Cable, sort, first: None, hot: None }); }
             w.stand();
             w.show_cut();
             w.paint_asm(t, false);
@@ -400,7 +414,7 @@ impl App {
         let Some(h) = m.hot else { return true };
         match m.first {
             None => { if let Some(m) = self.asm_mut().and_then(|a| a.cables.making.as_mut()) { if !m.own && h.grip.spot == super::looms::PLUG { m.sort = Sort::Bundle; } m.first = Some(h); } }
-            Some(f) if f.on == h.on && f.p().dist(h.p()) < 0.5 => self.tell("It begins there already. Click where it ends.", None),
+            Some(f) if f.on == h.on && f.p().dist(h.p()) < 0.5 => self.tell(say!("It begins there already. Click where it ends."), None),
             Some(f) => self.cable_between(m.sort, f, h),
         }
         self.dirty = true;
@@ -437,16 +451,16 @@ impl App {
     /// Makes something else of it. A name that only said what it was goes along.
     pub fn cable_becomes(&mut self, k: u32, s: Sort) {
         self.asm_edit(|d| {
-            let c = d.cables.get(&k).ok_or("This cable is not there any more")?;
+            let c = d.cables.get(&k).ok_or(say!("This cable is not there any more"))?;
             let plain = c.name.strip_prefix(c.sort.name()).is_some_and(|r| r.is_empty() || r.trim().parse::<u32>().is_ok());
             let name = if plain && c.sort != s { d.free_cable(s.name()) } else { c.name.clone() };
-            let c = d.cables.get_mut(&k).ok_or("This cable is not there any more")?;
+            let c = d.cables.get_mut(&k).ok_or(say!("This cable is not there any more"))?;
             if c.d.is_none() && !s.wired() { c.d = Some(6.0); }
             (c.sort, c.name) = (s, name);
             Ok(())
         });
     }
-    pub fn cable_edit(&mut self, k: u32, f: impl FnOnce(&mut Cable)) { self.asm_edit(|d| { f(d.cables.get_mut(&k).ok_or("This cable is not there any more")?); Ok(()) }); }
+    pub fn cable_edit(&mut self, k: u32, f: impl FnOnce(&mut Cable)) { self.asm_edit(|d| { f(d.cables.get_mut(&k).ok_or(say!("This cable is not there any more"))?); Ok(()) }); }
 
     // ---- pulling it ----
     pub fn cable_take(&mut self, p: Pt) -> bool {
@@ -502,7 +516,7 @@ impl App {
         };
         let what = h.what;
         let id = self.asm_change(|d| {
-            let c = d.cables.get_mut(&h.cable).ok_or("This cable is not there any more")?;
+            let c = d.cables.get_mut(&h.cable).ok_or(say!("This cable is not there any more"))?;
             let id = match what {
                 Handle::Stop(id) => { if let Some(s) = c.stop_mut(id) { let old = s.clone(); *s = Stop { id, name: if is_end { new.name.clone() } else { old.name }, ..new }; } id }
                 Handle::Between(i) => { let id = c.free_id(); let i = (i + 1).min(c.stops.len() - 1); c.stops.insert(i, Stop { id, ..new }); id }
@@ -531,7 +545,7 @@ impl App {
         if let Some(id) = self.asm().and_then(|a| a.cables.point) && !c.is_end(id) && c.stop(id).is_some() { self.cable_drop_point(k, id); return true; }
         let n = c.name.clone();
         self.asm_edit(|d| { d.cables.remove(&k); Ok(()) });
-        self.tell_done(&format!("Deleted: {n}"));
+        self.tell_done(&say!("Deleted: {n}"));
         true
     }
     /// Takes the joints to where something is wrong, and looks at it.
@@ -548,7 +562,7 @@ impl App {
 
 impl App {
     /// From the search, also where no assembly is open.
-    pub fn cable_find(&mut self, sort: Sort) { if self.asm().is_some() { self.cable_start(sort); } else { self.tell("Cables and pipes run between the parts of an assembly", Some(("New assembly", crate::kit::act(|a| a.new_assembly(None))))); } }
+    pub fn cable_find(&mut self, sort: Sort) { if self.asm().is_some() { self.cable_start(sort); } else { self.tell(say!("Cables and pipes run between the parts of an assembly"), Some((say!("New assembly"), crate::kit::act(|a| a.new_assembly(None))))); } }
 }
 
 /// One wire for each pin that is used, to the pin with the same net on the other side. Where the boards have no net in common the pins go one to one.

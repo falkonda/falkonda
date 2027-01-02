@@ -1,32 +1,161 @@
 # Run your board
 
-![The weather station running](../pictures/station-runs.webp)
+Your board is not made yet, and you can already press its buttons. Falkonda works out the voltages and currents of all parts, runs the program of the
+processor, and shows what lamps and displays do. There is nothing to set up.
 
-**Live simulation** (`F11`) switches the board on. Press its buttons, turn its knobs, pull its plug, and watch its lamps and
-displays. Sliders set what its sensors feel. There is nothing to set up. In 3D (`Alt 3`) they light up on the real shape of the board.
+![A simulated weather station reacts to its sliders and buttons](../pictures/running.webp)
+
+## Switch it on
+
+1. Open the board and press `F11`. **Live simulation** switches it on.
+2. At the side is all that you can do: press a button, turn a knob, pull the plug, move a slider for what a sensor feels.
+3. Watch the lamps and displays, there and on the board.
+4. Point at a track or a pad to read its voltage.
+
+**Too quick to see?** At the top you slow it down: 1:10, 1:100, 1:1000. In real life a start takes a thousandth of a second, here you can watch it.
+
+**What to try first:**
+
+- Pull the plug while it works, and put it in again. Does it come up by itself?
+- Press two buttons at once.
+- Set a sensor to a value that you don't expect, such as −20 °C.
+- Leave a cable off. Many devices hang when a sensor is missing.
 
 ## With your program
 
-An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S2, S3, C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
-`.uf2`, and `main.py` on an RP2040, ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
+1. Build your program as always, for the real chip.
+2. Put the file near the board, or choose it under *Program*. Falkonda takes the newest one.
+3. Press `F11`. What it prints stands below the program, and you can type to its serial port.
+4. Change the program, build it again, and run it again. The board stays open.
 
-- What it prints stands below the program, and you can type to its serial port.
-- **Wi-Fi** of the ESP32, ESP32-S2, S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
-  internet stays closed until you allow it.
-- **Bluetooth** of the ESP32-C6 and ESP32-H2: a phone lies beside your board. Under *Phone (Bluetooth)* press *Join it and see what it offers*. Then you see its
-  values, write to them, and are told when they change, as in the app on a real phone. Does your program look for a sensor instead?
-  One lies near under *Sensor nearby (Bluetooth)*. It has the services that your program names, and you type what it says. Two of these chips
-  on one board find each other. Pairing doesn't work yet.
+It is the same file that you would flash: `.hex`, `.elf`, `.bin` or `.uf2`, or `main.py` for MicroPython.
 
-Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
-Black Pill, Nucleo-64 with an STM32F4 or STM32F103, XIAO, Feather and nice!nano with an nRF52840, and XIAO, SuperMini, Zero and
-DevKit with an ESP32-S3, C3, C6 or H2, also the Arduino Nano ESP32, Feather, QT Py and LOLIN with an S3. With an ESP32-S2 it is the DevKitC, DevKitM, Saola, LOLIN S2 mini, Feather and QT Py. With the first ESP32 it
-is the DevKitC, the DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2 and PICO-KIT. Their colour lamps shine, too. Bluetooth of the others, Zigbee and Thread do not run yet.
-If nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
+| Processor | Runs your program | MicroPython | Wi-Fi |
+| --- | --- | --- | --- |
+| ATmega328P | yes | | |
+| STM32F103 | yes | | |
+| RP2040 | yes | yes | |
+| ESP32-C6 | yes | yes | yes |
+| ESP32, ESP32-S2, S3 and C3 | yes | yes | yes |
+| ESP32-H2, STM32F4 | yes | | |
+| nRF52840, nRF52832 | yes | yes | |
 
-Programs of other processors do not run yet. Those chips only draw their current.
+**Wi-Fi** needs no setup: your program joins, and you open the web page of the board in your browser. The internet stays closed until you allow it.
+Zigbee and Thread do not run yet. Programs of other processors do not run yet either: those chips only draw their current.
 
-## Without a window
+**Modules plugged onto your board run too:** Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno and Pro Mini, and Blue Pill. Their colour lamps shine as well. If
+nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
+
+And many more:
+
+| With | Modules |
+| --- | --- |
+| nRF52840 | Arduino Nano 33 BLE, XIAO, Feather, nice!nano |
+| STM32F4, STM32F103 | Black Pill, Nucleo-64 |
+| ESP32-S3, C3, C6, H2 | XIAO, SuperMini, Zero, DevKit; with an S3 also Arduino Nano ESP32, Feather, QT Py and LOLIN |
+| ESP32-S2 | DevKitC, DevKitM, Saola, LOLIN S2 mini, Feather, QT Py |
+| ESP32 | DevKitC, DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2, PICO-KIT |
+
+### Bluetooth, with a phone beside the board
+
+For the ESP32-C6 and ESP32-H2 a phone lies beside your board.
+
+1. Press `F11`, and look for *Phone (Bluetooth)* in the list.
+2. Press **Join it and see what it offers**. You see the values of your board, as in an app on a real phone.
+3. Write to them, and watch how they change.
+
+Does your program look for a sensor instead? One lies near under *Sensor nearby (Bluetooth)*. It has what your program looks for, and you type what it
+says. Two of these chips on one board find each other. Pairing doesn't work yet.
+
+**What this is good for:** you can write and test the whole program while the board is still at the factory. When the parcel comes, it works on the first
+evening.
+
+## A circuit, before there is a board
+
+![A filter, its circuit above and how it damps below](../pictures/circuit-plots.webp)
+
+You want to know if a filter filters, long before you place a single part.
+
+1. In the schematic press `Shift F11`. **SPICE simulation** shows the voltages at rest, right at the wires. They follow each change that you make.
+2. A supply called `+5V` has 5 V. Does the power come through a plug? Click a wire and feed it with a voltage.
+3. Click a wire and choose **Put a signal in** to try out a filter or an amplifier.
+4. Choose what you want to see:
+
+| Choose | It answers |
+| --- | --- |
+| **At rest** | Which voltage is where, once all has settled? |
+| **Over time** | What happens when I switch it on, or press the button? |
+| **Frequencies** | What does the filter let through? |
+| **Sweep** | From which input voltage on does it work? |
+
+**Want to look closer?** The wheel zooms along the axis. **Scale** above a plot sets from where to where it goes, and whether by powers of ten.
+**Powers of ten along the axis** does the same for time and frequencies. *After 0.8.1*
+
+**Which value is best?** **Values** tries several values of a part at once and draws all curves. **Tolerances** shows how far real parts move the result, and
+which one matters. So you pay for one good resistor, and not for ten.
+
+Parts without a model get a usual one: diodes, LEDs, transistors, operational amplifiers, comparators and simple regulators. After 0.8.1 also logic,
+converters, batteries, and several transistors in one package. The list at the left says which, and what is not simulated.
+
+### The model of the maker
+
+*Comes after 0.8.1.*
+
+A usual amplifier is good enough to see whether a filter filters. How near to the supply its output comes, only its maker knows, and many offer a file with
+that (`.lib`, `.mod`, `.cir`, `.sub`).
+
+1. Get the file from the page of the chip on its maker's website.
+2. Right-click the part and choose **Assign SPICE model…**. The button for it also stands beside the plots.
+3. The pins find each other by what the maker wrote. Compare them with the data sheet, then press **Use this model**.
+
+The file is copied into your project. One that is locked for a single other program can't be read.
+
+Parts of the type IBIS in schematics from KiCad are simulated too: a pin of a chip that holds a level, sends waves or bits, or listens.
+
+### The same on its board
+
+*Comes after 0.8.1.*
+
+Copper costs voltage and time. Once the board of the schematic has tracks, each plot has a second one beside it: the same circuit with the copper of the board.
+The list says how far each signal is off, at which pin, and why.
+
+**When you need it:** the circuit worked on the page, and the finished board doesn't do quite the same.
+
+## Is it true?
+
+It is as true as what is known about the parts. Falkonda knows the common ones from their data sheets, and says "typical" or "guessed" where it doesn't. What a
+part of yours really takes, you can tell it: [Power and heat](power-and-heat.md). A board that runs here can still fail on the table, but the mistakes that most
+first boards have, a wrong pin, a missing resistor, a supply that is too weak, all show here.
+
+What else can be tried: [how warm it gets](power-and-heat.md), and [what happens when something breaks](what-can-go-wrong.md).
+
+## Compare with a measurement
+
+*Comes after 0.8.1.*
+
+Save what your oscilloscope or logic analyser shows as a file, and drop it onto the board or the schematic. The measured curves
+lie over the simulated ones. Which channel was where, and when, is found by itself.
+
+![What an oscilloscope measured lies over the running board](../pictures/measured.webp)
+
+- White is measured, green is simulated. What differs is marked, with the likely reason, such as "rises slower: 158 pF more
+  than thought at R5".
+- In a schematic it also tries other values of the parts, and names those that would explain it.
+- I²C, SPI and serial ports are read out as text, and it says whether the simulated board says the same.
+- **Show it** goes to the place where both are furthest apart.
+- Was the tip somewhere else? Click the net on the board, then the button beside the channel.
+- The board runs as you set it: its program, its buttons and what its sensors feel. Set it like the real one was.
+
+It takes CSV files of Rigol, Siglent, Tektronix, Keysight, Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek
+and sigrok, most other tables with times, sessions of sigrok (`.sr`), VCD and WAV. A file without times needs to be told how
+far its samples are apart: `ecad measured file.csv --sampled 1us`.
+
+As a command: `ecad live board.kicad_pcb --measured scope.csv`, or `ecad simulate circuit.kicad_sch --measured scope.csv`. Where a tip
+was is told with `--as CH1=/SCL`. `ecad measured scope.csv` only reads a file, without a board.
+
+A likely reason is a guess from the shape of the curve. The tip and the cable of the instrument add some 10 pF themselves.
+
+## As a command
 
 Steps run one after the other:
 
@@ -42,209 +171,16 @@ Lights
   D2 (BLUE)   205 µA
 ```
 
-It also lists all that you can press, plug in or set, such as `set U3.Temperature=30`.
+It also lists all that you can press, plug in or set, such as `set U3.Temperature=30`. Circuits:
 
-## A circuit, before there is a board
+```sh
+ecad simulate amplifier.kicad_sch --signal /in=10m,1k
+ecad simulate filter.kicad_sch --run ".ac dec 20 10 100k" --step C1=10n,22n,47n
+ecad simulate supply.kicad_sch --supply /VIN=12
 
-![A filter, its circuit above and how it damps below](../pictures/circuit-plots.webp)
+# the same once more, with the copper of its board
+ecad simulate supply.kicad_sch --board
 
-**SPICE simulation** (`Shift F11`, on the schematic) shows its voltages at rest, over time, at each frequency, or while
-one value changes. The voltages stand on the wires, too, and follow each change that you make.
-
-- A supply called `+5V` has 5 V. Does the power come through a plug? Click a wire and feed it with a voltage.
-- Click a wire and choose **Put a signal in** to try out a filter or an amplifier.
-- **Values** tries several values of a part at once, **Tolerances** shows how far real parts move the result, and which one matters.
-- Parts without a model get a usual one: diodes, LEDs, transistors, amplifiers, comparators, regulators, and with the
-  version after 0.8.1 also logic, converters, batteries and several transistors in one package. The list at the left says which, and what
-  is not simulated.
-
-### The model of the maker
-
-Many makers offer a file for their chip (`.lib`, `.mod`, `.cir`, `.sub`). Right-click the part and choose **Assign SPICE model…**. The button for it also stands beside the plots.
-The pins find each other by what the maker wrote. Compare them with the data sheet, then press **Use this model**. The file is
-copied into your project. A file that is locked for one other program can't be read. This comes with the version after 0.8.1.
-
-Parts of the type IBIS in schematics from KiCad are simulated too: a pin of a chip that holds a level, sends waves or bits, or listens. This
-comes with the version after 0.8.1.
-
-### The same on its board
-
-A board has copper, and copper costs voltage and time. Once the board of the schematic has tracks, each plot has a second one beside it: the same
-circuit with the copper of the board. The list says how far each signal is off, at which pin, and why. This comes with the version after 0.8.1.
-
-```text
-$ ecad simulate amplifier.kicad_sch --signal /in=10m,1k
-$ ecad simulate filter.kicad_sch --run ".ac dec 20 10 100k" --step C1=10n,22n,47n
-$ ecad simulate supply.kicad_sch --supply /VIN=12
-$ ecad simulate supply.kicad_sch --board
-$ ecad model supply.kicad_sch U1 Downloads/lm358.lib
+# the model of its maker for a part
+ecad model supply.kicad_sch U1 lm358.lib
 ```
-
-## Power and heat
-
-![The board in the colours of its warmth](../pictures/power-and-heat.webp)
-
-**Power and thermal analysis** (`F10`) shows how warm each chip gets, where voltage is lost, and what happens in the first
-microseconds after you plug it in. As a command: `ecad simulate board.kicad_pcb`.
-
-![The same board in 3D, each part in the colour of its inside](../pictures/warmth-in-3d.webp)
-
-**See it in 3D**, or the tick **How warm it gets** in the 3D view, puts the same colours on the board in 3D. There each
-part has the colour of its inside, and the pointer tells its temperature. A grey part can't be simulated yet, so nobody
-knows how warm it gets.
-
-### Where voltage is lost
-
-![The copper of a supply in the colours of what is lost along it](../pictures/lost-voltage.webp)
-
-Copper is no perfect wire. **Lost voltage** at the top of the list colours the copper of one supply by what is lost up to
-each place: dark blue where the current comes in, yellow where the most is missing. Click another supply in the list, or a
-layer to see only that one. The pointer tells the volts, and the list tells what each part is short of and where most of
-it is lost, so that you know which track to widen. On a ground it is the other way round: its voltage rises.
-
-As a command: `ecad simulate board.kicad_pcb --lost +5V`, with `--picture loss.png` for the colours.
-
-### How long capacitors last
-
-Electrolytic capacitors dry out, twice as fast for every 10 °C more. **How long capacitors last** tells the years for each
-of them if the board is always on, from its simulated warmth and the hours that its maker promises. These hours have to be
-on the board, in a field `Life` such as `2000 h at 105 °C`, or in the value or description. Without them the list says
-**not known** and shows no number. More than 15 years are never told, as makers don't promise more.
-
-### What each part has to bear
-
-It also compares every part with what it is made for: a capacitor for 16 V at 24 V, a transistor with too much at its gate,
-a thin contact with a large current. **Closest to what they are made for** lists them, and **Buy capacitors for this
-voltage or more** tells what to order where the drawing says nothing. Write the voltage into the value, `10uF 50V`, and it is checked.
-
-No part has exactly its value. **How far off they can be** tells what each supply can be on real boards, and which parts are
-the cause. If a supply can get too high for a chip, it says so. Write `10k 0.1%` into a value for a better resistor.
-
-### Is each supply quiet enough?
-
-![The supply of a chip over frequency, with its limit](../pictures/supply-impedance.webp)
-
-A chip takes its current in short bursts, and its supply must not shake. Click a supply in the list: the curve has to stay
-below the line in the lit part. If it does not, Falkonda says which capacitor or which copper is the cause and what to
-change. **Change this value** does it, on the board and in the schematic.
-
-```text
-$ ecad impedance board.kicad_pcb
-VCC, 4.99 V
-  U9  1.72 Ω at 28.7 MHz  should be 998 mΩ for steps of 250 mA  too high 17.8 MHz to 28.7 MHz
-  U9: the way through C4 (32 %), the way through C6 (32 %), the way into U9 itself (30 %)
-  To do: put 100 nF (0402) right beside U9. Then all is well.
-```
-
-How much its current changes at once is a guess. Your data sheet knows better: type it below the curve, or
-`--step U9=100m`. `--spare` lists capacitors that no chip would miss, and `--to FILE.s1p` writes the curve for other programs.
-
-It lists the values that nobody has checked against a data sheet. Give it the ones you know:
-`--supply VIN=12`, `--load +3V3=0.5`.
-
-## Sparks and kicks
-
-![A spark at a button: which chip breaks, and what saves it](../pictures/sparks-and-kicks.webp)
-
-You walk over a carpet and touch a plug: several thousand volts jump into your board. And each relay or motor that is switched off
-pushes back with hundreds of volts. **ESD and surge** (`Alt F11`, or in the list of *Simulate*) tries both.
-
-- It sends a spark into every pin that a hand or a cable reaches, as the usual test does (IEC 61000-4-2, 4 kV at metal, or choose 2 to 8).
-- It says which chip breaks, whether a protection is missing, too weak or too far away, and the smallest thing that helps.
-- It switches every relay, motor and coil off, and says if the diode for it is missing or the wrong way round.
-- A click on a line shows both places on the board, and the spark over time.
-
-How much a chip bears is taken as usual for chips. If its data sheet says more, write it into its field `ESD`, such as `8kV`.
-
-```text
-$ ecad shocks board.kicad_pcb
-Sparks of 4 kV, as in the test of IEC 61000-4-2 at metal: 5 pins got one of each sign
-
-At the edge, for hands and cables
-  J1: nothing leads sparks away
-```
-
-`--kv 8` takes stronger sparks, `--at J1.2` looks at one pin, `--table spark.csv` saves its curves, `--netlist` prints its circuit for SPICE.
-
-> It doesn't replace a test in a laboratory. It sees what breaks, not chips that only stumble and start again, and it doesn't know your case.
-
-## Conducted emissions: noise on the supply cable
-
-A switching supply takes its current in blocks. What its capacitors don't deliver comes through the cable, and disturbs whatever else
-hangs on it. **Conducted emissions** (`Alt F10`, or in the list of *Simulate*) shows how much, from 150 kHz to 30 MHz.
-
-- Choose whose limit counts: homes, offices or cars (CISPR 32 and 25, FCC part 15).
-- It offers the smallest filter that is enough, with values and footprints. None is offered that makes the supply swing.
-- **Draw it into the schematic** puts it between the plug and the supply. *Update the board* brings the parts to the board.
-- Place them at the plug, and as far from the converter as it says. Its field goes past a filter that is too near.
-
-```text
-$ ecad conducted board.kicad_pcb
-  J1 (+12V): 38 dB over the limit at 3.3 MHz
-  1. 4.7 µF ceramic, 1.5 µH: 7 dB under the limit
-```
-
-`--limit 25-5` takes the strictest limit for cars, `--draw` draws the first filter, `--table noise.csv` saves all tones.
-
-> An estimate, never a pass. Against published measurements it was 3 to 11 dB off in the mean. Only a laboratory can tell.
-
-## First switch-on
-
-Your real board is here. **Board bring-up** (`Shift F10`, or in the list of *Make*) takes you through it: what to look at, what to
-measure without power, how to give it power with little current, then each voltage in the order in which it comes up.
-
-![First switch-on: a wrong voltage and its likely causes](../pictures/first-switch-on.webp)
-
-Both tips of your meter are marked on the board. Type what you read. If it is wrong, Falkonda names the parts that would
-cause just that, the likeliest first, and where to measure next to tell them apart. A click on one shows where it is.
-
-As a command, `ecad first board.kicad_pcb` prints all steps, and `ecad first board.kicad_pcb +5V=5.02 +3V3=0` names the causes.
-
-It breaks each part once in the simulation and compares. So it knows single mistakes, not two at once, and it can be wrong. On a
-board with mains it ends before the power: that is work for somebody who is trained.
-
-## Break each part once
-
-**Failure analysis** (`Alt F12`, or in the list of *Simulate*) opens every part, shorts it and turns it round, one at a
-time, and works the board out again each time. The list says what dies, how hot it gets, and whether your test finds it.
-The worst comes first. A board with 50 parts takes a few seconds, a large one up to some minutes.
-
-![Break each part once: what a chip that sits the wrong way round does](../pictures/broken-parts.webp)
-
-- A click on a line shows the part and what happens.
-- **Where your test measures** begins with the test points of the board, or with its supplies if it has none. Tick others and
-  see at once what the test finds then. Below are the places that would find the most.
-- **The supply gives at most**: a short on a supply with 0.5 A warms a board, one with 10 A burns it.
-- **Save as a table** writes all lines for a spreadsheet, with an empty column for who has checked each of them.
-
-**This list doesn't make a board safe.** It is a start for somebody who knows the rules for the product. It breaks one part at a
-time and looks at the board at rest: what a program does, tracks that burn, and what a dying part does to others is not in it.
-What hangs on the mains is not tried at all.
-
-As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. With names of parts, only those are broken.
-
-## What ages, and when
-
-**Lifetime** (`Alt A`, or in the list of *Simulate*) tells which part goes first, after how many years, and what
-would help: relays, fans, batteries, lamps, LEDs, memories, plugs, buttons and capacitors. The shortest line is at the top.
-
-![What ages, and when: a motor, a fan, a plug and a button of a board](../pictures/what-wears-out.webp)
-
-- **On for** is how many hours a day the board is on.
-- A click on a part shows what its maker promises, what it has to bear here, and what helps.
-- A relay or a plug lasts so many uses. Type how often it is used, such as `20 a day`, and it becomes years. `3 an hour` counts
-  only while the board is on. If you let the board run (`F11`) first, its count is offered.
-- **Not known** lists the parts that nothing is known of. Type what the data sheet says right there, such as `100000 at 10 A`.
-  It is kept in the part, on the board and in the schematic.
-- **Save as a table** writes all of it for a spreadsheet.
-
-These are times that most parts reach, and no promise for a single one. Where a number is unsure, the shorter one is taken. A relay
-that switches more than 30 V of direct current gets a number only if its data sheet has one for that. Tell if it switches a motor or
-a lamp, such as `2 A motor`, as they wear it faster.
-
-As a command: `ecad ages board.kicad_pcb --often K1=20/day --on 8`. `--run 10` lets the board run for ten seconds and counts.
-
-## Antennas
-
-The **network analyzer** (`F12`) measures antennas made of copper, coils for NFC and fast lines, and finds the small
-parts that match them.

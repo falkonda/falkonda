@@ -1,4 +1,5 @@
 //! The curve where two things meet: two sketches seen from two sides, faces that go through each other, or what a plane cuts out.
+use ecad_say::say;
 use super::curve::{Way, length, seen};
 use super::*;
 use app_doc::steps::{Meet, Party};
@@ -37,13 +38,13 @@ fn reach(f: &Frame, own: &[Vec3], other: &Half) -> Do<(f64, f64)> {
         Half::Faces(_) => far(other.corners()?.into_iter().map(|p| (p - f.origin()).dot(z)).collect()),
         Half::Plane(p) => {
             let k = z.dot(p.z());
-            if k.abs() < 1e-6 { return no("The lines stand upright on this plane, so they meet it without an end. Pick a face, or another plane"); }
+            if k.abs() < 1e-6 { return no(say!("The lines stand upright on this plane, so they meet it without an end. Pick a face, or another plane")); }
             far(own.iter().map(|q| (p.origin() - *q).dot(p.z()) / k).collect())
         }
         Half::Lines(g, _) => {
             // along both ways of looking every line is a wall, so it counts how far apart they are seen square to both
             let n = z.cross(g.z());
-            if n.norm() < 1e-4 { return no("Both sketches look the same way. The second one has to lie on another plane, for example upright to the first"); }
+            if n.norm() < 1e-4 { return no(say!("Both sketches look the same way. The second one has to lie on another plane, for example upright to the first")); }
             let at = |p: Vec3| (p - f.origin()).cross(g.z()).dot(n) / n.norm2();
             let (a, b) = (own.iter().map(|p| at(*p)).collect::<Vec<_>>(), other.corners()?.into_iter().map(at).collect::<Vec<_>>());
             let ((lo, hi), (from, to)) = (far(a), far(b));
@@ -53,7 +54,7 @@ fn reach(f: &Frame, own: &[Vec3], other: &Half) -> Do<(f64, f64)> {
 }
 
 impl Run<'_> {
-    fn half(&mut self, s: &Step, q: &Party, what: &str) -> Do<Half> {
+    fn half(&mut self, s: &Step, q: &Party, first: bool) -> Do<Half> {
         if q.of != 0 {
             let flat = self.flat(q.of)?;
             return Ok(Half::Lines(flat.frame, self.along(s.id, &flat.plan, &[], &q.lines)?));
@@ -62,9 +63,9 @@ impl Run<'_> {
             let o = self.named(&[*b])?[0];
             return Ok(Half::Faces(vec![(self.bodies[o].body.clone(), self.bodies[o].key, (0..self.bodies[o].faces.len()).collect())]));
         }
-        if let Some(On::Face(f)) = &q.by { return self.half(s, &Party { faces: vec![*f], ..Party::default() }, what); }
+        if let Some(On::Face(f)) = &q.by { return self.half(s, &Party { faces: vec![*f], ..Party::default() }, first); }
         if let Some(on) = &q.by { return Ok(Half::Plane(self.frame(on)?)); }
-        if q.faces.is_empty() { return no(format!("Pick the {what} first: lines of a sketch, faces, a surface or a plane")); }
+        if q.faces.is_empty() { return no(if first { say!("Pick the first one first: lines of a sketch, faces, a surface or a plane") } else { say!("Pick the second one first: lines of a sketch, faces, a surface or a plane") }); }
         let found = self.faces(s.id, &q.faces)?;
         self.did.on.extend(found.iter().map(|(b, e)| (self.bodies[*b].id, e.clone())));
         Ok(Half::Faces(found.into_iter().map(|(b, l)| (self.bodies[b].body.clone(), self.bodies[b].key, l)).collect()))
@@ -84,9 +85,9 @@ impl Run<'_> {
     }
 
     pub(super) fn meet(&mut self, s: &Step, q: &Meet) -> Do<()> {
-        let (a, b) = (self.half(s, &q.a, "first one")?, self.half(s, &q.b, "second one")?);
-        if let (Half::Plane(_), Half::Plane(_)) = (&a, &b) { return no("Two planes meet in a line without an end. Pick a face or a sketch for one of them"); }
-        if q.a.of != 0 && q.a.of == q.b.of { return no("Both are the same sketch. Pick another one for the second"); }
+        let (a, b) = (self.half(s, &q.a, true)?, self.half(s, &q.b, false)?);
+        if let (Half::Plane(_), Half::Plane(_)) = (&a, &b) { return no(say!("Two planes meet in a line without an end. Pick a face or a sketch for one of them")); }
+        if q.a.of != 0 && q.a.of == q.b.of { return no(say!("Both are the same sketch. Pick another one for the second")); }
         let (x, y) = (self.stood(s, &a, &b)?, self.stood(s, &b, &a)?);
         let mut key = Mix::new("meet");
         for (h, l) in [(&a, &x), (&b, &y)] {
@@ -101,10 +102,10 @@ impl Run<'_> {
         let all = self.eng.store.ways(key, || kern_occt::meet(&by(&a, &x), &by(&b, &y)).map(sorted)).map_err(|e| {
             if !e.message.contains("do not meet") { return Stop::from(e); }
             let drawn = matches!((&a, &b), (Half::Lines(..), Half::Lines(..)));
-            Fault::new(if drawn { "The two sketches do not meet. Seen from the side they have to lie at the same height, at least in part" } else { "They do not meet. One has to go through the other, or touch it" }).into()
+            Fault::new(if drawn { say!("The two sketches do not meet. Seen from the side they have to lie at the same height, at least in part") } else { say!("They do not meet. One has to go through the other, or touch it") }).into()
         })?;
         let n = (q.which as usize).min(all.len() - 1);
-        if n < q.which as usize { self.remark(Fault::new(if n == 0 { "They meet in only one curve now".into() } else { format!("They meet in only {} curves now, so it is the last of them", n + 1) })); }
+        if n < q.which as usize { self.remark(Fault::new(say!("They meet in only one curve now|They meet in only {} curves now, so it is the last of them", n + 1))); }
         let path = all[n].clone();
         // something led along it stands as the first sketch looks
         let up = [&a, &b].into_iter().find_map(|h| match h { Half::Lines(f, _) | Half::Plane(f) => Some(f.z()), _ => None }).unwrap_or(Vec3::Z);

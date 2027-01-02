@@ -179,8 +179,8 @@ impl App {
 }
 
 /// What is between the copper layers, from the front to the back.
-fn between(board: &ecad_board::Board, unit: crate::facts::Unit) -> Vec<String> {
-    let all = ecad_fab::between_copper(board);
+fn between(board: &std::sync::Arc<ecad_board::Board>, unit: crate::facts::Unit) -> Vec<String> {
+    let all = &crate::known::known(board).between;
     all.iter()
         .map(|(material, thick)| format!("{material}  {}", unit.length(*thick as f64)))
         .collect()

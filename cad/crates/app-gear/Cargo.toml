@@ -10,6 +10,7 @@ publish = false
 workspace = true
 
 [dependencies]
+ecad-say = { workspace = true }
 app-joint = { path = "../app-joint" }
 app-stage = { path = "../app-stage" }
 kern-math.workspace = true

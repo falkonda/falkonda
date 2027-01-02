@@ -1,5 +1,6 @@
 //! Lines in space: around an axis, flat and wider with every turn, or through places. They are kept as they are, exactly, so that what is
 //! led along them is exact as well.
+use ecad_say::say;
 use super::{Fault, Mend, Run, at, mm, no};
 use crate::Did;
 use crate::fault::Do;
@@ -263,8 +264,8 @@ impl Run<'_> {
                     (pitch, n, (d2 - d) / 2.0 / n)
                 };
                 if turns > MOST {
-                    let f = Fault::new(format!("It would go round {turns:.0} times. {MOST:.0} is the most"));
-                    return Err(if flat || c.counted { f.fix("Use 20 turns", Mend::Set(at(s.id, "n"), 20.0)) } else { let p = pitch * turns / 20.0; f.fix(format!("Use {} for one turn", mm(p)), Mend::Set(at(s.id, "pitch"), p)) }.into());
+                    let f = Fault::new(say!("It would go round {turns:.0} times. {MOST:.0} is the most"));
+                    return Err(if flat || c.counted { f.fix(say!("Use 20 turns"), Mend::Set(at(s.id, "n"), 20.0)) } else { let p = pitch * turns / 20.0; f.fix(say!("Use {} for one turn", mm(p)), Mend::Set(at(s.id, "pitch"), p)) }.into());
                 }
                 let up = if c.flip { -on.z() } else { on.z() };
                 let (sin, cos) = self.num(&c.turn)?.to_radians().sin_cos();
@@ -272,23 +273,17 @@ impl Run<'_> {
                 let o = on.to_world(Vec3::new(self.num(&c.x)?, self.num(&c.y)?, 0.0));
                 // a winding to the left goes against its own axis
                 let (z, pitch) = if c.left { (-up, -pitch) } else { (up, pitch) };
-                let frame = Frame::new(o, z, x).ok_or_else(|| Fault::new("It has no axis"))?;
+                let frame = Frame::new(o, z, x).ok_or_else(|| Fault::new(say!("It has no axis")))?;
                 Way { path: Path { segs: vec![Seg3::Helix { frame, r: d / 2.0, pitch, turns, grow }] }, up: on.z(), out: Some(x) }
             }
+            Bow::Net => return self.lines_net(s, c, on),
             Bow::Through => {
-                let mut p = vec![];
-                for (i, q) in c.stops.iter().enumerate() {
-                    let by = Vec3::new(self.num(&q.x)?, self.num(&q.y)?, self.num(&q.z)?);
-                    p.push(match &q.tie {
-                        Some(t) => self.tied(t).ok_or_else(|| Fault::new(format!("What point {} holds on to is gone", i + 1)))? + on.dir_to_world(by),
-                        None => on.to_world(by),
-                    });
-                }
+                let p = self.stops(c, &on)?;
                 let least = if c.closed { 3 } else { 2 };
-                if p.len() < least { return no(format!("It needs at least {least} points")); }
+                if p.len() < least { return no(say!("It needs at least {least} points")); }
                 for i in 0..if c.closed { p.len() } else { p.len() - 1 } {
                     let j = (i + 1) % p.len();
-                    if p[i].dist(p[j]) < 1e-5 { return Err(Fault::new(format!("Points {} and {} are at the same place", i + 1, j + 1)).at(p[i]).into()); }
+                    if p[i].dist(p[j]) < 1e-5 { return Err(Fault::new(say!("Points {} and {} are at the same place", i + 1, j + 1)).at(p[i]).into()); }
                 }
                 let r = self.num(&c.r)?.max(0.0);
                 let all = c.stops.iter().enumerate().map(|(i, s)| Ok(match &s.round { Some(r) if c.is_corner(i) => self.num(r)?.max(0.0), _ => r })).collect::<Do<Vec<f64>>>()?;
@@ -296,8 +291,8 @@ impl Run<'_> {
                 let path = route(&p, c.closed, &plain, &all).map_err(|by| {
                     // one number mends it only where all corners have the same
                     let k = if all.iter().all(|q| *q == r) { (r * by * 100.0 + 1e-6).floor() / 100.0 } else { 0.0 };
-                    let f = Fault::new("The corners are too round for the pieces between them");
-                    if k > 0.0 { f.fix(format!("Use {}", mm(k)), Mend::Set(at(s.id, "r"), k)) } else { f }
+                    let f = Fault::new(say!("The corners are too round for the pieces between them"));
+                    if k > 0.0 { f.fix(say!("Use {}", mm(k)), Mend::Set(at(s.id, "r"), k)) } else { f }
                 })?;
                 Way { path, up: on.z(), out: None }
             }
@@ -309,27 +304,53 @@ impl Run<'_> {
         Ok(())
     }
 
+    /// Where the points of a line in space are.
+    fn stops(&self, c: &Curve, on: &Frame) -> Do<Vec<Vec3>> {
+        c.stops.iter().enumerate().map(|(i, q)| {
+            let by = Vec3::new(self.num(&q.x)?, self.num(&q.y)?, self.num(&q.z)?);
+            Ok(match &q.tie {
+                Some(t) => self.tied(t).ok_or_else(|| Fault::new(say!("What point {} holds on to is gone", i + 1)))? + on.dir_to_world(by),
+                None => on.to_world(by),
+            })
+        }).collect()
+    }
+    /// Straight lines between points, any two of them.
+    fn lines_net(&mut self, s: &Step, c: &Curve, on: Frame) -> Do<()> {
+        let p = self.stops(c, &on)?;
+        let mut all = vec![];
+        for r in &c.rods {
+            let (Some(a), Some(b)) = (p.get(r.a as usize), p.get(r.b as usize)) else { continue };
+            if a.dist(*b) < 1e-5 { return Err(Fault::new(say!("Points {} and {} are at the same place", r.a + 1, r.b + 1)).at(*a).into()); }
+            all.push((r.id, *a, *b));
+        }
+        if all.is_empty() { return no(say!("It has no line yet. Click two points")); }
+        self.did = Did { frame: Some(on), ..Did::default() };
+        self.trails.insert(s.id, Arc::new(all.iter().map(|l| (l.0, vec![l.1, l.2])).collect()));
+        self.nets.insert(s.id, Arc::new(all));
+        Ok(())
+    }
+
     /// The line that the sums of a formula describe.
     fn formula(&self, s: &Step, c: &Curve, on: &Frame) -> Do<Path> {
         let (a, b) = (self.num(&c.low)?, self.num(&c.high)?);
-        if (b - a).abs() < 1e-9 { return no("It begins and ends at the same t. Give it a way to run"); }
+        if (b - a).abs() < 1e-9 { return no(say!("It begins and ends at the same t. Give it a way to run")); }
         let laws = s.laws();
         let one = |t: f64| -> Result<Vec3, (&'static str, String)> {
             let mut p = [0.0; 3];
-            for ((name, n), v) in laws.iter().zip(&mut p) { *v = evaluate(&n.0, &|n| if n == RUNS { Some(t) } else { self.v.get(n) }).map_err(|e| (*name, e))?; }
+            for ((name, n), v) in laws.iter().zip(&mut p) { *v = evaluate(&n.0, &|n| if n == RUNS { Some(t) } else { self.v.get(n) }).map_err(|e| (*name, e.into()))?; }
             Ok(on.to_world(Vec3::new(p[0], p[1], p[2])))
         };
         // what is wrong everywhere is wrong with the sum, and not with a place on the curve
         if let [Err(x), Err(y), Err(z)] = [a, a + (b - a) * 0.37, b].map(one) && x == y && y == z { return no(format!("{}: {}", x.0, x.1)); }
         let number = app_doc::sums::number;
-        let f = |t: f64| one(t).map_err(|(name, e)| format!("{name} does not work at t = {}: {e}", number(t)));
+        let f = |t: f64| one(t).map_err(|(name, e)| say!("{name} does not work at t = {}: {e}", number(t)));
         follow(&f, a, b, &|| self.how.cancel.is_cancelled()).map_err(|e| match e {
             Lost::Stopped => super::Stop::Cancelled,
             Lost::Sum(e) => Fault::new(e).into(),
-            Lost::Still => Fault::new("It stays at one place, whatever t is").into(),
-            Lost::Far(t) => Fault::new(format!("It runs away at t = {}", number(t))).into(),
-            Lost::Jumps(t, p) => Fault::new(format!("It jumps at t = {}", number(t))).at(p).into(),
-            Lost::Fine => Fault::new("It has too much detail to be made. Let t run less far").into(),
+            Lost::Still => Fault::new(say!("It stays at one place, whatever t is")).into(),
+            Lost::Far(t) => Fault::new(say!("It runs away at t = {}", number(t))).into(),
+            Lost::Jumps(t, p) => Fault::new(say!("It jumps at t = {}", number(t))).at(p).into(),
+            Lost::Fine => Fault::new(say!("It has too much detail to be made. Let t run less far")).into(),
         })
     }
 }

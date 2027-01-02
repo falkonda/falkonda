@@ -1,7 +1,9 @@
 //! The video on the page for pictures: which scenes there are, where it stands, and how they are changed. The stage shows the
 //! film at its time until somebody turns the part; then it shows that, and a scene can begin or end there.
+use app_ui::tongue::shown;
+use ecad_say::{Said, say};
 use crate::app::App;
-use crate::kit::{count, fmt, grams};
+use crate::kit::{fmt, grams};
 use crate::picture::Page;
 use app_doc::pic::{Ground, Light, Pic, Spot};
 use app_doc::reel::{Cut, Eye, Move, Reel, Scene, Style};
@@ -38,9 +40,9 @@ pub struct Stands {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Grip { All, From, To }
 /// A ready film: name, and what it shows.
-pub const FILMS: [(Style, &str, &str); 5] = [
-    (Style::Launch, "Launch", "Dark and slow, near first"), (Style::Catalogue, "Catalogue film", "On white, from all sides"), (Style::Apart, "Comes apart", "Every part on its own, and back"),
-    (Style::Turntable, "One turn", "Goes round without an end"), (Style::Short, "For a phone", "Upright, seven seconds"),
+pub const FILMS: [(Style, Said, Said); 5] = [
+    (Style::Launch, say!("Launch"), say!("Dark and slow, near first")), (Style::Catalogue, say!("Catalogue film"), say!("On white, from all sides")), (Style::Apart, say!("Comes apart"), say!("Every part on its own, and back")),
+    (Style::Turntable, say!("One turn"), say!("Goes round without an end")), (Style::Short, say!("For a phone"), say!("Upright, seven seconds")),
 ];
 
 fn tenth(v: f64) -> f64 { (v * 10.0).round() / 10.0 }
@@ -49,7 +51,7 @@ pub fn said_key(f: &Frame) -> u64 { ((f.said.clear * 200.0) as u64) << 32 | ((f.
 /// What a scene shows, in a word or two.
 pub fn scene_name(s: &Scene) -> String {
     if let Some(c) = &s.show { return c.clip.clone(); }
-    if s.apart[1] > s.apart[0] { "Comes apart" } else if s.apart[1] < s.apart[0] { "Goes together" } else if s.turn != 0.0 { "Turns" } else if !s.moves.is_empty() || !s.drives.is_empty() { "Parts move" } else if s.from.zoom > 1.3 || s.to.zoom > 1.3 { "Near" } else if s.apart[0] > 0.0 { "In parts" } else if s.from.tilt > 50.0 { "From above" } else { "All of it" }.into()
+    if s.apart[1] > s.apart[0] { say!("Comes apart") } else if s.apart[1] < s.apart[0] { say!("Goes together") } else if s.turn != 0.0 { say!("Turns") } else if !s.moves.is_empty() || !s.drives.is_empty() { say!("Parts move") } else if s.from.zoom > 1.3 || s.to.zoom > 1.3 { say!("Near") } else if s.apart[0] > 0.0 { say!("In parts") } else if s.from.tilt > 50.0 { say!("From above") } else { say!("All of it") }.into()
 }
 
 impl Page {
@@ -68,11 +70,11 @@ impl App {
         let seen: Vec<_> = w.shown.iter().enumerate().filter(|(_, s)| !w.part.look(s.solid.id).hide).collect();
         let place = |i: usize| w.scene.items.get(i).map_or(Transform::IDENTITY, |q| q.place);
         let b = seen.iter().fold(Aabb3::EMPTY, |a, (i, s)| { let b = s.seen.mesh.bounds; a.union(Aabb3::from_points((0..8).map(|k| place(*i).point(kern_math::Vec3::new(if k & 1 == 0 { b.min.x } else { b.max.x }, if k & 2 == 0 { b.min.y } else { b.max.y }, if k & 4 == 0 { b.min.z } else { b.max.z }))))) });
-        let size = if b.is_empty() { String::new() } else { let s = b.size(); format!("{} × {} × {} mm", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1)) };
+        let size = if b.is_empty() { String::new() } else { let s = b.size(); shown(&say!("{} × {} × {} mm", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1))) };
         let of: Vec<_> = seen.iter().map(|(_, s)| material(w.part.material_of(s.solid.id))).collect();
         let g: Option<f64> = seen.iter().zip(&of).map(|((_, s), m)| Some(m.grams(s.solid.body.mass().ok()?.volume)).filter(|_| m.known())).sum();
         let one = of.first().filter(|m| m.known() && of.iter().all(|n| n.id == m.id)).map(|m| m.name);
-        let made = match (one, g) { (Some(n), Some(g)) => format!("{n}, {}", grams(g)), (None, Some(g)) => grams(g), (Some(n), None) => n.into(), _ => String::new() };
+        let made = match (one, g) { (Some(n), Some(g)) => shown(&Said::known(n).then(grams(g), ", ")), (None, Some(g)) => shown(&grams(g)), (Some(n), None) => shown(&Said::known(n)), _ => String::new() };
         Facts { name: w.part.name.clone(), size, made, bodies: seen.len(), ..Facts::default() }
     }
     /// Joints move in the film.
@@ -109,7 +111,7 @@ impl App {
         let f = plan.at(p.reel.at);
         let plays = p.reel.playing.is_some();
         if p.reel.on {
-            let c = app_stage::Cam { yaw: f.yaw, pitch: f.pitch, h: f.h * k, t: f.target, fov: cam.fov };
+            let c = app_stage::Cam { yaw: f.yaw, pitch: f.pitch, h: f.h * k, t: f.target, fov: cam.fov, roll: 0.0 };
             (p.auto, p.whole_part) = (c, false);
             if (cam.yaw, cam.pitch, cam.h, cam.t) != (c.yaw, c.pitch, c.h, c.t) && let Some(w) = self.work_mut() { w.flight = None; w.scene.cam = c; w.moved = true; self.dirty = true; }
         }
@@ -183,7 +185,7 @@ impl App {
         self.reel_set(|s| if end { s.to = app_doc::reel::Eye { blur: s.to.blur, ..e }; } else { s.from = app_doc::reel::Eye { blur: s.from.blur, ..e }; if s.cut == Cut::On { s.cut = Cut::Hard; } });
         let at = plan.begins(i) + if end { plan.scenes()[i].long() - 0.02 } else { 0.0 };
         self.reel_to(at);
-        self.tell_done(if end { "The scene ends here" } else { "The scene begins here" });
+        self.tell_done(if end { say!("The scene ends here") } else { say!("The scene begins here") });
     }
     pub fn reel_add(&mut self) {
         let Some(i) = self.page().and_then(Page::scene) else { return };
@@ -198,7 +200,7 @@ impl App {
         self.settle();
         self.reel_tick();
         self.reel_scene(i.saturating_sub(1));
-        self.tell_done("The scene is deleted");
+        self.tell_done(say!("The scene is deleted"));
     }
     pub fn reel_move(&mut self, right: bool) {
         let Some((i, n)) = self.page().and_then(|p| Some((p.scene()?, p.reel.plan.as_ref()?.scenes().len()))) else { return };
@@ -214,7 +216,7 @@ impl App {
     pub fn reel_bodies(&self) -> Vec<(app_doc::Body, String)> {
         let (Some(w), Some(p)) = (self.work(), self.page()) else { return vec![] };
         let mut l: Vec<(app_doc::Body, String)> = vec![];
-        for b in p.things.iter().filter_map(|t| t.name) { if !l.iter().any(|k| k.0 == b) { l.push((b, w.body_name(b))); } }
+        for b in p.things.iter().filter_map(|t| t.name) { if !l.iter().any(|k| k.0 == b) { l.push((b, shown(&w.body_name(b)))); } }
         l
     }
     /// The movement that is open, of the scene that shows.
@@ -231,7 +233,7 @@ impl App {
         let Some((n, at)) = self.reel_now().zip(self.page().and_then(|p| p.reel.plan.as_ref())).map(|(q, p)| (q.moves.len(), p.begins(s) + q.long() - 0.02)) else { return };
         self.reel_part_open(n.checked_sub(1));
         self.reel_to(at);
-        self.tell_done("It comes out the way that is free. Change it on the right");
+        self.tell_done(say!("It comes out the way that is free. Change it on the right"));
     }
     /// The same way back, right after it.
     pub fn reel_part_back(&mut self) {
@@ -283,7 +285,7 @@ impl App {
         if matches!(phase, Phase::End | Phase::Stop) { if let Some(p) = &mut self.page { p.reel.held = None; } self.settle(); }
     }
     /// `12 s, 6 scenes`
-    pub fn reel_long(&self) -> Option<String> { let p = self.page()?.reel.plan.as_ref()?; Some(format!("{} s, {}", fmt(p.long(), 1), count(p.scenes().len(), "scene", "scenes"))) }
+    pub fn reel_long(&self) -> Option<Said> { let p = self.page()?.reel.plan.as_ref()?; Some(say!("{} s", fmt(p.long(), 1)).then(say!("{n} scene|{n} scenes", n = p.scenes().len()), ", ")) }
 }
 
 // ---- the same as a script ----
@@ -348,7 +350,8 @@ impl App {
         let Some(s) = self.work().and_then(|w| w.code.text.as_ref()).map(|s| s.text()) else { return };
         let more: String = self.film_lines().iter().map(|l| format!("{}\n", l.text)).collect();
         self.clip = Some(format!("{}\n\n{more}", s.trim_end()));
-        self.tell("The script of the part and its pictures is copied", None);
+        self.tell(say!("The script of the part and its pictures is copied"), None);
+        self.prove_script();
     }
 }
 /// The middle of the first scene that shows all of the part, where its words are there.

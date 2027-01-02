@@ -1,5 +1,6 @@
 //! Thin walls. The part has no word for them, but its sketches have copies at a distance: the wall is drawn once more around
 //! the line it follows, and one size in that sketch sets how thick it is.
+use ecad_say::{plain, word};
 use super::*;
 use cadmpeg_ir::design::options::{BodyForm, NativeOption, ThinWall};
 use app_sketch::PointId;
@@ -134,7 +135,7 @@ impl Maker<'_> {
             let shut = rows.iter().any(|r| closed(&sit.drawn.sketch, r));
             for turned in if rows.len() > 1 && shut { vec![false, true] } else { vec![false] } {
                 let Some(s) = wall(&sit.drawn.sketch, &rows, &a, &b, turned) else { if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("{name}: no wall around {} rows of {:?}", rows.len(), rows.iter().map(Vec::len).collect::<Vec<_>>()); } continue };
-                let label = if name.is_empty() { "Wall".to_string() } else { format!("{name} wall") };
+                let label = if name.is_empty() { word!("Wall").to_string() } else { plain!("{name} wall") };
                 let Some(step) = self.helper(&label, Does::Sketch(st::Sketch { on: on.clone(), draw: st::Drawing(s.clone()), ..Default::default() })) else { continue };
                 self.spare(step);
                 out.push(Sit { step, drawn: Arc::new(Drawn { sketch: s, turn: sit.drawn.turn.clone(), lines: HashMap::new(), missing: vec![], left: 0, kept: 0 }), frame: sit.frame, plane: sit.plane.clone() });

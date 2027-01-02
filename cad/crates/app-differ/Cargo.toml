@@ -1,0 +1,21 @@
+# Two versions of a project: what differs, in words, and how the changes of two people come together. Knows nothing of the window.
+[package]
+name = "app-differ"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+app-doc = { path = "../app-doc" }
+app-joint = { path = "../app-joint" }
+app-paper = { path = "../app-paper" }
+app-sketch = { path = "../app-sketch" }
+ecad-say = { workspace = true }
+kern-math.workspace = true
+kern-occt.workspace = true
+kern-script.workspace = true
+rayon = "1"

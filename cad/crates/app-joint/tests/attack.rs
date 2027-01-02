@@ -67,7 +67,7 @@ fn nearly_parallel_pins() {
         sane(&a);
         // so little is forgiven, and more is a contradiction or a loop that only fits in one place
         if tilt <= 1e-10 { assert!(s.ok && a.state().free == 1, "{tilt}: {s:?}"); a.drive(j[0], 200.0).unwrap(); }
-        if s.ok { assert!(a.off().mm <= 2e-4 && a.off().degrees <= 1e-3, "{tilt}: {:?}", a.off()); } else { let c = a.state().clash.unwrap(); assert!(!c.joints.is_empty() && c.why.contains("cannot hold together"), "{}", c.why); }
+        if s.ok { assert!(a.off().mm <= 2e-4 && a.off().degrees <= 1e-3, "{tilt}: {:?}", a.off()); } else { let c = a.state().clash.unwrap(); assert!(!c.joints.is_empty() && c.why.contains("cannot hold together"), "{}", c.why.english()); }
         let before = a.clone();
         match a.drive(j[0], 100.0) { Ok(_) => sane(&a), Err(e) => { assert!(!e.why.is_empty()); assert_eq!(a, before); } }
         let mut b = a.clone();
@@ -174,7 +174,7 @@ fn ground_everywhere_or_nowhere() {
     a.set_world(c[3], at(100.0, 5.0, 100.0)).unwrap();
     assert!(!a.solve().ok);
     let k = a.state().clash.unwrap();
-    assert!(k.joints.len() == 1 && k.why.contains("its two sides miss each other by"), "{}", k.why);
+    assert!(k.joints.len() == 1 && k.why.contains("its two sides miss each other by"), "{}", k.why.english());
     // nothing on the ground: six more, and the oldest part stays
     let mut a = whole.clone();
     a.set_ground(c[0], false).unwrap();

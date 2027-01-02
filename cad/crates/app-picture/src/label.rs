@@ -1,4 +1,5 @@
 //! Logos and labels: a picture file made ready for the project, and where it lies on a body.
+use ecad_say::{Said, say};
 use crate::Thing;
 use crate::photo::{from_text, to_text};
 use app_doc::pic::{Art, Ink, Label};
@@ -15,17 +16,17 @@ const MOST: usize = 1400;
 const PAPER: u8 = 200;
 
 /// The picture in a file, without its empty border. White paper around it goes away if nothing in the file is clear already.
-pub fn read(file: &Path) -> Result<Art, String> {
-    if file.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")) { return Err("save it as a PNG first, drawings (SVG) cannot be read yet".into()); }
+pub fn read(file: &Path) -> Result<Art, Said> {
+    if file.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")) { return Err(say!("save it as a PNG first, drawings (SVG) cannot be read yet")); }
     let size = std::fs::metadata(file).map_err(|e| e.to_string())?.len();
-    if size > 1 << 28 { return Err("it is larger than 256 MB".into()); }
+    if size > 1 << 28 { return Err(say!("it is larger than 256 MB")); }
     made(&std::fs::read(file).map_err(|e| e.to_string())?, &file.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()))
 }
 
-fn made(data: &[u8], name: &str) -> Result<Art, String> {
+fn made(data: &[u8], name: &str) -> Result<Art, Said> {
     let (spec, px) = read_pixels(data).map_err(|e| e.to_string())?;
     let (w, h, n) = (spec.width, spec.height, spec.nchannels);
-    if w == 0 || h == 0 || n == 0 { return Err("it is empty".into()); }
+    if w == 0 || h == 0 || n == 0 { return Err(say!("it is empty")); }
     let byte = |i: usize| match &px {
         Pixels::Byte(v) => v[i], Pixels::Ushort(v) => (v[i] >> 8) as u8,
         Pixels::Half(v) => (v[i].to_float().clamp(0.0, 1.0) * 255.0).round() as u8, Pixels::Float(v) => (v[i].clamp(0.0, 1.0) * 255.0).round() as u8,
@@ -36,7 +37,7 @@ fn made(data: &[u8], name: &str) -> Result<Art, String> {
     let there = |x: usize, y: usize| all[y * w + x][3] > 8;
     let rows: Vec<usize> = (0..h).filter(|y| (0..w).any(|x| there(x, *y))).collect();
     let cols: Vec<usize> = (0..w).filter(|x| (0..h).any(|y| there(*x, y))).collect();
-    let (Some((x0, x1)), Some((y0, y1))) = (cols.first().zip(cols.last()), rows.first().zip(rows.last())) else { return Err("nothing can be seen in it".into()) };
+    let (Some((x0, x1)), Some((y0, y1))) = (cols.first().zip(cols.last()), rows.first().zip(rows.last())) else { return Err(say!("nothing can be seen in it")) };
     let (x0, y0, cw, ch) = (*x0, *y0, x1 - x0 + 1, y1 - y0 + 1);
     let k = (MOST as f64 / cw.max(ch) as f64).min(1.0);
     let (tw, th) = (((cw as f64 * k).round() as usize).max(1), ((ch as f64 * k).round() as usize).max(1));
@@ -80,7 +81,7 @@ fn cut_paper(px: &mut [[u8; 4]], w: usize, h: usize) {
 
 pub(crate) fn picture(a: &Art) -> Result<Arc<LabelPicture>, String> {
     let full = a.w as usize * a.h as usize * 4;
-    let bad = || format!("the picture {} in this project is damaged", a.name);
+    let bad = || ecad_say::plain!("the picture {} in this project is damaged", a.name);
     if full == 0 || a.w.max(a.h) as usize > MOST { return Err(bad()); }
     let v = from_text(&a.px).and_then(|d| miniz_oxide::inflate::decompress_to_vec_with_limit(&d, full).ok()).filter(|v| v.len() == full).ok_or_else(bad)?;
     let n = full / 4;

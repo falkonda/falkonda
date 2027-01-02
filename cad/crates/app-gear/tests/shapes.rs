@@ -65,7 +65,7 @@ impl Set {
         j
     }
     fn body(&self, c: CompId) -> Vec<Body<'_>> { let i = self.a.components().iter().position(|k| k.id == c).unwrap(); self.m[i].iter().map(|m| Body { mesh: m, at: self.a.world(c).transform() }).collect() }
-    fn offers(&self, a: CompId, b: CompId) -> Result<Vec<Offer>, String> { offers(&self.a, a, b, &self.body(a), &self.body(b)) }
+    fn offers(&self, a: CompId, b: CompId) -> Result<Vec<Offer>, ecad_say::Said> { offers(&self.a, a, b, &self.body(a), &self.body(b)) }
     fn tie(&mut self, a: CompId, b: CompId) -> (LinkId, Offer) {
         let t = std::time::Instant::now();
         let o = self.offers(a, b).unwrap().remove(0);
@@ -101,7 +101,7 @@ fn three_wheels() {
         let j = [s.axle(c[0], Vec3::ZERO, z, 7.0), s.axle(c[1], b, z, -3.3), s.axle(c[2], if k == 1 { d } else { d + z * 8.0 }, if k == 1 { z } else { -z }, 1.0 + k as f64)];
         let w = if k == 1 { 1.0 } else { -1.0 };
         let (_, o) = s.tie(c[0], c[1]);
-        assert_eq!((o.sort, o.sure, &o.couple.how), (Sort::Gears, true, &How::Gears { a: 12.0, b: 30.0, teeth: true, inside: false }), "{}", o.why);
+        assert_eq!((o.sort, o.sure, &o.couple.how), (Sort::Gears, true, &How::Gears { a: 12.0, b: 30.0, teeth: true, inside: false }), "{}", o.why.english());
         near(o.fit.abs(), 0.0, 6.0, "no more than half a tooth");
         let (_, o) = s.tie(c[1], c[2]);
         assert_eq!(o.couple.how, How::Gears { a: 30.0, b: 45.0, teeth: true, inside: false });
@@ -342,7 +342,7 @@ fn what_cannot_be_says_why() {
     let b = s.add("Two", bored(spur(2.0, 12), 4.0, 8.0));
     let no = |s: &Set, a, b| s.offers(a, b).unwrap_err();
     assert!(no(&s, a, a).contains("same part"));
-    assert!(no(&s, a, b).contains("“One” and “Two” are not held"), "{}", no(&s, a, b));
+    assert!(no(&s, a, b).contains("“One” and “Two” are not held"), "{:?}", no(&s, a, b));
     s.axle(a, Vec3::ZERO, Z, 0.0);
     assert!(no(&s, a, b).starts_with("“Two” is not held by any joint yet"));
     s.a.tie(Kind::Rigid.between(Connector::new(a, Vec3::ZERO, Z, X), Connector::new(b, v(0.0, 0.0, 10.0), Z, X))).unwrap();

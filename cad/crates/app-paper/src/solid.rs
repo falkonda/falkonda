@@ -81,6 +81,8 @@ pub struct Body {
     pub material: String,
     /// In grams, if it is known.
     pub mass: Option<f64>,
+    /// How long it is cut from a bar, and its two ends in words. Where one has this, the parts list is a cut list.
+    pub cut: Option<(f64, String)>,
     /// Corners of the triangles, what leads out of the material there, and the face each belongs to.
     pub at: Vec<Vec3>,
     pub out: Vec<Vec3>,

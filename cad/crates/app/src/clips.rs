@@ -1,4 +1,5 @@
 //! What comes into a video from outside: clips and pictures between the scenes, a voice, and the sound of all of it while it plays on the page.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::fmt;
 use app_doc::reel::{Clip, Cut, Pace, Scene, Show, Voice};
@@ -48,8 +49,8 @@ impl App {
         let name = from.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         self.clip_from(name, into, move |far| clip::read(&from, far));
     }
-    pub fn clip_from(&mut self, name: String, into: Option<usize>, read: impl FnOnce(&(dyn Fn(f32) -> bool + Sync)) -> Result<Clip, String> + Send + 'static) {
-        let Some(id) = self.page().filter(|_| self.pic().is_some_and(|p| p.film > 0)).map(|p| p.work) else { self.tell("A film or a picture can stand between the scenes of a video: open Picture and choose Video first, then drop it there", None); return };
+    pub fn clip_from(&mut self, name: String, into: Option<usize>, read: impl FnOnce(&(dyn Fn(f32) -> bool + Sync)) -> Result<Clip, Said> + Send + 'static) {
+        let Some(id) = self.page().filter(|_| self.pic().is_some_and(|p| p.film > 0)).map(|p| p.work) else { self.tell(say!("A film or a picture can stand between the scenes of a video: open Picture and choose Video first, then drop it there"), None); return };
         let (far, stop) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicBool::new(false)));
         if let Some(p) = &mut self.page { p.reel.stage.loads.push(Load { name: name.clone(), far: far.clone(), stop: stop.clone() }); }
         self.dirty = true;
@@ -61,7 +62,7 @@ impl App {
                 let Some(k) = p.reel.stage.loads.iter().position(|l| Arc::ptr_eq(&l.far, &far)) else { return };
                 drop(p.reel.stage.loads.remove(k));
                 a.dirty = true;
-                match r { Ok(c) => a.clip_put(c, into), Err(e) => a.tell(&format!("{name} cannot be used: {e}"), None) }
+                match r { Ok(c) => a.clip_put(c, into), Err(e) => a.tell(&say!("{name} cannot be used: {e}"), None) }
             }
         });
     }
@@ -82,7 +83,7 @@ impl App {
         self.settle();
         self.reel_tick();
         self.reel_scene(into.unwrap_or(at + 1));
-        if into.is_none() { self.tell_done("It is a scene of the video now"); }
+        if into.is_none() { self.tell_done(say!("It is a scene of the video now")); }
     }
     /// How long the clip of the scene that shows is, in seconds. Nothing: it is a picture, or no clip.
     pub fn clip_long(&self) -> Option<f64> { let s = self.reel_now()?.show.as_ref()?; let c = self.pic()?.reel.clip(&s.clip)?; (c.ms > 0).then(|| f64::from(c.ms) / 1000.0) }
@@ -105,7 +106,7 @@ impl App {
         let said = p.reel.frame.as_ref().map_or(0, crate::reel::said_key);
         match s.told() {
             Some(Ok((_, (w, h), px))) => p.reel.last = Some((w as u32, h as u32, px)),
-            Some(Err(e)) => { self.tell(&format!("The clip cannot be shown: {e}"), None); return true; }
+            Some(Err(e)) => { self.tell(&say!("The clip cannot be shown: {e}"), None); return true; }
             None if p.reel.last_said == Some(said) => return true,
             None => {}
         }
@@ -125,7 +126,7 @@ impl App {
         let Some((id, scene)) = self.page().and_then(|p| Some((p.work, p.scene()?))) else { return };
         self.worker.later(move |_| {
             let r = sound::read(&from);
-            move |a: &mut App| match r { Ok(s) if a.page().is_some_and(|p| p.work == id) => a.voice_put(s, scene, 0.2), Ok(_) => {} Err(e) => a.tell(&format!("This voice cannot be used: {e}"), None) }
+            move |a: &mut App| match r { Ok(s) if a.page().is_some_and(|p| p.work == id) => a.voice_put(s, scene, 0.2), Ok(_) => {} Err(e) => a.tell(&say!("This voice cannot be used: {e}"), None) }
         });
     }
     fn voice_put(&mut self, s: app_doc::pic::Sound, scene: usize, at: f64) {
@@ -133,7 +134,7 @@ impl App {
         self.settle();
         self.reel_tick();
         self.reel_scene(scene);
-        self.tell_done("The voice begins with this scene");
+        self.tell_done(say!("The voice begins with this scene"));
     }
     pub fn voice_set(&mut self, f: impl FnOnce(&mut Voice)) { self.reel_set(|s| if let Some(q) = &mut s.voice { f(q); }); }
     pub fn voice_drop(&mut self) { self.reel_media_now(|r, i| { r.scenes[i].voice = None; r.tidy(); }); self.settle(); }
@@ -172,7 +173,7 @@ impl App {
         let part = (rate as usize / 50).max(1);
         let loud: Vec<f32> = l.chunks(part).map(|c| (c.iter().map(|v| v * v).sum::<f32>() / c.len() as f32).sqrt()).collect();
         let top = loud.iter().copied().fold(0.0, f32::max);
-        if top < 0.002 { self.tell("Nothing was heard. Is the right microphone chosen in the settings of your computer, and is it on?", None); return; }
+        if top < 0.002 { self.tell(say!("Nothing was heard. Is the right microphone chosen in the settings of your computer, and is it on?"), None); return; }
         let on = |v: &f32| *v > (top * 0.06).max(0.0015);
         let (a, b) = (loud.iter().position(on).unwrap_or(0).saturating_sub(8), (loud.iter().rposition(on).unwrap_or(0) + 14).min(loud.len()));
         let from = a * part;
@@ -180,7 +181,7 @@ impl App {
         let at = from as f64 / f64::from(rate);
         let name = (1..).map(|i| format!("Voice {i}")).find(|n| self.pic().is_none_or(|p| p.reel.voice(n).is_none())).unwrap_or_default();
         let id = self.page().map(|p| p.work);
-        self.worker.later(move |_| { let r = sound::kept(app_picture::sound::Pcm { rate, both: l }, &name); move |a: &mut App| match r { Ok(s) if a.page().map(|p| p.work) == id => a.voice_put(s, scene, (at * 100.0).round() / 100.0), Ok(_) => {} Err(e) => a.tell(&format!("The voice cannot be kept: {e}"), None) } });
+        self.worker.later(move |_| { let r = sound::kept(app_picture::sound::Pcm { rate, both: l }, &name); move |a: &mut App| match r { Ok(s) if a.page().map(|p| p.work) == id => a.voice_put(s, scene, (at * 100.0).round() / 100.0), Ok(_) => {} Err(e) => a.tell(&say!("The voice cannot be kept: {e}"), None) } });
     }
 
     // ---- how it sounds ----
@@ -206,12 +207,12 @@ impl App {
             let r = { let mut r = r; mix.made(&mut r) };
             move |a: &mut App| {
                 let Some(p) = a.page.as_mut().filter(|p| p.work == id) else { return };
-                match r { Ok(q) => { p.reel.stage.mix = Some((mix, Arc::new(q.both))); p.reel.stage.mixes = false; } Err(e) => a.tell(&format!("The sound cannot be played: {e}"), None) }
+                match r { Ok(q) => { p.reel.stage.mix = Some((mix, Arc::new(q.both))); p.reel.stage.mixes = false; } Err(e) => a.tell(&say!("The sound cannot be played: {e}"), None) }
                 a.dirty = true;
             }
         });
     }
-    fn toast_sound(&mut self, why: &str) { self.tell(&format!("The sound cannot be heard here: {why}. It is in the saved video"), None); }
+    fn toast_sound(&mut self, why: &str) { self.tell(&say!("The sound cannot be heard here: {why}. It is in the saved video"), None); }
     /// The film stopped or jumped.
     pub fn film_silent(&mut self) { if let Some(p) = &mut self.page { p.reel.stage.out = None; } }
     pub fn film_heard(&self) -> bool { self.page().is_some_and(|p| p.reel.stage.out.is_some()) }
@@ -225,7 +226,7 @@ impl App {
         if ready == Ok(true) { s.runs = true; }
         self.dirty = true;
         match ready {
-            Err(e) => { self.voice_forget(); self.tell(&format!("Nothing can be recorded here: {e}. Record it elsewhere, then take the file"), None); }
+            Err(e) => { self.voice_forget(); self.tell(&say!("Nothing can be recorded here: {e}. Record it elsewhere, then take the file"), None); }
             Ok(true) if !runs => {
                 let at = self.page().and_then(|p| p.reel.plan.as_ref()).map_or(0.0, |p| p.begins(scene));
                 self.reel_to(at);

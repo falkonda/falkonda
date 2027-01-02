@@ -7,7 +7,7 @@ fn main() {
         let Ok(d) = read(Kind::of(f.rsplit('.').next().unwrap()).unwrap(), &std::fs::read(f).unwrap()) else { continue };
         let w = Way { at: Corner::Low, ..Way::new(&d) };
         let mut s = Sketch::default();
-        if let Err(e) = d.put(&mut s, &w) { eprintln!("{f}: {e}"); continue; }
+        if let Err(e) = d.put(&mut s, &w) { eprintln!("{f}: {e:?}"); continue; }
         let (lo, hi) = d.bounds(&w.on).unwrap();
         let b = (hi - lo) * w.scale;
         let mut o = format!("<svg xmlns='http://www.w3.org/2000/svg' viewBox='{} {} {} {}' width='400' height='400'><g fill='none' stroke-width='{}'>", -0.02 * b.x, -1.02 * b.y, 1.04 * b.x, 1.04 * b.y, b.x.max(b.y) / 400.0);

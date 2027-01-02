@@ -1,0 +1,23 @@
+# Makes a part lighter by itself: finds out where material carries nothing, turns that into a few clean pockets with straight sides and
+# round corners, writes them as ordinary steps, and has the result checked by the same sum as the page Strength and heat.
+[package]
+name = "app-lighter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+app-doc = { path = "../app-doc" }
+app-engine = { path = "../app-engine" }
+app-sketch = { path = "../app-sketch" }
+app-solve = { path = "../app-solve" }
+app-stage = { path = "../app-stage" }
+app-trial = { path = "../app-trial" }
+ecad-say.workspace = true
+kern-math.workspace = true
+kern-occt.workspace = true
+rayon = "1"

@@ -1,4 +1,5 @@
 //! A curve from the end of one line to the end of another, that goes over into both.
+use ecad_say::say;
 use super::curve::{Way, round, seen};
 use super::*;
 use app_doc::steps::{Bridge, Joint, Tip};
@@ -149,36 +150,37 @@ fn leading(lines: &[(u32, Piece)], to: Piece) -> Vec<Piece> {
 
 impl Run<'_> {
     /// Where a curve ends, the way that leads there, and which way is up.
-    fn tip(&self, t: &Tip, what: &str) -> Do<(Stop3, Path, Option<Vec3>)> {
+    fn tip(&self, t: &Tip, first: bool) -> Do<(Stop3, Path, Option<Vec3>)> {
         let (path, up) = if let Some(e) = &t.edge {
-            let (b, i) = self.edge(e)?;
-            let Some(s) = piece(&self.bodies[b].body, i) else { return no(format!("The {what} edge goes all the way round, so it has no end")) };
+            let (b, i) = self.any_edge(e)?;
+            let round = if first { say!("The first edge goes all the way round, so it has no end") } else { say!("The second edge goes all the way round, so it has no end") };
+            let Some(s) = piece(&b.body, i) else { return no(round) };
             (Path { segs: vec![if t.last { s } else { back(&s) }] }, None)
         } else if let Some(w) = self.ways.get(&t.of) {
             (if t.last { w.path.clone() } else { Path { segs: w.path.segs.iter().rev().map(back).collect() } }, Some(w.up))
         } else if t.of != 0 {
             let f = self.flat(t.of)?;
-            let Some((_, l)) = f.plan.lines.iter().find(|l| l.0 == t.line) else { return no(format!("The {what} line is gone")) };
-            if l.is_full() { return no(format!("The {what} line goes all the way round, so it has no end")); }
+            let Some((_, l)) = f.plan.lines.iter().find(|l| l.0 == t.line) else { return no(if first { say!("The first line is gone") } else { say!("The second line is gone") }) };
+            if l.is_full() { return no(if first { say!("The first line goes all the way round, so it has no end") } else { say!("The second line goes all the way round, so it has no end") }); }
             (way(&f.frame, &leading(&f.plan.lines, if t.last { l.clone() } else { l.flip() })), Some(f.frame.z()))
-        } else { return no(format!("Pick the {what} end: a line of a sketch, an edge or a curve, near where it stops")); };
-        let dead = || Fault::new(format!("The {what} curve has no direction at its end"));
-        let (first, last) = (path.segs.first().and_then(|s| tip(s, false)), path.segs.last().and_then(|s| tip(s, true)));
-        let (Some(first), Some(last)) = (first, last) else { return Err(dead().into()) };
-        if first.p.dist(last.p) < 1e-6 { return no(format!("The {what} curve is closed, so it has no end")); }
+        } else { return no(if first { say!("Pick the first end: a line of a sketch, an edge or a curve, near where it stops") } else { say!("Pick the second end: a line of a sketch, an edge or a curve, near where it stops") }); };
+        let dead = || Fault::new(if first { say!("The first curve has no direction at its end") } else { say!("The second curve has no direction at its end") });
+        let (begin, last) = (path.segs.first().and_then(|s| tip(s, false)), path.segs.last().and_then(|s| tip(s, true)));
+        let (Some(begin), Some(last)) = (begin, last) else { return Err(dead().into()) };
+        if begin.p.dist(last.p) < 1e-6 { return no(if first { say!("The first curve is closed, so it has no end") } else { say!("The second curve is closed, so it has no end") }); }
         Ok((last, path, up))
     }
 
     /// The place a point holds on to.
-    pub(super) fn tied(&self, t: &Tip) -> Option<Vec3> { if t.edge.is_none() && let Some(p) = self.dots.get(&t.of) { return Some(*p); } self.tip(t, "first").ok().map(|t| t.0.p) }
+    pub(super) fn tied(&self, t: &Tip) -> Option<Vec3> { if t.edge.is_none() && let Some(p) = self.dots.get(&t.of) { return Some(*p); } self.tip(t, true).ok().map(|t| t.0.p) }
 
     pub(super) fn bridge(&mut self, s: &Step, q: &Bridge) -> Do<()> {
-        let ((a, mut from, up), (b, to, more)) = (self.tip(&q.a, "first")?, self.tip(&q.b, "second")?);
-        if a.p.dist(b.p) < 1e-6 { return no(if q.a.same(&q.b) { "Both are the same end. Pick another one for the second" } else { "Both ends are at the same place already" }); }
+        let ((a, mut from, up), (b, to, more)) = (self.tip(&q.a, true)?, self.tip(&q.b, false)?);
+        if a.p.dist(b.p) < 1e-6 { return no(if q.a.same(&q.b) { say!("Both are the same end. Pick another one for the second") } else { say!("Both ends are at the same place already") }); }
         let mut pull = [1.0; 2];
         for (k, (t, name)) in [(&q.a, "pull"), (&q.b, "pull2")].into_iter().enumerate() {
             if t.how != Joint::Touch { pull[k] = self.size(s.id, name, &t.pull, 100.0)? / 100.0; }
-            if pull[k] > 10.0 { return Err(Fault::new("So much pull makes a loop far out. 1000 % is the most").fix("Use 100 %", Mend::Set(at(s.id, name), 100.0)).into()); }
+            if pull[k] > 10.0 { return Err(Fault::new(say!("So much pull makes a loop far out. 1000 % is the most")).fix(say!("Use 100 %"), Mend::Set(at(s.id, name), 100.0)).into()); }
         }
         // a straight one stays a line
         let c = over(a, b, [&q.a.how, &q.b.how], pull);

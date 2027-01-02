@@ -14,14 +14,18 @@ use std::time::{Duration, Instant};
 pub struct Pocket(Option<String>);
 impl Clipboard for Pocket { fn get(&mut self) -> Option<String> { self.0.clone() } fn set(&mut self, t: String) { self.0 = Some(t); } }
 
-pub struct Script { pub f: Front, /** The longest the window stood still while it waited for something, and how long it waited in all, in seconds. */ pub held: [f64; 2], /** Lines of a table about what runs, if somebody wants them. */ pub table: Option<Vec<String>>, draw: Option<Draw>, pub size: Size, scale: f64, power: Power, film: Option<std::process::Child>, lens: Option<crate::lens::Lens> }
+pub struct Script {
+    /// What was seen from beat to beat while it waited: the camera, and whether something wanted to move on.
+    #[cfg(test)]
+    pub beats: Vec<(Option<app_stage::cam::Cam>, bool)>,
+    pub f: Front, /** The longest the window stood still while it waited for something, and how long it waited in all, in seconds. */ pub held: [f64; 2], /** Lines of a table about what runs, if somebody wants them. */ pub table: Option<Vec<String>>, draw: Option<Draw>, pub size: Size, scale: f64, power: Power, film: Option<std::process::Child>, lens: Option<crate::lens::Lens> }
 
 /// "Ctrl Shift Z" as a key and what is held down with it.
 pub fn key_of(s: &str) -> Option<(Key, Mods, String)> {
     let mut m = Mods::default();
     let mut r = s.trim();
     loop { if let Some(q) = r.strip_prefix("Ctrl ") { (m.ctrl, r) = (true, q); } else if let Some(q) = r.strip_prefix("Shift ") { (m.shift, r) = (true, q); } else if let Some(q) = r.strip_prefix("Alt ") { (m.alt, r) = (true, q); } else { break; } }
-    let k = match r { "Enter" => Key::Enter, "Esc" => Key::Escape, "Tab" => Key::Tab, "Left" => Key::Left, "Right" => Key::Right, "Up" => Key::Up, "Down" => Key::Down, "Home" => Key::Home, "End" => Key::End, "Del" => Key::Delete, "Backspace" => Key::Backspace, "Space" => Key::Space, _ => Key::Char(r.chars().next()?.to_ascii_lowercase()) };
+    let k = match r { "Enter" => Key::Enter, "Esc" => Key::Escape, "Tab" => Key::Tab, "Left" => Key::Left, "Right" => Key::Right, "Up" => Key::Up, "Down" => Key::Down, "Home" => Key::Home, "End" => Key::End, "Del" => Key::Delete, "Backspace" => Key::Backspace, "Space" => Key::Space, "PageUp" => Key::PageUp, "PageDown" => Key::PageDown, _ => Key::Char(r.chars().next()?.to_ascii_lowercase()) };
     let t = match k { Key::Char(c) => if m.shift { c.to_uppercase().collect() } else { c.to_string() }, Key::Space => " ".into(), _ => String::new() };
     Some((k, m, if m.ctrl { String::new() } else { t }))
 }
@@ -29,7 +33,7 @@ pub fn key_of(s: &str) -> Option<(Key, Mods, String)> {
 /// So often a script looks at a product that runs, in its seconds.
 const LOOK: f64 = 0.01;
 impl Script {
-    pub fn new(app: Front, size: Size, scale: f64, power: Power) -> Self { let mut s = Self { f: app, held: [0.0; 2], table: None, draw: None, size, scale, power, film: None, lens: None }; s.f.app.pic_most = 24; s.f.app.unseen = true; s.f.resize(size, scale); s }
+    pub fn new(app: Front, size: Size, scale: f64, power: Power) -> Self { let mut s = Self { f: app, held: [0.0; 2], table: None, draw: None, size, scale, power, film: None, lens: None, #[cfg(test)] beats: vec![] }; s.f.app.pic_most = 24; s.f.app.unseen = true; s.f.resize(size, scale); s }
 
     /// Waits until everything that was begun is finished, and lets all movements run to their end.
     pub fn rest(&mut self) -> Result<(), String> { let from = Instant::now(); let r = self.waits(); self.held[1] += from.elapsed().as_secs_f64(); r }
@@ -37,7 +41,10 @@ impl Script {
         if self.film.is_some() { return self.settle(); }
         let from = Instant::now();
         let (mut still, mut swung, mut moves) = (0, 0, false);
+        // what the clock went on while there was nothing to do but wait for work
+        let mut idle = 0.0;
         while still < 3 {
+            let was = self.f.now();
             // long, because a computer that is busy with other things can take its time
             if from.elapsed() > Duration::from_secs(600) {
                 let (a, tool) = (&self.f.app, self.f.app.work().and_then(|w| w.tool.as_ref()).is_some());
@@ -47,9 +54,16 @@ impl Script {
             let beat = Instant::now();
             moves = self.f.tick();
             self.held[0] = self.held[0].max(beat.elapsed().as_secs_f64());
+            #[cfg(test)]
+            self.beats.push((self.f.app.work().map(|w| w.scene.cam), moves && !self.f.app.worker.busy()));
             // what can move in a sketch goes to and fro for as long as it is pointed at
+            // so does what swings by itself
+            if moves && self.f.app.test().is_some_and(|p| p.swing) && !self.f.app.trial_busy() { swung += 1; moves = swung < 20; }
             if moves && self.f.app.session().is_some_and(|s| s.ways.shown().is_some()) { swung += 1; moves = swung < 20; }
-            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.make_busy() || self.f.app.inertia_busy() || self.f.app.print_busy() || self.f.app.mill_busy() || self.f.app.nest_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
+            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.make_busy() || self.f.app.cloth_busy() || self.f.app.inertia_busy() || self.f.app.print_busy() || self.f.app.mill_busy() || self.f.app.nest_busy() || self.f.app.differ_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_busy() || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); }
+                // Slow work on a busy computer takes no message away: after a second the clock nearly stands. What waits for a time still gets there.
+                if !moves && self.f.app.table_wake().is_none() { let gone = self.f.now() - was; idle += gone; if idle > 1000.0 { self.f.ahead -= (gone - 1.0).max(0.0); } }
+            } else { still += 1; }
         }
         Ok(())
     }
@@ -60,11 +74,11 @@ impl Script {
     pub fn reach(&self, words: &str, n: usize) -> Option<Rect> { self.places(words, |i| self.f.ui.in_front(i), n).or_else(|| self.place(words, n)) }
     fn places(&self, words: &str, well: impl Fn(usize) -> bool, n: usize) -> Option<Rect> {
         let t = &self.f.ui.tree;
-        let mut l: Vec<Rect> = t.n.iter().enumerate().filter(|(i, e)| !e.r.meet(e.seen).is_empty() && e.s.alpha > 0.0 && well(*i)).map(|e| e.1).filter(|e| match &e.kind { Kind::Text(q) => q.spans.iter().map(|s| s.text.as_str()).collect::<String>() == words, Kind::Icon { name, .. } => *name == words, Kind::Field(q) => q.text == words || q.hint == words, _ => false }).map(|e| e.r).collect();
+        let mut l: Vec<Rect> = t.n.iter().enumerate().filter(|(i, e)| !e.r.meet(e.seen).is_empty() && e.s.alpha > 0.0 && well(*i)).map(|e| e.1).filter(|e| match &e.kind { Kind::Text(q) => [|s: &app_ui::el::Span| s.english.clone(), |s: &app_ui::el::Span| s.text.clone()].iter().any(|f| q.spans.iter().map(f).collect::<String>() == words), Kind::Icon { name, .. } => *name == words, Kind::Field(q) => q.text == words || q.hint == words, _ => false }).map(|e| e.r).collect();
         if n >= l.len() { return None; }
         Some(l.swap_remove(n))
     }
-    /// The words that cannot be read whole: shortened with dots, or half behind an edge. In what can be scrolled the last
+    /// The words that cannot be read whole: shortened with dots, or half behind an edge. In what can be scrolled the first and the last
     /// line may well be half hidden.
     pub fn cut(&self) -> Vec<String> {
         let low = self.size.h as f32 / self.scale as f32;
@@ -73,11 +87,20 @@ impl Script {
             let mut up = e.up;
             let mut more = false;
             while let Some(p) = self.f.ui.tree.n.get(up) { more |= p.s.scroll && p.inside > p.r.h + 0.5; up = p.up; }
-            let over = e.seen.y - e.r.y > 1.0 || e.seen.x - e.r.x > 1.0 || e.r.right() - e.seen.right() > 1.0 || !more && (e.r.bottom() > low + 1.0 || e.r.bottom() - e.seen.bottom() > 1.0);
+            let over = e.seen.x - e.r.x > 1.0 || e.r.right() - e.seen.right() > 1.0 || !more && (e.seen.y - e.r.y > 1.0 || e.r.bottom() > low + 1.0 || e.r.bottom() - e.seen.bottom() > 1.0);
             (over || e.set.as_ref().is_some_and(|s| s.cut)).then(|| q.spans.iter().map(|s| s.text.as_str()).collect())
         }).collect()
     }
-    fn spot(&self, w: &[&str]) -> Result<Pt, String> {
+    /// Scrolls to words that are there but out of sight, as somebody does who looks for them.
+    fn bring(&mut self, w: &[&str]) {
+        let s = w.join(" ");
+        if self.reach(&s, 0).is_some() { return; }
+        let t = &self.f.ui.tree;
+        let Some(i) = (0..t.n.len()).find(|i| t.n[*i].s.alpha > 0.0 && matches!(&t.n[*i].kind, Kind::Text(q) if q.spans.iter().map(|s| s.text.as_str()).collect::<String>() == s)) else { return };
+        self.f.ui.reveal_at(i);
+        self.f.view();
+    }
+    pub fn spot(&self, w: &[&str]) -> Result<Pt, String> {
         if let [x, y, ..] = w && let (Ok(x), Ok(y)) = (x.parse(), y.parse()) { return Ok(pt(x, y)); }
         let s = w.join(" ");
         // "@30,20" is a place of the drawing, "@30,20,5" one of the part, both in mm
@@ -137,10 +160,10 @@ impl Script {
         while let Some(l) = w.last() { match *l { "+shift" => m.shift = true, "+ctrl" => m.ctrl = true, "+alt" => m.alt = true, _ => break } w.pop(); }
         self.f.mods(m);
         match what {
-            "click" => { let p = self.spot(&w)?; self.click(p, 0, false); }
-            "double" => { let p = self.spot(&w)?; self.click(p, 0, true); }
-            "right" => { let p = self.spot(&w)?; self.click(p, 2, false); }
-            "move" => { let p = self.spot(&w)?; self.f.moved(p); }
+            "click" => { self.bring(&w); let p = self.spot(&w)?; self.click(p, 0, false); }
+            "double" => { self.bring(&w); let p = self.spot(&w)?; self.click(p, 0, true); }
+            "right" => { self.bring(&w); let p = self.spot(&w)?; self.click(p, 2, false); }
+            "move" => { self.bring(&w); let p = self.spot(&w)?; self.f.moved(p); }
             "down" => self.f.down(0), "up" => self.f.release(0),
             "drag" | "pull" | "turn" => {
                 let v: Vec<f32> = w.iter().filter_map(|x| x.parse().ok()).collect();
@@ -153,16 +176,26 @@ impl Script {
                 if what != "pull" { self.f.release(b); }
             }
             "wheel" => self.f.wheel(w.first().and_then(|x| x.parse().ok()).ok_or("wheel wants a number")?),
+            // two fingers on a trackpad: how far they go, or how far they spread. And a finger on the glass: its number, down, move or up, and where
+            "fingers" => { let v: Vec<f64> = w.iter().filter_map(|x| x.parse().ok()).collect(); let [x, y] = v[..] else { return Err("fingers wants how far they go, right and down".into()) }; self.f.fingers(x, y); }
+            "spread" => self.f.spread(w.first().and_then(|x| x.parse().ok()).ok_or("spread wants how many times larger")?),
+            "finger" => { let (id, how) = (w.first().and_then(|x| x.parse().ok()).ok_or("finger wants a number, down, move or up, and a place")?, w.get(1).copied().unwrap_or("")); let t = match how { "down" => crate::fingers::Tip::Down, "move" => crate::fingers::Tip::Move, "up" => crate::fingers::Tip::Up, _ => return Err("a finger goes down, move or up".into()) }; let p = self.spot(&w[2..])?; self.f.touch(id, t, p); }
+            // the cap of a 3D mouse, held for some time: pushed right, up, nearer, and turned about these three, each from -1 to 1. And one of its buttons
+            "cap" => { let v: Vec<f64> = w.iter().filter_map(|x| x.parse().ok()).collect(); let [a, b, c, d, e, f, ms] = v[..] else { return Err("cap wants six numbers from -1 to 1 and ms".into()) }; self.f.app.puck_says(app_puck::Event::Motion(app_puck::Axes([a, b, c, d, e, f]))); for _ in 0..(ms / 16.0).ceil() as u32 { self.f.ahead += 16.0; self.f.tick(); } self.f.app.puck_says(app_puck::Event::Motion(Default::default())); self.f.tick(); }
+            "button" => { let n = w.first().and_then(|x| x.parse().ok()).ok_or("button wants a number")?; for pressed in [true, false] { self.f.app.puck_says(app_puck::Event::Button { number: n, pressed }); } self.f.tick(); }
+            "plug" => { let m = match w.first() { Some(&"pro") => ("SpaceMouse Pro", app_puck::Layout::Pro), Some(&"out") => { self.f.app.puck_says(app_puck::Event::Gone); return Ok(()); } _ => ("SpaceNavigator", app_puck::Layout::TwoButton) }; self.f.app.puck_says(app_puck::Event::Here(m.0.into(), m.1)); }
             // these go the way of the window, past the fields
+            "key" if self.f.reach(&w.join(" ")) => {}
             "key" if matches!(w.last(), Some(&("F1" | "F2" | "F6"))) => self.f.plain(&w.join(" ")),
             "key" => { let (k, m, t) = key_of(&w.join(" ")).ok_or("no such key")?; self.f.mods(m); self.f.key(Some(k), Some(&t).filter(|t| !t.is_empty()).map(|t| t.as_str())); self.f.mods(Mods::default()); }
             "type" => { let t = line.trim_start().strip_prefix("type").unwrap_or("").trim(); for c in t.chars() { let mut b = [0; 4]; let k = if c == ' ' { Key::Space } else { Key::Char(c.to_ascii_lowercase()) }; self.f.key(Some(k), Some(c.encode_utf8(&mut b))); let _ = self.f.tick(); } }
             "wait" => { self.f.ahead += w.first().and_then(|x| x.parse().ok()).unwrap_or(500.0); }
             "step" | "face" | "body" => { let n = w.join(" "); let s = self.f.app.work().and_then(|q| q.part.steps.iter().find(|s| s.name == n).map(|s| s.id)).ok_or_else(|| format!("no step {n}"))?; self.f.app.pick(Sel::Step(s), false); }
+            "clipboard" => { let f = w.join(" "); self.f.ui.copy(std::fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))?); }
             "copy" => { self.rest()?; let [a, b] = w[..] else { return Err("copy wants two files".into()) }; std::fs::copy(a, b).map_err(|e| format!("{b}: {e}"))?; }
             "tool" => { let id = w.join(" "); let t = crate::table::TOOLS.iter().find(|t| t.id == id).ok_or_else(|| format!("no tool {id}"))?; self.f.app.start(t.id); self.f.app.dirty = true; }
             // a line of PartScript, which becomes steps
-            "code" => { self.rest()?; self.f.app.run_line(&w.join(" ")); self.rest()?; self.f.app.focus = None; if let Some(crate::script::Answer::Bad(e)) = self.f.app.work().and_then(|w| w.code.told.last()).map(|t| &t.is) { return Err(e.clone()); } }
+            "code" => { self.rest()?; self.f.app.run_line(&w.join(" ")); self.rest()?; self.f.app.focus = None; if let Some(crate::script::Answer::Bad(e)) = self.f.app.work().and_then(|w| w.code.told.last()).map(|t| &t.is) { return Err(e.clone().into()); } }
             "write" => { self.rest()?; self.f.app.write_export(PathBuf::from(w.join(" "))); }
             "photo" => { self.rest()?; self.f.app.pic_write(PathBuf::from(w.join(" "))); }
             "paper" => { self.rest()?; self.f.app.paper_write(PathBuf::from(w.join(" "))); }
@@ -230,23 +263,43 @@ impl Script {
             "words" => { self.rest()?; for e in &self.f.ui.tree.n { if let Kind::Text(q) = &e.kind && !e.r.meet(e.seen).is_empty() { println!("{:5.0} {:5.0} {:5.0} {:4.0}  {}", e.r.x, e.r.y, e.r.w, e.r.h, q.spans.iter().map(|s| s.text.as_str()).collect::<String>()); } } }
             "cut" => { self.rest()?; for w in self.cut() { println!("cut off: {w}"); } }
             "flat" => { self.rest()?; if self.f.app.laid().is_none() { self.f.app.open_flat(None); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { self.f.app.flat_write(PathBuf::from(p)); } println!("{}", crate::metal::report(&self.f.app)?); }
+            // with an earlier version, or with a file
+            "differ" => { self.rest()?; if self.f.app.differs().is_none() { self.f.app.open_differ(); } self.rest()?; if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { self.f.app.differ_with(crate::differ::page::Other::File(PathBuf::from(p))); self.rest()?; } }
+            // "mould" tells of the moulds in the part, or makes one; "mould folder" writes every piece
+            "mould" => { self.rest()?; if self.f.app.work().ok_or("no part is open")?.moulds().next().is_none() { self.f.app.start_mould(Default::default()); self.rest()?; } print!("{}", crate::moulds::report(self.f.app.work().ok_or("no part is open")?, w.first().map(|_| PathBuf::from(w.join(" "))).as_deref())?); }
             "nest" => { self.rest()?; if self.f.app.nests().is_none() { self.f.app.open_nest(); } self.rest()?; let to = Some(w.join(" ")).filter(|p| !p.is_empty()).map(PathBuf::from); print!("{}", crate::nest::report(&self.f.app, to.as_deref())?); }
-            "print" => { self.rest()?; if self.f.app.prints().is_none() { self.f.app.open_print(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { let p = PathBuf::from(p); let steps = p.extension().is_none_or(|e| !e.eq_ignore_ascii_case("3mf")); crate::print::report(&self.f.app)?; let make = self.f.app.print_bytes(steps).ok_or("nothing is sliced")?; app_doc::file::replace(&p, &make()).map_err(|e| format!("{}: {e}", p.display()))?; } }
+            "print" => { self.rest()?; if self.f.app.prints().is_none() { self.f.app.open_print(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { let p = PathBuf::from(p); let steps = p.extension().is_none_or(|e| !e.eq_ignore_ascii_case("3mf")); crate::print::report(&self.f.app)?; let make = self.f.app.print_bytes(steps).ok_or("nothing is sliced")?; app_doc::file::replace(&p, &make()).map_err(|e| format!("{}: {}", p.display(), e.english()))?; } }
             // every file beside this one, the setup sheet too
-            "mill" => { self.rest()?; if self.f.app.mills().is_none() { self.f.app.open_mill(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { crate::mill::report(&self.f.app)?; let l = self.f.app.mill_files(&PathBuf::from(p)); if l.is_empty() { return Err("there is nothing to mill".into()); } for (p, t) in l { app_doc::file::replace(&p, t.as_bytes()).map_err(|e| format!("{}: {e}", p.display()))?; println!("{}", p.display()); } } }
+            "mill" => { self.rest()?; if self.f.app.mills().is_none() { self.f.app.open_mill(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { crate::mill::report(&self.f.app)?; let l = self.f.app.mill_files(&PathBuf::from(p)); if l.is_empty() { return Err("there is nothing to mill".into()); } for (p, t) in l { app_doc::file::replace(&p, t.as_bytes()).map_err(|e| format!("{}: {}", p.display(), e.english()))?; println!("{}", p.display()); } } }
             "machine" => { self.rest()?; let id = w.join(" "); let m = app_mill::machines().find(|m| m.id == id).ok_or_else(|| format!("no machine {id}. There are: {}", app_mill::machines().map(|m| m.id).collect::<Vec<_>>().join(", ")))?; self.f.app.mill_put(|q| q.machine = m.id.into()); }
             "stuff" => { self.rest()?; let id = w.join(" "); let m = app_mill::STUFFS.iter().find(|m| m.id == id).ok_or_else(|| format!("no material {id}. There are: {}", app_mill::STUFFS.map(|m| m.id).join(", ")))?; self.f.app.mill_put(|q| q.stuff = m.id.into()); }
             "milled" => { self.rest()?; println!("{}", crate::mill::report(&self.f.app)?); }
             "printer" => { self.rest()?; let id = w.join(" "); let p = app_print::PRINTERS.iter().find(|p| p.id == id).ok_or_else(|| format!("no printer {id}. There are: {}", app_print::PRINTERS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.printer = p.id.into()); }
             "filament" => { self.rest()?; let id = w.join(" "); let p = app_print::FILAMENTS.iter().find(|p| p.id == id).ok_or_else(|| format!("no filament {id}. There are: {}", app_print::FILAMENTS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.filament = p.id.into()); }
+            "cuts" => { self.rest()?; if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { self.f.app.write_cuts(&PathBuf::from(&p)).map_err(|e| format!("{p}: {}", e.english()))?; } println!("{}", crate::bars::report(&self.f.app)?); }
             "printed" => { self.rest()?; println!("{}", crate::print::report(&self.f.app)?); }
             // the product runs: "run 2.5" for so many seconds of its own time, "press SW1", "ran" tells how it is
             "run" => { self.rest()?; self.run_on(w.first().map_or(Ok(1.0), |x| x.parse()).map_err(|_| "run wants seconds")?)?; }
             "press" => { let id = w.join(" "); if !self.f.app.asm().is_some_and(crate::asm::Asm::runs) { self.run_on(0.0)?; } self.f.app.run_tell(app_board::runner::Order::Tap(id)); }
             "ran" => println!("{}", self.f.app.run_told().ok_or("nothing runs")?),
+            "stands" => { self.rest()?; println!("{}", self.f.app.trial_report()?); }
+            "cloth" => { self.rest()?; if self.f.app.cloths().is_none() { self.f.app.open_cloth(); } self.rest()?; let to = Some(w.join(" ")).filter(|p| !p.is_empty()).map(PathBuf::from); print!("{}", crate::cloth::report(&self.f.app, to.as_deref())?); }
             "makes" => { self.rest()?; println!("{}", crate::make::report(&self.f.app)?); }
-            "stands" => { self.rest()?; println!("{}", crate::trial::report(self.f.app.work().ok_or("no part is open")?)); }
-            "say" => println!("{}", self.f.app.say.as_ref().map_or("nothing is said", |s| &s.text)),
+            // looks for lighter shapes with what the part is asked, and takes the lightest: "lighter" or "lighter 3" for three times over
+            "lighter" => {
+                self.rest()?;
+                if let Some(v) = w.first() { let v = v.parse().map_err(|_| "lighter wants a number")?; self.f.app.alter(|p| p.trial.want = v); }
+                let open = self.f.app.test().is_some();
+                self.f.app.open_lighter();
+                self.f.app.light_begin();
+                // on a slow computer it may take longer than anything else does
+                while let Err(e) = self.rest() { if self.f.app.light().is_none_or(|l| l.going().is_none()) { return Err(e); } }
+                let now = self.f.app.light().and_then(|l| l.at(&self.f.app.work()?.part));
+                println!("{}", crate::lighter::report(self.f.app.test().ok_or("no part is open")?, now));
+                if !open { self.f.app.close_trial(); }
+            }
+            "save" => { self.rest()?; self.f.app.save_to(PathBuf::from(w.join(" "))); }
+            "say" => println!("{}", self.f.app.say.as_ref().map_or("nothing is said", |s| s.text.english())),
             "portrait" => { self.rest()?; let d = card(&mut self.draw, self.power)?; self.f.portrait(d); }
             "shot" => { self.rest()?; self.shot(&PathBuf::from(w.join(" ")))?; }
             "time" => { self.rest()?; self.times()?; }
@@ -258,7 +311,7 @@ impl Script {
         for q in self.f.wants() {
             match q {
                 crate::app::Want::Picture(p) => { let d = card(&mut self.draw, self.power)?; let (s, px) = self.f.stage_picture(d)?; std::fs::write(&p, png(&px, s.w, s.h).ok_or("no picture")?).map_err(|e| e.to_string())?; self.f.app.exported(&p, Ok(())); }
-                crate::app::Want::Snap(p) => { let r = self.shot(&p); self.f.app.snapped(&p, r); }
+                crate::app::Want::Snap(p) => { let r = self.shot(&p); self.f.app.snapped(&p, r.map_err(ecad_say::Said::from)); }
                 crate::app::Want::Again => again = true,
                 _ => {}
             }
@@ -277,7 +330,7 @@ impl Script {
         let from = Instant::now();
         let (mut till, mut next) = (None, 0.0);
         loop {
-            let Some((t, seen)) = self.f.app.run_time() else { return Err(self.f.app.run_why()) };
+            let Some((t, seen)) = self.f.app.run_time() else { return Err(self.f.app.run_why().into()) };
             let end = *till.get_or_insert(if seen { t } else { 0.0 } + seconds);
             if seen && t >= end - 1e-9 { return Ok(()); }
             if seen && t >= next - 1e-9 { next = (t + LOOK).min(end); self.f.app.run_tell(app_board::runner::Order::Step(next - t)); }
@@ -287,6 +340,15 @@ impl Script {
             let _ = self.f.tick();
             if let Some(t) = &mut self.table && let Some((head, l)) = self.f.app.run_row() { if t.is_empty() { t.push(head); } if t.last() != Some(&l) { t.push(l); } }
         }
+    }
+    /// The stage alone, from a place of one's own.
+    #[cfg(test)]
+    pub fn stage_for(&mut self, w: u32, h: u32, from: impl FnOnce(&crate::work::Work) -> app_stage::Cam) -> Result<Vec<u8>, String> {
+        let d = card(&mut self.draw, self.power)?;
+        let q = self.f.app.work_mut().ok_or("nothing is open")?;
+        q.scene.cam = from(q);
+        q.scene.scale = 1.0;
+        Ok(crate::front::flat(&mut self.f.ui.studio, d, &q.scene, Size { w, h })?)
     }
     pub fn shot(&mut self, to: &std::path::Path) -> Result<(), String> {
         let size = self.size;

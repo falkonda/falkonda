@@ -1,5 +1,6 @@
 //! Sheet metal. Every bend is built from what it is: a piece of a tube between two flat pieces. What it takes away from the sheet, what it
 //! needs beside it so that nothing tears, and how two sides meet in a corner follow from the sheet as it is.
+use ecad_say::say;
 use super::*;
 use crate::metal::Metal;
 use app_doc::metal::{Corner, Curl, Flange, Fold, Form, Hem, Relief, Rule, Seat, Plate};
@@ -13,10 +14,10 @@ pub struct Prism { pub frame: Frame, pub shape: Shape, pub lo: f64, pub hi: f64,
 
 /// How a strip of sheet goes on.
 #[derive(Clone, Copy, Debug)]
-enum Go { Line(f64), /** The angle, to the left when above zero, and the radius of the side that is followed. */ Arc(f64, f64) }
+pub(super) enum Go { Line(f64), /** The angle, to the left when above zero, and the radius of the side that is followed. */ Arc(f64, f64) }
 /// A strip seen from the side. `left` says on which side of the way the metal lies. Its numbers: 2 and 3 for the ends, and for the piece `n`
 /// 4n on the way and 4n + 1 on the other side.
-fn ribbon(at: Point2, dir: Vec2, moves: &[(u32, Go)], t: f64, left: bool) -> (Shape, Point2, Vec2) {
+pub(super) fn ribbon(at: Point2, dir: Vec2, moves: &[(u32, Go)], t: f64, left: bool) -> (Shape, Point2, Vec2) {
     let off = |d: Vec2| if left { d.perp() * t } else { -d.perp() * t };
     let turn = |d: Vec2, w: f64| { let (s, c) = w.sin_cos(); Vec2::new(d.x * c - d.y * s, d.x * s + d.y * c) };
     let (mut p, mut d) = (at, dir);
@@ -52,7 +53,7 @@ fn ribbon(at: Point2, dir: Vec2, moves: &[(u32, Go)], t: f64, left: bool) -> (Sh
 }
 fn back(p: &Piece) -> Piece { match *p { Piece::Line { a, b } => Piece::Line { a: b, b: a }, Piece::Arc { a, b, c, r, left, full } => Piece::Arc { a: b, b: a, c, r, left: !left, full }, ref p => p.clone() } }
 /// A closed shape through these places, its sides numbered from 1.
-fn poly(p: &[Point2]) -> Shape {
+pub(super) fn poly(p: &[Point2]) -> Shape {
     let area: f64 = (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum();
     let p: Vec<Point2> = if area < 0.0 { p.iter().rev().copied().collect() } else { p.to_vec() };
     Shape { outer: (0..p.len()).map(|i| (i as u32 + 1, Piece::Line { a: p[i], b: p[(i + 1) % p.len()] })).collect(), holes: vec![] }
@@ -112,7 +113,7 @@ struct Before {
 }
 
 /// Border lines of a face, seen in a rim: along the edge and out of the sheet.
-struct Border(Vec<Vec<Vec2>>);
+pub(super) struct Border(Vec<Vec<Vec2>>);
 impl Border {
     fn cross(&self, p: f64) -> Vec<f64> {
         let mut v: Vec<f64> = self.0.iter().flat_map(|l| l.windows(2)).filter(|w| (w[0].y > p) != (w[1].y > p)).map(|w| w[0].x + (w[1].x - w[0].x) * (p - w[0].y) / (w[1].y - w[0].y)).collect();
@@ -121,24 +122,24 @@ impl Border {
     }
     /// From where to where there is metal around `s`, so far out.
     fn around(&self, s: f64, p: f64) -> Option<(f64, f64)> { self.cross(p).chunks(2).find(|c| c.len() == 2 && c[0] <= s && s <= c[1]).map(|c| (c[0], c[1])) }
-    fn has(&self, s: f64, p: f64) -> bool { self.around(s, p).is_some() }
+    pub(super) fn has(&self, s: f64, p: f64) -> bool { self.around(s, p).is_some() }
 }
 
 impl Run<'_> {
-    pub(crate) fn rule(&self, id: u32, q: &Rule) -> Do<Metal> {
+    pub(crate) fn rule(&self, id: u32, q: &Rule, body: Name) -> Do<Metal> {
         let t = self.size(id, "t", &q.t, 2.0)?;
-        let m = Metal { t, r: self.bend_radius(id, &q.r, t)?, k: self.num(&q.k)?, relief: q.relief.clone(), slot: match &q.slot { Some(n) => self.size(id, "slot", n, t)?, None => t }, gap: self.num(&q.gap)? };
-        if !(0.0..=1.0).contains(&m.k) { return Err(Fault::new("The K factor lies between 0 and 1, usually between 0.3 and 0.5").fix("Use 0.44", Mend::Set(at(id, "k"), 0.44)).into()); }
-        if m.gap < 0.05 { return Err(Fault::new("Two sides need at least 0.05 mm between them, or they become one").fix("Use 0.5 mm", Mend::Set(at(id, "gap"), 0.5)).into()); }
+        let m = Metal { t, r: self.bend_radius(id, &q.r, t)?, k: self.num(&q.k)?, relief: q.relief.clone(), slot: match &q.slot { Some(n) => self.size(id, "slot", n, t)?, None => t }, gap: self.num(&q.gap)?, chart: Metal::chart_of(self.part, body, t), by: id };
+        if !(0.0..=1.0).contains(&m.k) { return Err(Fault::new(say!("The K factor lies between 0 and 1, usually between 0.3 and 0.5")).fix(say!("Use 0.44"), Mend::Set(at(id, "k"), 0.44)).into()); }
+        if m.gap < 0.05 { return Err(Fault::new(say!("Two sides need at least 0.05 mm between them, or they become one")).fix(say!("Use 0.5 mm"), Mend::Set(at(id, "gap"), 0.5)).into()); }
         Ok(m)
     }
     fn bend_radius(&self, id: u32, q: &Num, t: f64) -> Do<f64> {
         let r = self.num(q)?;
-        if r < 0.01 { return Err(Fault::new("No press bends without a radius: it has to be at least 0.01 mm").fix(format!("Use {}", mm(t)), Mend::Set(at(id, "r"), t)).into()); }
+        if r < 0.01 { return Err(Fault::new(say!("No press bends without a radius: it has to be at least 0.01 mm")).fix(say!("Use {}", mm(t)), Mend::Set(at(id, "r"), t)).into()); }
         Ok(r)
     }
 
-    fn prism(&self, f: u32, q: &Prism) -> Do<Made> {
+    pub(super) fn prism(&self, f: u32, q: &Prism) -> Do<Made> {
         let base = q.frame.with_origin(q.frame.origin() + q.frame.z() * q.lo);
         let dir = q.frame.z() * (q.hi - q.lo);
         self.one(q.shape.mix(Mix::new("pull").frame(&base).vec(dir).int(f)).done(), f, |cx| Occt.extrude(cx, &q.shape.profile(base), dir))
@@ -146,7 +147,7 @@ impl Run<'_> {
 
     // ---- the first sheet ----
     pub(super) fn plate(&mut self, s: &Step, q: &Plate) -> Do<()> {
-        let rule = self.rule(s.id, &q.rule)?;
+        let rule = self.rule(s.id, &q.rule, Name { step: s.id, piece: 0 })?;
         let f = self.eng.own(s.id, 0);
         let (frame, shapes, span) = match q.form {
             Form::Rect => (self.frame(&q.on)?, vec![Shape::rect(Point2::new(self.num(&q.x)?, self.num(&q.y)?), self.size(s.id, "w", &q.w, 80.0)?, self.size(s.id, "l", &q.l, 50.0)?, 0.0)], if q.flip { (0.0, -rule.t) } else { (0.0, rule.t) }),
@@ -169,14 +170,14 @@ impl Run<'_> {
     /// An open line, made thick, with a bend in every corner.
     fn bent(&self, id: u32, plan: &Plan, q: &Plate, m: &Metal) -> Do<Shape> {
         let of: Vec<(u32, Piece)> = plan.lines.iter().filter(|l| q.lines.is_empty() || q.lines.contains(&l.0)).cloned().collect();
-        if of.is_empty() { return no("Its sketch is empty. Draw the sheet as it is seen from the side"); }
-        if of.iter().any(|p| p.1.is_free()) { return no("A sheet is bent along straight lines and arcs, not along a free curve"); }
-        let mut row = chain(&of.iter().map(|p| p.1.clone()).collect::<Vec<_>>(), |p| p.x + 1e-3 * p.y).ok_or_else(|| Fault::new("The lines do not form one way"))?;
+        if of.is_empty() { return no(say!("Its sketch is empty. Draw the sheet as it is seen from the side")); }
+        if of.iter().any(|p| p.1.is_free()) { return no(say!("A sheet is bent along straight lines and arcs, not along a free curve")); }
+        let mut row = chain(&of.iter().map(|p| p.1.clone()).collect::<Vec<_>>(), |p| p.x + 1e-3 * p.y).ok_or_else(|| Fault::new(say!("The lines do not form one way")))?;
         let ends = |p: &Piece| (p.start(), p.end());
         // it runs the way its first line was drawn, so that the metal stays on its side when a point is moved
         let first = of.iter().min_by_key(|p| p.0).map(|p| ends(&p.1));
         if first.is_some_and(|(a, b)| row.iter().any(|p| p.start().dist(b) < 1e-6 && p.end().dist(a) < 1e-6)) { row = row.iter().rev().map(back).collect(); }
-        if row.len() > 1 && ends(&row[0]).0.dist(ends(&row[row.len() - 1]).1) < 1e-6 { return no("The line is closed. Leave a gap where the sheet should end"); }
+        if row.len() > 1 && ends(&row[0]).0.dist(ends(&row[row.len() - 1]).1) < 1e-6 { return no(say!("The line is closed. Leave a gap where the sheet should end")); }
         let number = |p: &Piece| of.iter().find(|q| { let (a, b) = ends(&q.1); let (c, d) = ends(p); (a.dist(c) < 1e-6 && b.dist(d) < 1e-6 || a.dist(d) < 1e-6 && b.dist(c) < 1e-6) && q.1.at(0.5).0.dist(p.at(0.5).0) < 1e-6 }).map_or(1, |q| q.0);
         let left = !q.flip;
         let dir = |p: &Piece, last: bool| match *p { Piece::Line { a, b } => (b - a) / a.dist(b), Piece::Arc { c, r, left, .. } => { let v = (if last { p.end() } else { p.start() }) - c; if left { v.perp() / r } else { -v.perp() / r } } _ => Vec2::new(1.0, 0.0) };
@@ -186,8 +187,8 @@ impl Run<'_> {
             let (a, b) = (dir(&row[i], true), dir(&row[i + 1], false));
             let w = a.cross(b).atan2(a.dot(b));
             if w.abs() < 1e-6 { continue; }
-            if !row[i].is_line() || !row[i + 1].is_line() { return no("An arc has to run into the next line without a corner"); }
-            if w.abs() > PI - 1e-3 { return no("The line runs back on itself. Use a hem for that"); }
+            if !row[i].is_line() || !row[i + 1].is_line() { return no(say!("An arc has to run into the next line without a corner")); }
+            if w.abs() > PI - 1e-3 { return no(say!("The line runs back on itself. Use a hem for that")); }
             let r = if (w > 0.0) == left { m.r + m.t } else { m.r };
             corner[i] = Some((w, r, r * (w.abs() / 2.0).tan()));
         }
@@ -197,11 +198,11 @@ impl Run<'_> {
             match *p {
                 Piece::Line { a, b } => {
                     let l = a.dist(b) - corner[i].map_or(0.0, |c: (f64, f64, f64)| c.2) - if i > 0 { corner[i - 1].map_or(0.0, |c| c.2) } else { 0.0 };
-                    if l < 1e-4 { return Err(Fault::new(format!("A line of {} is too short for the bends beside it", mm((a.dist(b) * 100.0).round() / 100.0))).fix(format!("Bend with {}", mm(m.t / 2.0)), Mend::Set(at(id, "r"), m.t / 2.0)).into()); }
+                    if l < 1e-4 { return Err(Fault::new(say!("A line of {} is too short for the bends beside it", mm((a.dist(b) * 100.0).round() / 100.0))).fix(say!("Bend with {}", mm(m.t / 2.0)), Mend::Set(at(id, "r"), m.t / 2.0)).into()); }
                     moves.push((n, Go::Line(l)));
                 }
                 Piece::Arc { r, left: turn, .. } => {
-                    if turn == left && r - m.t < 0.01 { return no(format!("An arc of {} is too tight for a sheet of {}", mm(r), mm(m.t))); }
+                    if turn == left && r - m.t < 0.01 { return no(say!("An arc of {} is too tight for a sheet of {}", mm(r), mm(m.t))); }
                     let w = { let (a, b) = (dir(p, false), dir(p, true)); let w = a.cross(b).atan2(a.dot(b)); if turn { w.rem_euclid(TAU) } else { -(-w).rem_euclid(TAU) } };
                     moves.push((n, Go::Arc(w, r)));
                 }
@@ -214,17 +215,17 @@ impl Run<'_> {
 
     // ---- what is there ----
     /// How thick a body is behind a flat face: the nearest face that looks the other way.
-    fn thick(all: &[Lie], f: usize) -> Option<f64> {
+    pub(super) fn thick(all: &[Lie], f: usize) -> Option<f64> {
         let Sits::Plane { o, n } = all[f].sits else { return None };
         all.iter().filter_map(|l| match l.sits { Sits::Plane { o: p, n: k } if n.dot(k) < -1.0 + 1e-9 => Some((o - p).dot(n)), _ => None }).filter(|d| *d > 1e-6).min_by(f64::total_cmp)
     }
     /// What holds for a body: what its first step said, or what can be seen on it.
     pub(crate) fn metal_of(&self, b: usize, seen: Option<f64>) -> Do<Metal> {
         if let Some(m) = self.metals.get(&self.bodies[b].id) { return Ok(m.clone()); }
-        let t = seen.or_else(|| Metal::guess(&self.bodies[b].body)).ok_or_else(|| Fault::new("This is not a sheet: it has no two sides that lie close to each other"))?;
-        Ok(Metal { t, r: t, slot: t, ..Metal::default() })
+        let t = seen.or_else(|| Metal::guess(&self.bodies[b].body)).ok_or_else(|| Fault::new(say!("This is not a sheet: it has no two sides that lie close to each other")))?;
+        Ok(Metal { t, r: t, slot: t, chart: Metal::chart_of(self.part, self.bodies[b].id, t), ..Metal::default() })
     }
-    fn border(&self, b: usize, f: usize, o: Vec3, e: Vec3, u: Vec3) -> Do<Border> {
+    pub(super) fn border(&self, b: usize, f: usize, o: Vec3, e: Vec3, u: Vec3) -> Do<Border> {
         let body = &self.bodies[b].body;
         let info = body.edges()?;
         Ok(Border(body.parts.edges.iter().enumerate().filter(|(i, q)| !info[*i].inner && q.sides.iter().any(|s| s.face == f)).map(|(i, _)| trace(body, i).iter().map(|p| Vec2::new((*p - o).dot(e), (*p - o).dot(u))).collect()).collect()))
@@ -235,23 +236,23 @@ impl Run<'_> {
         let body = &self.bodies[b].body;
         if body.sheet { return no(crate::metal::SKIN); }
         let q = &body.edges()?[i];
-        let EdgeKind::Line { .. } = q.kind else { return no("Only a straight edge can be bent") };
+        let EdgeKind::Line { .. } = q.kind else { return no(say!("Only a straight edge can be bent")) };
         let all = lies(body)?;
         let plane = |f: usize| match all[f].sits { Sits::Plane { n, .. } => Some(n), _ => None };
-        let (Some(p), Some(k)) = (plane(q.faces[0]), plane(q.faces[1])) else { return no("The sheet has to be flat beside the edge") };
-        if p.dot(k).abs() > 1e-6 { return no("The edge of the sheet is slanted here. Bend first and bevel it afterwards"); }
+        let (Some(p), Some(k)) = (plane(q.faces[0]), plane(q.faces[1])) else { return no(say!("The sheet has to be flat beside the edge")) };
+        if p.dot(k).abs() > 1e-6 { return no(say!("The edge of the sheet is slanted here. Bend first and bevel it afterwards")); }
         let area = body.faces()?;
-        let t = match t { Some(t) => t, None => q.faces.iter().filter_map(|f| Self::thick(all, *f)).min_by(f64::total_cmp).ok_or_else(|| Fault::new("This is not a sheet: nothing lies behind this edge"))? };
+        let t = match t { Some(t) => t, None => q.faces.iter().filter_map(|f| Self::thick(all, *f)).min_by(f64::total_cmp).ok_or_else(|| Fault::new(say!("This is not a sheet: nothing lies behind this edge")))? };
         let broad = |f: usize| { let Sits::Plane { o, n } = all[f].sits else { return false }; all.iter().any(|l| matches!(l.sits, Sits::Plane { o: p, n: k } if n.dot(k) < -1.0 + 1e-9 && ((o - p).dot(n) - t).abs() < 1e-5)) };
-        let Some(face) = q.faces.into_iter().filter(|f| broad(*f)).max_by(|a, b| area[*a].area.total_cmp(&area[*b].area)) else { return no("Pick a long edge of the sheet, not one across its thickness") };
+        let Some(face) = q.faces.into_iter().filter(|f| broad(*f)).max_by(|a, b| area[*a].area.total_cmp(&area[*b].area)) else { return no(say!("Pick a long edge of the sheet, not one across its thickness")) };
         let side = q.faces[usize::from(q.faces[0] == face)];
-        let (Some(mut n), Some(u)) = (plane(face), plane(side)) else { return no("The sheet has to be flat beside the edge") };
+        let (Some(mut n), Some(u)) = (plane(face), plane(side)) else { return no(say!("The sheet has to be flat beside the edge")) };
         let ends = trace(body, i);
         let (mut face, mut lift) = (face, Vec3::ZERO);
         if flip {
             // the same place on the other side of the sheet
             let under = |f: usize| matches!(all[f].sits, Sits::Plane { o, n: k } if n.dot(k) < -1.0 + 1e-9 && ((q.mid - o).dot(n) - t).abs() < 1e-5);
-            face = body.edges()?.iter().filter(|e| e.faces.contains(&side)).flat_map(|e| e.faces.map(|f| (f, e.mid.dist(q.mid - n * t)))).filter(|f| f.0 != side && under(f.0)).min_by(|a, b| a.1.total_cmp(&b.1)).ok_or_else(|| Fault::new("The other side of the sheet does not reach this edge"))?.0;
+            face = body.edges()?.iter().filter(|e| e.faces.contains(&side)).flat_map(|e| e.faces.map(|f| (f, e.mid.dist(q.mid - n * t)))).filter(|f| f.0 != side && under(f.0)).min_by(|a, b| a.1.total_cmp(&b.1)).ok_or_else(|| Fault::new(say!("The other side of the sheet does not reach this edge")))?.0;
             (lift, n) = (n * -t, -n);
         }
         let e = u.cross(n).normalized().unwrap_or(Vec3::X);
@@ -294,7 +295,7 @@ impl Run<'_> {
     // ---- sides and hems ----
     pub(super) fn flange(&mut self, s: &Step, q: &Flange) -> Do<()> {
         let w = self.num(&q.angle)?;
-        if !(0.5..=179.0).contains(&w) { return Err(Fault::new(if w >= 180.0 { "To fold it all the way back use a hem" } else { "The angle has to be between 0.5° and 179°" }).fix("Use 90°", Mend::Set(at(s.id, "angle"), 90.0)).into()); }
+        if !(0.5..=179.0).contains(&w) { return Err(Fault::new(if w >= 180.0 { say!("To fold it all the way back use a hem") } else { say!("The angle has to be between 0.5° and 179°") }).fix(say!("Use 90°"), Mend::Set(at(s.id, "angle"), 90.0)).into()); }
         let (h, from, upto) = (self.size(s.id, "h", &q.h, 20.0)?, self.num(&q.from)?, self.num(&q.upto)?);
         let own = q.r.as_ref().map(|r| self.num(r)).transpose()?;
         let th = w.to_radians();
@@ -302,7 +303,7 @@ impl Run<'_> {
             let r = match own { Some(_) => run.bend_radius(s.id, q.r.as_ref().unwrap_or(&q.h), m.t)?, None => m.r };
             let sb = setback(th, r, m.t);
             let leg = h - sb;
-            if leg < 1e-3 { let least = ((sb + 2.0 * m.t) * 2.0).ceil() / 2.0; return Err(Fault::new(format!("The side ends within its own bend, which is {} high", mm((sb * 100.0).round() / 100.0))).fix(format!("Use {}", mm(least)), Mend::Set(at(s.id, "h"), least)).into()); }
+            if leg < 1e-3 { let least = ((sb + 2.0 * m.t) * 2.0).ceil() / 2.0; return Err(Fault::new(say!("The side ends within its own bend, which is {} high", mm((sb * 100.0).round() / 100.0))).fix(say!("Use {}", mm(least)), Mend::Set(at(s.id, "h"), least)).into()); }
             let d0 = match q.seat { Seat::Inside => -sb, Seat::Outside => -(th / 2.0).tan().clamp(0.0, 1.0) * r, Seat::Beyond => 0.0 };
             Ok(Turned { rim, t: m.t, r, th, d0, leg })
         })
@@ -313,7 +314,7 @@ impl Run<'_> {
         let w = if q.curl == Curl::Rolled { self.num(&q.angle)? } else { 180.0 };
         self.turn_up(s, &q.edges, q.flip, (0.0, 0.0), &Corner::Mitre, &|_, rim, m| {
             let t = m.t;
-            let short = |least: f64| { let least = (least * 2.0).ceil() / 2.0; Fault::new(format!("The hem has to reach back at least {}", mm(least))).fix(format!("Use {}", mm(least)), Mend::Set(at(s.id, "l"), least)) };
+            let short = |least: f64| { let least = (least * 2.0).ceil() / 2.0; Fault::new(say!("The hem has to reach back at least {}", mm(least))).fix(say!("Use {}", mm(least)), Mend::Set(at(s.id, "l"), least)) };
             let (r, th, leg) = match q.curl {
                 Curl::Closed | Curl::Open => { let r = if q.curl == Curl::Closed { 0.05f64.max(0.025 * t) } else { d / 2.0 }; if l < r + 1.5 * t { return Err(short(r + 1.5 * t).into()); } (r, PI, l - r - t) }
                 Curl::Drop => {
@@ -328,7 +329,7 @@ impl Run<'_> {
                 Curl::Rolled => {
                     let r = d / 2.0;
                     let most = (360.0 - (r / (r + t)).acos().to_degrees()).floor() - 1.0;
-                    if w < 5.0 || w > most { return Err(Fault::new(format!("A roll goes round between 5° and {most}°, then it meets the sheet")).fix("Use 270°", Mend::Set(at(s.id, "angle"), 270.0f64.min(most))).into()); }
+                    if w < 5.0 || w > most { return Err(Fault::new(say!("A roll goes round between 5° and {most}°, then it meets the sheet")).fix(say!("Use 270°"), Mend::Set(at(s.id, "angle"), 270.0f64.min(most))).into()); }
                     (r, w.to_radians(), 0.0)
                 }
             };
@@ -341,7 +342,7 @@ impl Run<'_> {
         let picks: Vec<app_doc::steps::Pick> = edges.iter().map(|e| app_doc::steps::Pick::Edge(*e)).collect();
         let found = self.edges(s.id, &picks)?;
         self.did.on = found.iter().map(|(b, e)| (self.bodies[*b].id, e.clone())).collect();
-        if free.0 < 0.0 || free.1 < 0.0 { return Err(Fault::new("What stays free of an edge cannot be less than nothing").fix("Use the whole edge", Mend::Set(at(s.id, if free.0 < 0.0 { "from" } else { "upto" }), 0.0)).into()); }
+        if free.0 < 0.0 || free.1 < 0.0 { return Err(Fault::new(say!("What stays free of an edge cannot be less than nothing")).fix(say!("Use the whole edge"), Mend::Set(at(s.id, if free.0 < 0.0 { "from" } else { "upto" }), 0.0)).into()); }
         // in the order they were picked, for the first one covers the others
         let mut order: Vec<(usize, usize, u32)> = vec![];
         for e in edges { if let Ok((b, i)) = self.edge(e) && !order.iter().any(|o| (o.0, o.1) == (b, i)) {
@@ -378,11 +379,11 @@ impl Run<'_> {
                 let op = if how == Blend::Cut { BoolOp::Difference } else { BoolOp::Union };
                 let key = tools.iter().fold(Mix::new("bend").text(if how == Blend::Cut { "cut" } else { "join" }).key(is.key), |m, t| m.key(t.key)).int(cut).done();
                 let out = self.op(key, cut, |cx| Occt.boolean(cx, op, &[&is.body], &tools.iter().map(|t| &t.body).collect::<Vec<_>>()))?;
-                let [one] = &out[..] else { return no(if out.is_empty() { "Nothing would be left of the sheet" } else { "The bend would cut the sheet in pieces" }) };
+                let [one] = &out[..] else { return no(if out.is_empty() { say!("Nothing would be left of the sheet") } else { say!("The bend would cut the sheet in pieces") }) };
                 if how == Blend::Join {
                     let size = |b: &Body| -> Do<f64> { Ok(b.mass()?.volume) };
                     let want = tools.iter().try_fold(size(&is.body)?, |a, t| Ok::<_, crate::fault::Stop>(a + size(&t.body)?))?;
-                    if want - size(&one.body)? > 1e-4 * want.max(1.0) { return no("A new side runs into metal that is already there. Leave a part of the edge free, make it lower, or bend it the other way"); }
+                    if want - size(&one.body)? > 1e-4 * want.max(1.0) { return no(say!("A new side runs into metal that is already there. Leave a part of the edge free, make it lower, or bend it the other way")); }
                 }
                 is = one.clone();
                 self.tools.entry(s.id).or_default().extend(tools.iter().map(|t| Tool { body: t.body.clone(), key: t.key, how: how.clone() }));
@@ -403,7 +404,7 @@ impl Run<'_> {
         let (rim, t, d0) = (q.rim, q.t, q.d0.min(0.0));
         let border = self.border(rim.body, rim.face, rim.o, rim.e, rim.u)?;
         let margin = 0.1 * t.min(q.r);
-        let narrow = || Fault::new("The sheet is too narrow here for this bend");
+        let narrow = || Fault::new(say!("The sheet is too narrow here for this bend"));
         let near = d0 - 1e-6;
         let half = border.around(0.5 * rim.len, near).ok_or_else(narrow)?;
         let (mut a, mut b) = (free.0.max(half.0), (rim.len - free.1).min(half.1));
@@ -573,7 +574,7 @@ impl Run<'_> {
         }
         let mut p = vec![m2(x, 0.0), m2(y, 0.0), m2(y, q.leg), m2(x, q.leg)];
         for (g, c) in &lims { p = clip(&p, *g, *c); }
-        if p.len() < 3 { return Err(Fault::new("Nothing is left of the side between the others beside it").fix("Use 10 mm", Mend::Set(at(id, if q.th > 3.0 { "l" } else { "h" }), 10.0)).into()); }
+        if p.len() < 3 { return Err(Fault::new(say!("Nothing is left of the side between the others beside it")).fix(say!("Use 10 mm"), Mend::Set(at(id, if q.th > 3.0 { "l" } else { "h" }), 10.0)).into()); }
         let plain = p.len() == 4 && [m2(a, 0.0), m2(b, 0.0), m2(b, q.leg), m2(a, q.leg)].iter().all(|c| p.iter().any(|v| v.dist(*c) < 1e-7));
         if plain { return Ok((cuts, vec![strip(&[bend, (2, Go::Line(q.leg))])], mid)); }
         let wall = Frame::new(foot, rim.e.cross(along), rim.e).ok_or_else(narrow)?;
@@ -585,10 +586,10 @@ impl Run<'_> {
     pub(super) fn fold(&mut self, s: &Step, q: &Fold) -> Do<()> {
         let flat = self.flat(q.of)?;
         let lines: Vec<(u32, Point2, Point2)> = flat.plan.lines.iter().filter(|l| q.lines.is_empty() || q.lines.contains(&l.0)).filter_map(|l| if let Piece::Line { a, b } = l.1 { Some((l.0, a, b)) } else { None }).collect();
-        if lines.is_empty() { return no("Draw a straight line across the sheet, where it should be bent"); }
+        if lines.is_empty() { return no(say!("Draw a straight line across the sheet, where it should be bent")); }
         self.did.frame = Some(flat.frame);
         let w = self.num(&q.angle)?;
-        if !(0.5..=179.0).contains(&w) { return Err(Fault::new("The angle has to be between 0.5° and 179°").fix("Use 90°", Mend::Set(at(s.id, "angle"), 90.0)).into()); }
+        if !(0.5..=179.0).contains(&w) { return Err(Fault::new(say!("The angle has to be between 0.5° and 179°")).fix(say!("Use 90°"), Mend::Set(at(s.id, "angle"), 90.0)).into()); }
         // what was bent takes the other lines along
         let mut carry: Vec<(Vec3, Vec3, Vec3)> = lines.iter().map(|l| { let up = |p: Point2| flat.frame.to_world(Vec3::new(p.x, p.y, 0.0)); (up(l.1), up(l.2), flat.frame.z()) }).collect();
         for i in 0..carry.len() {
@@ -599,7 +600,7 @@ impl Run<'_> {
     }
     /// Gives how the moved part went, a point of the line and the way to what moved.
     fn fold_one(&mut self, s: &Step, q: &Fold, line: u32, (p0, p1, z): (Vec3, Vec3, Vec3), th: f64) -> Do<(Transform, Vec3, Vec3)> {
-        let e0 = (p1 - p0).normalized().ok_or_else(|| Fault::new("The line it is bent along has no length"))?;
+        let e0 = (p1 - p0).normalized().ok_or_else(|| Fault::new(say!("The line it is bent along has no length")))?;
         let mid = (p0 + p1) * 0.5;
         // the sheet that it lies on
         let (mut hit, mut skin) = (None, false);
@@ -614,7 +615,7 @@ impl Run<'_> {
                 if self.border(b, f, mid, e0, u)?.has(0.0, 1e-7) { hit = Some((b, f, n, t)); }
             }
         }
-        let Some((b, mut f, mut n, t)) = hit else { return no(if skin { crate::metal::SKIN } else { "The line does not lie on the sheet. Draw it on a flat face of the sheet" }) };
+        let Some((b, mut f, mut n, t)) = hit else { return no(if skin { crate::metal::SKIN } else { say!("The line does not lie on the sheet. Draw it on a flat face of the sheet") }) };
         let m = self.metal_of(b, Some(t))?;
         let r = match &q.r { Some(r) => self.bend_radius(s.id, r, t)?, None => m.r };
         let mut o = mid;
@@ -626,7 +627,7 @@ impl Run<'_> {
         let mut u = e0.cross(z);
         if q.flip { u = -u; }
         let e = u.cross(n).normalized().unwrap_or(e0);
-        let ba = th * (r + m.k * t);
+        let ba = m.allowance(th, r);
         let (from, moves) = match &q.jog {
             None => (-0.5 * ba, vec![(1, Go::Arc(th, r))]),
             Some(h) => {
@@ -634,7 +635,7 @@ impl Run<'_> {
                 let l = (h - (2.0 * r + t) * (1.0 - th.cos())) / th.sin();
                 if l < 1e-3 {
                     let least = (((2.0 * r + t) * (1.0 - th.cos()) + 0.1 * t) * 2.0).ceil() / 2.0;
-                    return Err(Fault::new(format!("A step of {} is too low for two bends of {} with R{}", mm(h), app_doc::sums::number(th.to_degrees().round()), app_doc::sums::number(r))).fix(format!("Use {}", mm(least)), Mend::Set(at(s.id, "jog"), least)).into());
+                    return Err(Fault::new(say!("A step of {} is too low for two bends of {} with R{}", mm(h), app_doc::sums::number(th.to_degrees().round()), app_doc::sums::number(r))).fix(say!("Use {}", mm(least)), Mend::Set(at(s.id, "jog"), least)).into());
                 }
                 (-0.5 * ba, vec![(1, Go::Arc(th, r)), (2, Go::Line(l)), (3, Go::Arc(-th, r + t))])
             }
@@ -643,11 +644,11 @@ impl Run<'_> {
         let upto = from + used;
         let border = self.border(b, f, o, e, u)?;
         let eps = 1e-6;
-        let (Some(x), Some(y)) = (border.around(0.0, from - eps), border.around(0.0, upto + eps)) else { return Err(Fault::new("The bend does not fit between the line and the end of the sheet").into()) };
-        if (x.0 - y.0).abs() > 1e-4 || (x.1 - y.1).abs() > 1e-4 { return no("The sides of the sheet have to be square to the line where it is bent. Cut them square there, or put the line elsewhere"); }
+        let (Some(x), Some(y)) = (border.around(0.0, from - eps), border.around(0.0, upto + eps)) else { return Err(Fault::new(say!("The bend does not fit between the line and the end of the sheet")).into()) };
+        if (x.0 - y.0).abs() > 1e-4 || (x.1 - y.1).abs() > 1e-4 { return no(say!("The sides of the sheet have to be square to the line where it is bent. Cut them square there, or put the line elsewhere")); }
         let margin = 0.1 * t.min(r);
         let (cut, bent) = (self.eng.own(s.id, 0), self.eng.own(s.id, line));
-        let plate = Frame::new(o, n, e).ok_or_else(|| Fault::new("The line it is bent along has no length"))?;
+        let plate = Frame::new(o, n, e).ok_or_else(|| Fault::new(say!("The line it is bent along has no length")))?;
         let at2 = Point2::new;
         let gone = Prism { frame: plate, shape: poly(&[at2(x.0 - margin, from), at2(x.1 + margin, from), at2(x.1 + margin, upto), at2(x.0 - margin, upto)]), lo: -t - margin, hi: margin, how: Blend::Cut };
         self.know(cut, Knows::Slice { n: u });
@@ -655,12 +656,12 @@ impl Run<'_> {
         let was = Made { body: self.bodies[b].body.clone(), key: self.bodies[b].key };
         let out = self.op(Mix::new("fold").key(was.key).key(tool.key).int(cut).done(), cut, |cx| Occt.boolean(cx, BoolOp::Difference, &[&was.body], &[&tool.body]))?;
         let lost = was.body.mass()?.volume - out.iter().map(|m| Ok(m.body.mass()?.volume)).sum::<Do<f64>>()?;
-        if (lost - used * (x.1 - x.0) * t).abs() > 1e-5 * lost.max(1.0) { return no("A hole or a cut lies in the bend. Bend first and cut it afterwards, or move it away"); }
+        if (lost - used * (x.1 - x.0) * t).abs() > 1e-5 * lost.max(1.0) { return no(say!("A hole or a cut lies in the bend. Bend first and cut it afterwards, or move it away")); }
         let holds = |p: f64| -> Do<Option<usize>> { let v = o + u * p - n * (0.5 * t); for (i, m) in out.iter().enumerate() { if Occt.contains(&m.body, v)? { return Ok(Some(i)); } } Ok(None) };
-        let (Some(rest), Some(moving)) = (holds(from - 1e-3)?, holds(upto + 1e-3)?) else { return no("The bend does not fit on the sheet") };
-        if rest == moving { return no("Both sides of the line hang together elsewhere, so it cannot be bent. Cut the sheet free beside the line"); }
+        let (Some(rest), Some(moving)) = (holds(from - 1e-3)?, holds(upto + 1e-3)?) else { return no(say!("The bend does not fit on the sheet")) };
+        if rest == moving { return no(say!("Both sides of the line hang together elsewhere, so it cannot be bent. Cut the sheet free beside the line")); }
         // the strip from the side, and where the rest goes
-        let side = Frame::new(o, e, u).ok_or_else(|| Fault::new("The line it is bent along has no length"))?;
+        let side = Frame::new(o, e, u).ok_or_else(|| Fault::new(say!("The line it is bent along has no length")))?;
         let (shape, end, way) = ribbon(at2(from, 0.0), Vec2::new(1.0, 0.0), &moves, t, false);
         let strip = Prism { frame: side, shape: shape.clone(), lo: x.0, hi: x.1, how: Blend::Join };
         let (rows, caps) = Self::caps(std::slice::from_ref(&shape));
@@ -673,7 +674,7 @@ impl Run<'_> {
         let strip_made = self.prism(bent, &strip)?;
         let key = Mix::new("folded").key(out[rest].key).key(strip_made.key).key(moved.key).int(cut).done();
         let all = self.op(key, cut, |cx| Occt.boolean(cx, BoolOp::Union, &[&out[rest].body], &[&strip_made.body, &moved.body]))?;
-        if all.len() != 1 { return no("The bend does not hold together"); }
+        if all.len() != 1 { return no(say!("The bend does not hold together")); }
         let id = self.bodies[b].id;
         self.did.met.push((Blend::Join, vec![id]));
         self.metals.entry(id).or_insert(m);

@@ -45,9 +45,9 @@ The surface itself stays; hide it with `V`. It has to reach through the whole bo
 
 Closes an opening with a surface. One click on its edge takes the whole opening, and a click on the surface takes every opening.
 
-- **Tight** spans it like a skin of soap.
-- **Smooth** runs on from the faces around it without a kink, and "Bulge" makes that higher or lower.
-- **Same bend** also bends like the faces around it.
+- **Position** spans it like a skin of soap.
+- **Tangent** runs on from the faces around it without a kink, and "Bulge" makes that higher or lower.
+- **Curvature** also bends like the faces around it.
 - **Each edge its own way** gives every edge its own choice.
 - **Runs through** takes sketches and curves that it has to touch.
 
@@ -58,17 +58,19 @@ It is sewn in at once: when the last opening is closed, the body is solid. Edges
 A car body or a mouse shows every mistake in its reflections. What counts there is how two surfaces go over into each other. Wherever a new surface
 meets an edge you choose it:
 
-| On the card | Others say | What it means |
+| On the card | Short | What it means |
 | --- | --- | --- |
-| **Corner** or **Tight** | G0, position | they only touch |
-| **Smooth** | G1, tangent | no kink, but reflections break there |
-| **Same bend** | G2, curvature | also equally bent: reflections run across |
+| **Position** | G0 | they only touch |
+| **Tangent** | G1 | no kink, but reflections break there |
+| **Curvature** | G2 | also equally bent: reflections run across |
 
 [Check the joins](look-and-check.md#are-surfaces-smooth) when you are done.
 
 ## Blend surface
 
-Makes a smooth surface from one edge to another. Click the edge where it begins, then the one where it ends. Both ends begin with **Same bend**.
+![A smooth skin from tube to tube](images/tools/blendsurface.webp)
+
+Makes a smooth surface from one edge to another. Click the edge where it begins, then the one where it ends. Both ends begin with **Curvature**.
 
 - **Strength** says how far it keeps the direction it starts with.
 - **Lines along it** takes sketches or curves that lead it.

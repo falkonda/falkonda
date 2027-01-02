@@ -224,10 +224,12 @@ impl Cells {
         }).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap().1
     }
     /// The faces of a body as places to sum over.
-    pub fn spots(&self, skin: &Skin, faces: &[u32]) -> Vec<Spot> {
+    pub fn spots(&self, skin: &Skin, faces: &[u32]) -> Vec<Spot> { self.spots_of(skin, faces, 4) }
+    /// With at most `most` by `most` places in a piece.
+    pub fn spots_of(&self, skin: &Skin, faces: &[u32], most: usize) -> Vec<Spot> {
         let g: Vec<Vec<(f64, f64)>> = (0..5).map(shape::gauss).collect();
         // small pieces need few points
-        let need = |l: f64| if l < 0.08 { 1 } else if l < 0.25 { 2 } else if l < 0.6 { 3 } else { 4 };
+        let need = |l: f64| if l < 0.08 { 1 } else if l < 0.25 { 2 } else if l < 0.6 { 3 } else { 4 }.min(most);
         let far = |a: P, b: P| { let d = sub(a, b); dot(d, d).sqrt() };
         let list: Vec<usize> = (0..skin.tri.len()).filter(|t| faces.contains(&skin.face[*t])).collect();
         list.par_iter().flat_map_iter(|&t| {

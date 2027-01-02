@@ -3,6 +3,7 @@
 //! The app only knows solids. So the gaps between the triangles are closed, triangles in one plane become one flat face, and where many of them
 //! stand for a cylinder, a cone, a ball or a round, that is what they become again. All of them together are a solid that can be cut, joined and
 //! measured like any other.
+mod dae;
 mod find;
 mod net;
 mod read;
@@ -109,6 +110,16 @@ pub fn open(m: &Meshes, by: f64, round: bool) -> Option<Opened> {
     if items.is_empty() { return None; }
     d.text = text.end(&items, !skin);
     Some(d)
+}
+
+/// All bodies of a file as they are, only triangles: each one as `kern_mesh::pack` writes it, on a line of its own. None if it is empty.
+pub fn kept(m: &Meshes, by: f64) -> Option<Opened> {
+    let all: Vec<(usize, usize, String)> = m.bodies.par_iter().enumerate().filter_map(|(i, b)| {
+        let q = kern_occt::kern_mesh::Mesh::new(b.mesh.corners.iter().map(|c| *c * by).collect(), b.mesh.triangles.clone()).read_in();
+        (!q.t.is_empty()).then(|| (i, q.t.len(), kern_occt::kern_mesh::pack(&q) + "\n"))
+    }).collect();
+    if all.is_empty() { return None; }
+    Some(Opened { solids: all.iter().map(|a| (a.0, 1)).collect(), triangles: all.iter().map(|a| a.1).sum(), text: all.into_iter().map(|a| a.2).collect(), ..Opened::default() })
 }
 
 /// The solids in a mesh, and how many gaps were closed.

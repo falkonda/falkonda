@@ -107,6 +107,14 @@ fn through(p: Point3, d: Vec3, [a, b, c]: Tri) -> Option<f64> {
     (0.0..=1.0).contains(&t).then_some(t)
 }
 
+/// A place where two triangles go through each other.
+fn crossing(p: Tri, q: Tri) -> Option<Point3> {
+    let one = |a: Tri, b: Tri| (0..3).find_map(|k| { let d = a[(k + 1) % 3] - a[k]; through(a[k], d, b).map(|t| a[k] + d * t) });
+    one(p, q).or_else(|| one(q, p))
+}
+/// Closer than this is no difference for the shortest way between two solids, in mm.
+const SAME: f64 = 1e-5;
+
 impl Skin {
     fn free(&self, face: u32) -> bool { self.under.get(face as usize).is_none_or(|u| u.0 == Under::Free) }
     /// How far a triangle may be from the surface it stands for, where nothing better is known: as far as the directions at its corners say
@@ -326,13 +334,17 @@ impl Skin {
         let far = |i: u32, j: u32| room(&a.tree[i as usize]).apart(&room(&b.tree[j as usize]).moved(t));
         let mut open = vec![(far(0, 0), 0u32, 0u32)];
         while let Some((d, i, j)) = open.pop() {
-            if d >= best.mm { continue; }
+            // two that touch: nothing is nearer. Faces that lie on each other would have every piece of one looked at with every piece of the other
+            if best.mm < SAME { break; }
+            if d + SAME >= best.mm { continue; }
             let (x, y) = (&a.tree[i as usize], &b.tree[j as usize]);
             if x.n > 0 && y.n > 0 {
                 for p in &a.order[x.at as usize..(x.at + x.n) as usize] {
                     let p = tri(a, *p);
                     for q in &b.order[y.at as usize..(y.at + y.n) as usize] {
                         let q = tri(b, *q).map(|c| t.point(c));
+                        // where they run into each other there is nothing between them
+                        if d == 0.0 && let Some(x) = crossing(p, q) { return Some(Gap { mm: 0.0, from: x, to: x }); }
                         let mut take = |x: Point3, y: Point3| { let d = (x - y).norm(); if d < best.mm { best = Gap { mm: d, from: x, to: y }; found = true; } };
                         for k in 0..3 {
                             take(p[k], nearest_on(q, p[k]).0);
@@ -429,5 +441,16 @@ mod tests {
         assert!(a.gap(&a, &at(13.0, 14.0, 0.0), 4.0).is_none());
         let g = tube(5.0, 12.0, 8.0, 180).gap(&bar(4.0, 30.0, 180), &at(0.0, 0.0, -10.0), f64::INFINITY).unwrap();
         assert!((g.mm - 1.0).abs() < 0.01, "{g:?}");
+    }
+
+    /// One lies flat on the other, or they run into each other: a lot of pieces of both are 0 apart, and it still takes no time.
+    #[test]
+    fn no_way_at_all() {
+        let (a, b) = (bar(40.0, 5.0, 4000), bar(30.0, 5.0, 4000));
+        let t = std::time::Instant::now();
+        let turned = Transform::rotation(Vec3::ZERO, Vec3::Z, 0.7).unwrap().then(&at(0.3, 0.1, 5.0));
+        assert!(a.gap(&b, &turned, f64::INFINITY).unwrap().mm < 1e-4);
+        assert!(a.gap(&b, &at(50.0, 0.0, 1.0), f64::INFINITY).unwrap().mm < 1e-4);
+        assert!(t.elapsed().as_secs_f64() < 3.0, "{:?}", t.elapsed());
     }
 }

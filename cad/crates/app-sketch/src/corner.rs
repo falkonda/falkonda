@@ -1,5 +1,6 @@
 //! Changing corners and ends: chamfers, lines that go on to the next one, two lines that meet, and lines cut in two. Each is tried on a copy first.
 
+use ecad_say::{Said, say};
 use crate::curve::{Curve, Recipe, Shape};
 use crate::geom::{Free, Piece, crossings, meets};
 use crate::model::{Ask, ConId, ConKind as K, Entity, EntityId, LEAST, NO_NUMBER, PointId, Sketch, Spline};
@@ -44,8 +45,8 @@ pub struct Reached {
 /// Where something runs into the next line: the way there, how far along it, the place, and what is there.
 struct Hit { way: Piece, t: f64, p: Point2, by: EntityId }
 
-const NOTHING: &str = "There is nothing ahead of this end.";
-const CURVED: &str = "A free curve cannot be cut off with a chamfer. Pick a corner between lines and arcs.";
+const NOTHING: Said = say!("There is nothing ahead of this end.");
+const CURVED: Said = say!("A free curve cannot be cut off with a chamfer. Pick a corner between lines and arcs.");
 
 impl Sketch {
     // ---- chamfers ----
@@ -57,7 +58,7 @@ impl Sketch {
     pub fn bevel(&mut self, corners: &[PointId], how: Bevel) -> Result<Made, Refusal> {
         let (d, w) = (how.far, match how.other { Other::Same => how.far, Other::Far(e) | Other::Turn(e) => e });
         if !d.is_finite() || !w.is_finite() { return Err(say(NO_NUMBER)); }
-        if !(d >= LEAST && w >= LEAST) { return Err(say(if matches!(how.other, Other::Turn(_)) { "Both numbers have to be more than zero." } else { "A distance has to be more than zero." })); }
+        if !(d >= LEAST && w >= LEAST) { return Err(say(if matches!(how.other, Other::Turn(_)) { say!("Both numbers have to be more than zero.") } else { say!("A distance has to be more than zero.") })); }
         let mut t = self.clone();
         let (mut pts, mut first): (Vec<PointId>, Option<([EntityId; 2], ConId)>) = (vec![], None);
         for &p in corners {
@@ -68,8 +69,8 @@ impl Sketch {
             let Some([g, h]) = two.map(|(i, begins)| t.piece_of(&t.ents[i].what).map(|g| if begins { g } else { g.flip() })).into_iter().collect::<Option<Vec<_>>>().and_then(|l| <[Piece; 2]>::try_from(l).ok()) else { continue };
             if g.is_free() || h.is_free() { return Err(say(CURVED)); }
             let (u, v) = (g.at(0.0).1, h.at(0.0).1);
-            if u.dot(v) < -0.9998 { return Err(say("This corner is smooth already.")); }
-            if matches!(how.other, Other::Turn(_)) && !(g.is_line() && h.is_line()) { return Err(say("An angle needs a corner between two straight lines.")); }
+            if u.dot(v) < -0.9998 { return Err(say(say!("This corner is smooth already."))); }
+            if matches!(how.other, Other::Turn(_)) && !(g.is_line() && h.is_line()) { return Err(say(say!("An angle needs a corner between two straight lines."))); }
             // how far to go on each for a cut `k` times as large
             let ways = |k: f64| -> Option<[f64; 2]> {
                 Some([d * k, match how.other {
@@ -79,12 +80,12 @@ impl Sketch {
                 }])
             };
             let cut = |k: f64| ways(k).and_then(|[d, e]| Some([out_to(&g, d)?, out_to(&h, e)?]));
-            if ways(1.0).is_none() { return Err(say("At this angle the cut never reaches the second line.")); }
+            if ways(1.0).is_none() { return Err(say(say!("At this angle the cut never reaches the second line."))); }
             let Some([a, b]) = cut(1.0) else {
                 let (mut lo, mut hi) = (0.0, 1.0);
                 for _ in 0..50 { let m = (lo + hi) / 2.0; if cut(m).is_some() { lo = m; } else { hi = m; } }
                 let most = (lo * d * 100.0).floor() / 100.0;
-                return Err(if most > 0.0 { Refusal { most: Some(most), ..say(format!("There is room for a chamfer of up to {} here.", num(most))) } } else { say("There is no room for a chamfer here.") });
+                return Err(if most > 0.0 { Refusal { most: Some(most), ..say(say!("There is room for a chamfer of up to {} here.", num(most))) } } else { say(say!("There is no room for a chamfer here.")) });
             };
             let (a, b) = (t.push(a), t.push(b));
             let ids = two.map(|(i, _)| t.ents[i].id);
@@ -110,7 +111,7 @@ impl Sketch {
             pts.extend([a, b, corner]);
         }
         t.remove(&[], &[]);
-        if !t.solve().ok { return Err(say("The rest of the sketch has no room for this chamfer.")); }
+        if !t.solve().ok { return Err(say(say!("The rest of the sketch has no room for this chamfer."))); }
         let made = Made { size: first.map(|f| f.1), ..t.since(self.n, pts) };
         *self = t;
         Ok(made)
@@ -123,7 +124,7 @@ impl Sketch {
             for (begins, q) in e.what.ends().into_iter().flat_map(|[a, b]| [(true, a), (false, b)]) { if same.contains(&q) { l.push((i, begins)); } }
         }
         if let [a, b] = l[..] && a.0 != b.0 { return Ok([a, b]); }
-        Err(say(if l.len() > 2 { "More than two lines meet here." } else { "Pick a corner where two lines meet." }))
+        Err(say(if l.len() > 2 { say!("More than two lines meet here.") } else { say!("Pick a corner where two lines meet.") }))
     }
 
     // ---- longer ----
@@ -176,8 +177,8 @@ impl Sketch {
     /// What lies next ahead of the end that is nearer to a place.
     fn next_ahead(&self, id: EntityId, at: Point2) -> Result<(bool, Hit), Refusal> {
         self.check(at)?;
-        let Some(g) = self.piece(id) else { return Err(say("Pick a line, an arc or a curve that has an end.")) };
-        if self.entity(id).and_then(|e| e.ends()).is_none_or(|[a, b]| a == b) { return Err(say("This has no end that could go on.")); }
+        let Some(g) = self.piece(id) else { return Err(say(say!("Pick a line, an arc or a curve that has an end."))) };
+        if self.entity(id).and_then(|e| e.ends()).is_none_or(|[a, b]| a == b) { return Err(say(say!("This has no end that could go on."))); }
         let begins = g.after(g.length() / 2.0) > g.nearest(at);
         let tol = 1e-6 * self.size();
         let Some(way) = self.ahead(id, begins) else { return Err(say(NOTHING)) };
@@ -203,7 +204,7 @@ impl Sketch {
     /// A spline goes on the way it bends at its end.
     pub fn extend(&mut self, id: EntityId, at: Point2) -> Result<Reached, Refusal> {
         let (begins, hit) = self.next_ahead(id, at)?;
-        let no = || say("The rest of the sketch does not allow this.");
+        let no = || say(say!("The rest of the sketch does not allow this."));
         let mut t = self.clone();
         let had: Vec<ConId> = self.cons.iter().map(|c| c.id).collect();
         let (Some(i), tol) = (t.index(id), 1e-6 * self.size()) else { return Err(no()) };
@@ -238,16 +239,16 @@ impl Sketch {
     /// Where two things meet when both go on far enough, near the places they were picked at.
     fn corner_place(&self, [(a, p), (b, q)]: [(EntityId, Point2); 2]) -> Result<(Point2, [(Piece, bool, f64); 2]), Refusal> {
         for p in [p, q] { self.check(p)?; }
-        if a == b { return Err(say("Pick two different lines.")); }
-        let (Some(g), Some(h)) = (self.piece(a), self.piece(b)) else { return Err(say("Pick two lines, arcs or curves.")) };
-        if [a, b].into_iter().any(|e| self.entity(e).and_then(|e| e.ends()).is_none_or(|[a, b]| a == b)) { return Err(say("Only things with ends can make a corner.")); }
+        if a == b { return Err(say(say!("Pick two different lines."))); }
+        let (Some(g), Some(h)) = (self.piece(a), self.piece(b)) else { return Err(say(say!("Pick two lines, arcs or curves."))) };
+        if [a, b].into_iter().any(|e| self.entity(e).and_then(|e| e.ends()).is_none_or(|[a, b]| a == b)) { return Err(say(say!("Only things with ends can make a corner."))); }
         let tol = 1e-6 * self.size();
-        let x = crossings(&g, &h, tol).filter(|x| self.check(*x).is_ok()).min_by(|x, y| (x.dist(p) + x.dist(q)).total_cmp(&(y.dist(p) + y.dist(q)))).ok_or_else(|| say("These two never meet."))?;
+        let x = crossings(&g, &h, tol).filter(|x| self.check(*x).is_ok()).min_by(|x, y| (x.dist(p) + x.dist(q)).total_cmp(&(y.dist(p) + y.dist(q)))).ok_or_else(|| say(say!("These two never meet.")))?;
         // the picked side of each stays: whether it then begins at the corner
         let side = |g: Piece, at: Point2| { let t = if g.is_free() { g.nearest(x) } else { g.along(x) }; let begins = g.nearest(at) >= t; (g, begins, t) };
         let l = [side(g, p), side(h, q)];
-        if l.iter().all(|(g, begins, _)| (if *begins { g.start() } else { g.end() }).dist(x) < tol) { return Err(say("These two meet here already.")); }
-        if l.iter().any(|(g, begins, _)| (if *begins { g.end() } else { g.start() }).dist(x) < 4.0 * tol) { return Err(say("Nothing would be left of one of them.")); }
+        if l.iter().all(|(g, begins, _)| (if *begins { g.start() } else { g.end() }).dist(x) < tol) { return Err(say(say!("These two meet here already."))); }
+        if l.iter().any(|(g, begins, _)| (if *begins { g.end() } else { g.start() }).dist(x) < 4.0 * tol) { return Err(say(say!("Nothing would be left of one of them."))); }
         Ok((x, l))
     }
     /// How both would run after [`Sketch::corner`], as points to look at.
@@ -270,7 +271,7 @@ impl Sketch {
             let old = t.ents[i].what.clone();
             let Some([s, e]) = old.ends() else { continue };
             // a copy only goes as far as its original does
-            if old.beside().is_some() && (at < -1e-9 || at > 1.0 + 1e-9) && !t.ahead(id, begins).is_some_and(|w| w.distance(x) < tol) { return Err(say("An offset curve ends where its original does. Make that longer first.")); }
+            if old.beside().is_some() && (at < -1e-9 || at > 1.0 + 1e-9) && !t.ahead(id, begins).is_some_and(|w| w.distance(x) < tol) { return Err(say(say!("An offset curve ends where its original does. Make that longer first."))); }
             if let Entity::Spline(_) = old {
                 let help = t.help_of(&old);
                 if begins { t.keep_part(i, [at, 1.0], [p, e]); } else { t.keep_part(i, [0.0, at], [s, p]); }
@@ -279,7 +280,7 @@ impl Sketch {
             if at < 0.0 { piece.extend([x, g.start()]); } else if at > 1.0 { piece.extend([g.end(), x]); }
         }
         t.settle_ends(&ids);
-        if !t.solve().ok { return Err(say("The rest of the sketch does not allow this corner.")); }
+        if !t.solve().ok { return Err(say(say!("The rest of the sketch does not allow this corner."))); }
         let r = Reached { piece, end: p, cons: t.since(self.n, vec![]).cons, dropped: had.into_iter().filter(|&c| t.constraint(c).is_none()).collect() };
         *self = t;
         Ok(r)
@@ -301,14 +302,14 @@ impl Sketch {
     ///
     /// `pts` are the new points and `ents` the new parts; the first part keeps its number.
     pub fn split(&mut self, id: EntityId, at: Point2) -> Result<Made, Refusal> {
-        let Some(g) = self.piece(id) else { return Err(say("Pick a line, a circle, an arc or a curve to split.")) };
+        let Some(g) = self.piece(id) else { return Err(say(say!("Pick a line, a circle, an arc or a curve to split."))) };
         self.check(at)?;
         let (tol, len, full) = (1e-6 * self.size(), g.length(), g.is_full());
         let s = g.nearest(at);
         let x = g.at(s).0;
-        if !full && [g.start(), g.end()].iter().any(|p| p.dist(x) < 4.0 * tol) { return Err(say("It ends here already.")); }
+        if !full && [g.start(), g.end()].iter().any(|p| p.dist(x) < 4.0 * tol) { return Err(say(say!("It ends here already."))); }
         let mut t = self.clone();
-        let Some(i) = t.index(id) else { return Err(say("Pick a line, a circle, an arc or a curve to split.")) };
+        let Some(i) = t.index(id) else { return Err(say(say!("Pick a line, a circle, an arc or a curve to split."))) };
         // a point that is there already, or one that stays on what crosses here
         let mut new = vec![];
         let there = self.ents.iter().filter(|o| o.id != id && !o.help).filter_map(|o| Some((o, self.piece_of(&o.what)?))).filter(|(_, h)| h.distance(x) < tol).collect::<Vec<_>>();
@@ -364,14 +365,14 @@ impl Sketch {
                 t.ents[i].what = one;
                 t.put(other, help)
             }
-            _ => return Err(say("Pick a line, a circle, an arc or a curve to split.")),
+            _ => return Err(say(say!("Pick a line, a circle, an arc or a curve to split."))),
         };
         t.remove(&handles, &[]);
         if old.is_curve() { t.sort_out(id, Some(two)); }
         if let Entity::Spline(_) = old { t.bind(K::Tangent(id, two)); }
         if old.beside().is_some() { t.bind(crate::model::Ask::from(K::Equal(id, two)).quiet()); }
         t.settle_ends(&[id, two]);
-        if !t.solve().ok { return Err(say("The rest of the sketch does not allow this.")); }
+        if !t.solve().ok { return Err(say(say!("The rest of the sketch does not allow this."))); }
         let made = t.since(self.n, new);
         *self = t;
         Ok(made)

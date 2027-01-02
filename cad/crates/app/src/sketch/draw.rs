@@ -2,6 +2,7 @@
 //! is drawn. What is typed stays as a size, what was only pointed at does not.
 //!
 //! A tool only works things out. What it has made is given back, and the sketch takes it over.
+use ecad_say::{Said, say};
 use super::flat::{Flat, Inks, ahead, curve, mid, spin};
 use super::rules::{low, slot_end};
 use super::sizes::{self, Corner, Item, Span};
@@ -36,7 +37,7 @@ pub struct Ctx<'a> { pub sk: &'a Sketch, pub names: &'a Names, pub f: &'a Flat, 
 
 /// A number that stands at the line while it is drawn. Typing locks it, the pointer keeps the rest.
 #[derive(Clone, Debug, Default)]
-pub struct Field { pub name: &'static str, pub sign: &'static str, pub angle: bool, pub lock: Option<Lock>, /** Asked for with Tab, so it shows even where it says little. */ pub open: bool }
+pub struct Field { pub name: Said, pub sign: &'static str, pub angle: bool, pub lock: Option<Lock>, /** Asked for with Tab, so it shows even where it says little. */ pub open: bool }
 /// A number that was typed, and the sum if it was one.
 pub type Lock = (f64, Option<String>);
 
@@ -54,7 +55,7 @@ pub struct Cur { pub s: Snap, /** How big it gets, from the middle. */ r: f64, a
 impl From<Snap> for Cur { fn from(s: Snap) -> Self { Self { r: s.r.unwrap_or(0.0), s, arc: None, rule: None, end: None, half: false, again: false, sizes: vec![] } } }
 
 /// What came of a click.
-pub enum Taken { /** It goes on. */ On, /** The drawing becomes this. */ Made { sk: Sketch, fresh: Vec<ConId>, say: Option<String> }, No(String) }
+pub enum Taken { /** It goes on. */ On, /** The drawing becomes this. */ Made { sk: Sketch, fresh: Vec<ConId>, say: Option<Said> }, No(Said) }
 
 pub struct Drawer {
     pub what: What, pub fields: Vec<Field>, /** Whose turn it is when something is typed. */ pub turn: usize, pub cur: Option<Cur>,
@@ -91,25 +92,21 @@ impl Ctx<'_> {
         let Some(mut s) = self.sk.snap(at, 9.0 * self.f.u, &Pen { draw, from, chain, ..Default::default() }) else { return bare(if from.is_some() { at } else { Point2::new(evenly(at.x, self.step()), evenly(at.y, self.step())) }) };
         // to the end of an arc a round distance says more than round steps to the side
         if let Aim::Arc(f) = how && s.weak { let l = evenly(at.dist(f), self.step()); if l > 0.0 { s.p = f + ahead(f, at) * l; } }
-        s.say = self.say(&s);
-        s
+        self.spoken(s)
     }
-    /// The words of a snap without numbers, which stand at the line already, and with what it is in line with.
-    fn say(&self, s: &Snap) -> String {
-        if s.say == "Tangent" { return "Touches the circle".into(); }
-        if s.say.starts_with('⌀') { return String::new(); }
-        let mut t = s.say.as_str();
-        if let Some(q) = t.strip_suffix(" mm") { t = q.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.').trim_end_matches([' ', ',']); }
-        if t.ends_with("n line") {
+    /// A snap in the words of this window: without numbers, which stand at the line already, and with what it is in line with.
+    fn spoken(&self, mut s: Snap) -> Snap {
+        if s.sized { (s.then, s.sized) = (Said::default(), false); }
+        else if s.say == "Tangent" && s.then.is_empty() { s.say = say!("Touches the circle"); }
+        else if s.in_line {
             let with = s.cons.iter().find_map(|c| match c { ConKind::Level(Of::Points(a, b)) | ConKind::Upright(Of::Points(a, b)) => [a, b].into_iter().find_map(|r| if let Ref::There(p) = r { Some(*p) } else { None }), _ => None });
             if let Some(q) = with {
                 let of_slot = self.sk.entities().iter().any(|e| matches!(e.what, Entity::Arc { c, a, b } if c == q || a == q || b == q) && slot_end(self.sk, e.id).is_some());
-                let n = self.names.at(q);
-                let w = if of_slot { "the slot".to_string() } else { format!("the {}", n.strip_prefix("centre of the ").unwrap_or(n)) };
-                if w.chars().count() < 34 { return format!("{t} with {w}"); }
+                let w = if of_slot { say!("the slot") } else { say!("the {}", self.names.brief(q)) };
+                if w.english().chars().count() < 34 { if s.then.is_empty() { s.say = say!("In line with {w}"); } else { s.then = say!("in line with {w}"); } }
             }
         }
-        t.into()
+        s
     }
     fn round(&self, v: f64) -> f64 { evenly(v, self.step()) }
 }
@@ -119,7 +116,6 @@ fn dir_rule(k: &Hold) -> bool {
     let new = |e: &Ref<EntityId>| *e == Ref::New;
     match k { K::Level(Of::Line(e)) | K::Upright(Of::Line(e)) => new(e), K::Parallel(a, b) | K::Square(a, b) | K::Inline(a, b) | K::Tangent(a, b) | K::Curvature(a, b) | K::Equal(a, b) | K::Concentric(a, b) => new(a) || new(b), _ => false }
 }
-fn before_comma(s: &str) -> String { s.split(',').next().unwrap_or("").into() }
 /// The way a line goes on beyond its end at `p`.
 pub fn leave(sk: &Sketch, id: EntityId, p: PointId) -> Option<Vec2> {
     let e = sk.entity(id)?;
@@ -170,9 +166,9 @@ fn beside(a: Point2, b: Point2, u: f64) -> Span {
     if n.y < -1e-6 || n.y.abs() <= 1e-6 && n.x > 0.0 { n = -n; }
     Span { a, b, a2: a + n * o, b2: b + n * o, n, ea: a, eb: b }
 }
-fn tie(sk: &mut Sketch, lock: &Option<Lock>, k: ConKind, name: &str, say: &mut Option<String>) {
+fn tie(sk: &mut Sketch, lock: &Option<Lock>, k: ConKind, name: Said, say: &mut Option<Said>) {
     let Some((v, text)) = lock else { return };
-    if let Err(r) = sk.add(if let Some(t) = text { k.sum(*v, t.clone()) } else { k.value(*v) }) { *say = Some(format!("{name} {}: {}", fmt(*v, 3), r.why)); }
+    if let Err(r) = sk.add(if let Some(t) = text { k.sum(*v, t.clone()) } else { k.value(*v) }) { *say = Some(say!("{name} {}: {}", fmt(*v, 3), r.why)); }
 }
 fn make_help(sk: &mut Sketch, l: &[EntityId], help: bool) { if help { for e in l { sk.set_help(*e, true); } } }
 
@@ -195,14 +191,14 @@ impl Drawer {
         let f = |name, sign| Field { name, sign, ..Default::default() };
         self.turn = 0;
         self.fields = match (self.what, self.pts.len()) {
-            (w, 0) => if w.edges() { self.refs = None; vec![f("Sideways to the edge", ""), f("Up or down to the edge", "")] } else { vec![] },
-            (What::Line, _) => if self.bend { vec![f("Radius", "R")] } else { vec![f("Length", ""), Field { angle: true, ..f("Angle", "") }] },
-            (What::Circle, _) => vec![f("Diameter", "⌀")],
-            (What::Rect, _) => vec![f("Width", ""), f("Height", "")],
-            (What::Slot, 1) => vec![f("Length", "")], (What::Slot, _) => vec![f("Width", "")],
-            (What::Polygon, _) => vec![f(if h.flats { "Across the flats" } else { "Across the corners" }, "⌀")],
-            (What::Arc | What::Conic, 1) => vec![f("Distance", "")], (What::Arc, _) => vec![f("Radius", "R")],
-            (What::Ellipse, 1) => vec![f("Half length", "")], (What::Ellipse, 2) => vec![f("Half width", "")], (What::Conic, 3) => vec![f(FULL, "")],
+            (w, 0) => if w.edges() { self.refs = None; vec![f(say!("Sideways to the edge"), ""), f(say!("Up or down to the edge"), "")] } else { vec![] },
+            (What::Line, _) => if self.bend { vec![f(say!("Radius"), "R")] } else { vec![f(say!("Length"), ""), Field { angle: true, ..f(say!("Angle"), "") }] },
+            (What::Circle, _) => vec![f(say!("Diameter"), "⌀")],
+            (What::Rect, _) => vec![f(say!("Width"), ""), f(say!("Height"), "")],
+            (What::Slot, 1) => vec![f(say!("Length"), "")], (What::Slot, _) => vec![f(say!("Width"), "")],
+            (What::Polygon, _) => vec![f(if h.flats { say!("Across the flats") } else { say!("Across the corners") }, "⌀")],
+            (What::Arc | What::Conic, 1) => vec![f(say!("Distance"), "")], (What::Arc, _) => vec![f(say!("Radius"), "R")],
+            (What::Ellipse, 1) => vec![f(say!("Half length"), "")], (What::Ellipse, 2) => vec![f(say!("Half width"), "")], (What::Conic, 3) => vec![f(FULL, "")],
             (What::Ellipse | What::Spline | What::Conic, _) => vec![],
         };
     }
@@ -235,7 +231,7 @@ impl Drawer {
     /// typed, so a hole sits right without a single line in between.
     fn look_edges(&mut self, c: &Ctx<'_>, p: Pt, alt: bool) -> Cur {
         let (s, at) = (c.aim(p, alt, Aim::Point), c.f.mm(p));
-        if self.resting(c, p) { return Snap { say: String::new(), ..s }.into(); }
+        if self.resting(c, p) { return Snap { say: Said::default(), then: Said::default(), ..s }.into(); }
         let typed = [self.lock(0), self.lock(1)];
         let any = typed.iter().any(|t| t.is_some());
         if !any && c.typing.is_none() { self.refs = Some(near_edges(c.sk, s.p)); }
@@ -277,14 +273,14 @@ impl Drawer {
         } else { ahead(f.p, if rule.is_empty() { at } else { s.p }) };
         let l = len.unwrap_or_else(|| c.round((at - f.p).dot(d).abs()).max(c.step()));
         let held = ang.is_none() && !rule.is_empty();
-        Snap { say: if held { before_comma(&s.say) } else { String::new() }, cons: if held { rule } else { vec![] }, ..Snap::from(f.p + d * l) }.into()
+        Snap { say: if held { s.say.clone() } else { Said::default() }, cons: if held { rule } else { vec![] }, ..Snap::from(f.p + d * l) }.into()
     }
     fn look_bend(&mut self, c: &Ctx<'_>, p: Pt, alt: bool, from: Point2, d: Option<Vec2>) -> Cur {
         let s = c.aim(p, alt, Aim::Arc(from));
         let Some(d) = d else { return s.into() };
-        let Some(a) = smooth(from, d, s.p) else { return Snap { say: "Pull it to a side".into(), ..s }.into() };
+        let Some(a) = smooth(from, d, s.p) else { return Snap { say: say!("Pull it to a side"), then: Said::default(), ..s }.into() };
         let typed = self.lock(0);
-        if typed.is_none() && (s.join.is_some() || !s.cons.is_empty()) { let say = if s.say.is_empty() { "Arc".into() } else { format!("Arc, {}", low(&s.say)) }; return Cur { arc: Some(a), ..Cur::from(Snap { say, ..s }) }; }
+        if typed.is_none() && (s.join.is_some() || !s.cons.is_empty()) { let say = if s.say.is_empty() { say!("Arc") } else { say!("Arc, {}", low(s.say.clone()).then(s.then.clone(), ", ")) }; return Cur { arc: Some(a), ..Cur::from(Snap { say, then: Said::default(), ..s }) }; }
         let r = typed.unwrap_or(if alt { a.r } else { c.round(a.r).max(1e-3) });
         let side = if a.left { 1.0 } else { -1.0 };
         let mut w = a.g.sweep().to_degrees();
@@ -297,24 +293,24 @@ impl Drawer {
         let m = from + n * r;
         let b = bulge(from, m + spin(-n, w.to_radians()) * r, m, r, a.left);
         let at = bare(b.g.end());
-        Cur { arc: Some(b), end, ..Cur::from(Snap { say: format!("Arc, {}°", fmt(w.abs(), 0)), ..at }) }
+        Cur { arc: Some(b), end, ..Cur::from(Snap { say: say!("Arc, {}°", fmt(w.abs(), 0)), ..at }) }
     }
 
     fn look_circle(&mut self, c: &Ctx<'_>, p: Pt, alt: bool, m: Point2) -> Cur {
         let (at, u) = (c.f.mm(p), c.f.u);
         let l = at.dist(m);
         let d = if l > 1e-9 { ahead(m, at) } else { Vec2::new(1.0, 0.0) };
-        let sized = |r: f64, to: Vec2, say: &str, cons: Vec<Hold>| Cur { r, ..Cur::from(Snap { say: say.into(), cons, ..Snap::from(m + to * r) }) };
-        if let Some(v) = self.lock(0) { return sized(v / 2.0, d, "", vec![]); }
+        let sized = |r: f64, to: Vec2, say: Said, cons: Vec<Hold>| Cur { r, ..Cur::from(Snap { say, cons, ..Snap::from(m + to * r) }) };
+        if let Some(v) = self.lock(0) { return sized(v / 2.0, d, Said::default(), vec![]); }
         if (p - self.p0).len() > 7.0 { self.away = true; }
-        if !self.away && let Some(id) = self.same && let Some(r) = c.sk.radius(id) { return Cur { again: true, ..sized(r, Vec2::new(0.8, 0.6), "Same size again", vec![ConKind::Equal(Ref::There(id), Ref::New)]) }; }
+        if !self.away && let Some(id) = self.same && let Some(r) = c.sk.radius(id) { return Cur { again: true, ..sized(r, Vec2::new(0.8, 0.6), say!("Same size again"), vec![ConKind::Equal(Ref::There(id), Ref::New)]) }; }
         if alt { return Cur { r: l, ..Cur::from(bare(at)) }; }
         let s = c.aim(p, alt, Aim::Circle(m));
         let Some(r) = s.r else { return Cur { r: l, ..Cur::from(s) } };
         if s.weak {
             // as big as another one that is there
             let best = c.sk.entities().iter().filter(|e| !e.help && matches!(e.what, Entity::Circle { .. })).filter_map(|e| Some((e.id, c.sk.radius(e.id)?))).filter(|x| (x.1 - l).abs() < 6.0 * u).min_by(|a, b| (a.1 - l).abs().total_cmp(&(b.1 - l).abs()));
-            if let Some((id, r)) = best { return sized(r, d, "Same size", vec![ConKind::Equal(Ref::There(id), Ref::New)]); }
+            if let Some((id, r)) = best { return sized(r, d, say!("Same size"), vec![ConKind::Equal(Ref::There(id), Ref::New)]); }
         }
         Cur { r, ..Cur::from(s) }
     }
@@ -341,7 +337,7 @@ impl Drawer {
             let (at, s) = (c.f.mm(p), c.aim(p, alt, Aim::Line(a, None)));
             let cons: Vec<Hold> = s.cons.iter().copied().filter(dir_rule).collect();
             let d = ahead(a, if cons.is_empty() { at } else { s.p });
-            return Snap { say: if cons.is_empty() { String::new() } else { before_comma(&s.say) }, cons, ..Snap::from(a + d * l) }.into();
+            return Snap { say: if cons.is_empty() { Said::default() } else { s.say.clone() }, cons, ..Snap::from(a + d * l) }.into();
         };
         let l = Piece::Line { a, b }.left_of(at).abs();
         let r = self.lock(0).map_or_else(|| if alt { l } else { c.round(2.0 * l).max(c.step()) / 2.0 }, |v| v / 2.0);
@@ -355,7 +351,7 @@ impl Drawer {
         let d = ahead(m, if !cons.is_empty() || s.weak { s.p } else { at });
         let l = s.p.dist(m);
         let r = self.lock(0).map_or_else(|| if alt { l } else { c.round(2.0 * l).max(c.step()) / 2.0 }, |v| v / 2.0);
-        Cur { r, ..Cur::from(Snap { say: if cons.is_empty() { String::new() } else { before_comma(&s.say) }, cons, ..Snap::from(m + d * r) }) }
+        Cur { r, ..Cur::from(Snap { say: if cons.is_empty() { Said::default() } else { s.say.clone() }, cons, ..Snap::from(m + d * r) }) }
     }
 
     /// Two ends, then how far it bulges. It likes to run on smoothly, to be half a circle, or to have a round radius.
@@ -367,7 +363,7 @@ impl Drawer {
         };
         let (at, u, d) = (c.f.mm(p), c.f.u, a.p.dist(b.p));
         let mut h = Piece::Line { a: a.p, b: b.p }.left_of(at);
-        let (mut say, mut rule, mut half) = ("", None, false);
+        let (mut say, mut rule, mut half) = (Said::default(), None, false);
         // the height that a radius gives, on the side where the pointer is, and as more or less than half a circle
         let with = |h: f64, r: f64| { let r = r.max(d / 2.0); let q = (r * r - d * d / 4.0).max(0.0).sqrt(); (if h.abs() > d / 2.0 { r + q } else { r - q }).copysign(h) };
         if let Some(r) = self.lock(0) { h = with(h, r); }
@@ -380,14 +376,14 @@ impl Drawer {
                 let along = if first { ahead(a.p, b.p) } else { ahead(b.p, a.p) };
                 let x = along.cross(w).atan2(along.dot(w));
                 let k = d / 2.0 * (x / 2.0).tan() * if first { 1.0 } else { -1.0 };
-                if k.is_finite() && (k - was).abs() < best { (best, h, say, rule) = ((k - was).abs(), k, "Tangent", Some(id)); }
+                if k.is_finite() && (k - was).abs() < best { (best, h, say, rule) = ((k - was).abs(), k, say!("Tangent"), Some(id)); }
             }
             if rule.is_none() {
-                if (h.abs() - d / 2.0).abs() < 7.0 * u { h = d / 2.0 * if h < 0.0 { -1.0 } else { 1.0 }; (say, half) = ("Half a circle", true); }
+                if (h.abs() - d / 2.0).abs() < 7.0 * u { h = d / 2.0 * if h < 0.0 { -1.0 } else { 1.0 }; (say, half) = (say!("Half a circle"), true); }
                 else if let Some(z) = high(a.p, b.p, h).filter(|z| z.r < 1e4) { h = with(h, c.round(z.r)); }
             }
         }
-        match high(a.p, b.p, h) { Some(z) => { let at = bare(z.top); Cur { arc: Some(z), rule, half, ..Cur::from(Snap { say: say.into(), ..at }) } }, None => Snap { say: "Pull it to a side".into(), ..bare(at) }.into() }
+        match high(a.p, b.p, h) { Some(z) => { let at = bare(z.top); Cur { arc: Some(z), rule, half, ..Cur::from(Snap { say, ..at }) } }, None => Snap { say: say!("Pull it to a side"), ..bare(at) }.into() }
     }
 
     // ---- taking a place ----
@@ -447,7 +443,7 @@ impl Drawer {
         true
     }
     /// A setting changed: the names of the numbers too.
-    pub fn renew(&mut self, c: &Ctx<'_>) { if self.what == What::Polygon && self.begun() { self.fields[0].name = if c.h.flats { "Across the flats" } else { "Across the corners" }; } self.again(c); }
+    pub fn renew(&mut self, c: &Ctx<'_>) { if self.what == What::Polygon && self.begun() { self.fields[0].name = if c.h.flats { say!("Across the flats") } else { say!("Across the corners") }; } self.again(c); }
 
     fn post(&self, c: &Ctx<'_>, cur: &Cur) -> Post { Post { p: cur.s.p, n: cur.s.join, prev: cur.s.join.and_then(|n| goes_on(c.sk, n)), s: cur.s.clone(), lock: None, sizes: cur.sizes.clone() } }
     fn take(&mut self, c: &Ctx<'_>, pulled: bool) -> Taken {
@@ -485,9 +481,9 @@ impl Drawer {
         match made { Ok((sk, fresh, say)) => { self.clear(h); Taken::Made { sk, fresh, say } } Err(r) => Taken::No(r.why) }
     }
     /// The first place, with the distances that were typed for it.
-    fn centre(&self, c: &Ctx<'_>, sk: &mut Sketch, a: &Post, say: &mut Option<String>) -> Result<(PointId, Vec<ConId>), Refusal> {
+    fn centre(&self, c: &Ctx<'_>, sk: &mut Sketch, a: &Post, say: &mut Option<Said>) -> Result<(PointId, Vec<ConId>), Refusal> {
         let r = sk.place(&a.s, None, c.help)?;
-        for (e, l) in &a.sizes { tie(sk, &Some(l.clone()), ConKind::Gap(r.p, *e), "Distance", say); }
+        for (e, l) in &a.sizes { tie(sk, &Some(l.clone()), ConKind::Gap(r.p, *e), say!("Distance"), say); }
         Ok((r.p, r.cons))
     }
 
@@ -506,19 +502,19 @@ impl Drawer {
                 if let Ok(x) = sk.add(ConKind::Tangent(prev, id)) { ids.push(x.id()); }
                 ids.extend(sk.hold(&cur.s.cons, b, Some(id)));
                 if let Some(x) = cur.end && let Ok(x) = sk.add(if x == Axis::Y { ConKind::Upright(Of::Points(m, b)) } else { ConKind::Level(Of::Points(m, b)) }) { ids.push(x.id()); }
-                tie(&mut sk, &self.locked(0), ConKind::Rad(id), "Radius", &mut say);
+                tie(&mut sk, &self.locked(0), ConKind::Rad(id), say!("Radius"), &mut say);
                 return Ok((sk, ids, id, b));
             }
             let r = sk.place(&cur.s, Some(a), c.help)?;
-            let Some(id) = r.line else { return Err(Refusal { why: "A line needs two different ends.".into(), ..Default::default() }) };
+            let Some(id) = r.line else { return Err(Refusal { why: say!("A line needs two different ends."), ..Default::default() }) };
             ids.extend(r.cons);
             if let Some(w) = self.lock(1) {
                 // a right angle or a straight one is a rule and not a number
                 let w = w.rem_euclid(180.0);
                 let rule = if w.min(180.0 - w) < 1e-6 { Some(f.prev.map_or(ConKind::Level(Of::Line(id)), |p| ConKind::Inline(p, id))) } else if (w - 90.0).abs() < 1e-6 { Some(f.prev.map_or(ConKind::Upright(Of::Line(id)), |p| ConKind::Square(p, id))) } else { None };
-                if let Some(k) = rule { if let Ok(x) = sk.add(k) { ids.push(x.id()); } } else { tie(&mut sk, &self.locked(1), ConKind::Angle(f.prev.unwrap_or(EntityId::X), id), "Angle", &mut say); }
+                if let Some(k) = rule { if let Ok(x) = sk.add(k) { ids.push(x.id()); } } else { tie(&mut sk, &self.locked(1), ConKind::Angle(f.prev.unwrap_or(EntityId::X), id), say!("Angle"), &mut say); }
             }
-            tie(&mut sk, &self.locked(0), ConKind::Len(id), "Length", &mut say);
+            tie(&mut sk, &self.locked(0), ConKind::Len(id), say!("Length"), &mut say);
             Ok((sk, ids, id, r.p))
         })();
         let (sk, fresh, id, b) = match made { Ok(m) => m, Err(r) => return Taken::No(r.why) };
@@ -530,30 +526,30 @@ impl Drawer {
             (self.out, self.bend) = (false, false);
             self.stage(c.h);
         }
-        Taken::Made { sk, fresh, say }
+        Taken::Made { sk, fresh, say: say.map(Said::from) }
     }
-    fn take_circle(&mut self, c: &Ctx<'_>, a: &Post, cur: &Cur) -> Result<(Sketch, Vec<ConId>, Option<String>), Refusal> {
+    fn take_circle(&mut self, c: &Ctx<'_>, a: &Post, cur: &Cur) -> Result<(Sketch, Vec<ConId>, Option<Said>), Refusal> {
         let (mut sk, mut say) = (c.sk.clone(), None);
         let (p, mut ids) = self.centre(c, &mut sk, a, &mut say)?;
         let id = sk.circle(p, cur.r)?;
         make_help(&mut sk, &[id], c.help);
         ids.extend(sk.hold(&cur.s.cons, p, Some(id)));
-        tie(&mut sk, &self.locked(0), ConKind::Dia(id), "Diameter", &mut say);
+        tie(&mut sk, &self.locked(0), ConKind::Dia(id), say!("Diameter"), &mut say);
         self.same = Some(id);
         Ok((sk, ids, say))
     }
-    fn take_rect(&mut self, c: &Ctx<'_>, a: &Post, cur: &Cur) -> Result<(Sketch, Vec<ConId>, Option<String>), Refusal> {
+    fn take_rect(&mut self, c: &Ctx<'_>, a: &Post, cur: &Cur) -> Result<(Sketch, Vec<ConId>, Option<Said>), Refusal> {
         let (mut sk, mut say) = (c.sk.clone(), None);
         let (p, mut ids) = self.centre(c, &mut sk, a, &mut say)?;
         let to: Place = cur.s.join.map_or(cur.s.p.into(), Into::into);
         let m = if c.h.middle { sk.rect_around(p, to)? } else { sk.rect(p, to)? };
         make_help(&mut sk, &m.ents, c.help);
         if let Some(q) = m.pts.get(2) { ids.extend(sk.hold(&cur.s.cons, *q, None)); }
-        if let [w, t, ..] = m.ents[..] { tie(&mut sk, &self.locked(0), ConKind::Len(w), "Width", &mut say); tie(&mut sk, &self.locked(1), ConKind::Len(t), "Height", &mut say); }
+        if let [w, t, ..] = m.ents[..] { tie(&mut sk, &self.locked(0), ConKind::Len(w), say!("Width"), &mut say); tie(&mut sk, &self.locked(1), ConKind::Len(t), say!("Height"), &mut say); }
         ids.extend(m.cons);
         Ok((sk, ids, say))
     }
-    fn take_slot(&mut self, c: &Ctx<'_>, a: &Post, cur: &Cur) -> Result<(Sketch, Vec<ConId>, Option<String>), Refusal> {
+    fn take_slot(&mut self, c: &Ctx<'_>, a: &Post, cur: &Cur) -> Result<(Sketch, Vec<ConId>, Option<Said>), Refusal> {
         let (mut sk, mut say) = (c.sk.clone(), None);
         let (p, mut ids) = self.centre(c, &mut sk, a, &mut say)?;
         let Some(b) = self.pts.get(1).cloned() else { return Err(Refusal::default()) };
@@ -569,11 +565,11 @@ impl Drawer {
             let k = match k { ConKind::Level(_) => ConKind::Level(Of::Points(*x, *y)), ConKind::Upright(_) => ConKind::Upright(Of::Points(*x, *y)), ConKind::Square(a, b) => ConKind::Square(on(a), on(b)), ConKind::Parallel(a, b) => ConKind::Parallel(on(a), on(b)), _ => continue };
             if let Ok(q) = sk.add(k) { ids.push(q.id()); }
         }
-        tie(&mut sk, &b.lock, ConKind::Dist { p: *x, q: *y, along: None }, "Length", &mut say);
-        tie(&mut sk, &self.locked(0), ConKind::Apart(*side, *other), "Width", &mut say);
+        tie(&mut sk, &b.lock, ConKind::Dist { p: *x, q: *y, along: None }, say!("Length"), &mut say);
+        tie(&mut sk, &self.locked(0), ConKind::Apart(*side, *other), say!("Width"), &mut say);
         Ok((sk, ids, say))
     }
-    fn take_polygon(&mut self, c: &Ctx<'_>, a: &Post, cur: &Cur) -> Result<(Sketch, Vec<ConId>, Option<String>), Refusal> {
+    fn take_polygon(&mut self, c: &Ctx<'_>, a: &Post, cur: &Cur) -> Result<(Sketch, Vec<ConId>, Option<Said>), Refusal> {
         let (mut sk, mut say) = (c.sk.clone(), None);
         let (p, mut ids) = self.centre(c, &mut sk, a, &mut say)?;
         let m = sk.polygon(p, cur.s.p, c.h.sides, c.h.flats)?;
@@ -584,10 +580,10 @@ impl Drawer {
             if let Some(k) = k && let Ok(q) = sk.add(k) { ids.push(q.id()); }
         }
         make_help(&mut sk, &m.ents, c.help);
-        if let Some(r) = m.round { tie(&mut sk, &self.locked(0), ConKind::Dia(r), "Size", &mut say); }
+        if let Some(r) = m.round { tie(&mut sk, &self.locked(0), ConKind::Dia(r), say!("Size"), &mut say); }
         Ok((sk, ids, say))
     }
-    fn take_arc(&mut self, c: &Ctx<'_>, a: &Post, cur: &Cur, z: &Bulge) -> Result<(Sketch, Vec<ConId>, Option<String>), Refusal> {
+    fn take_arc(&mut self, c: &Ctx<'_>, a: &Post, cur: &Cur, z: &Bulge) -> Result<(Sketch, Vec<ConId>, Option<Said>), Refusal> {
         let (mut sk, mut say) = (c.sk.clone(), None);
         let Some(b) = self.pts.get(1).cloned() else { return Err(Refusal::default()) };
         let p = sk.place(&a.s, None, c.help)?;
@@ -602,8 +598,8 @@ impl Drawer {
             let mut t = sk.clone();
             if let Ok(l) = t.line(p.p, q.p) && let Some(k) = t.entity(id).and_then(|e| e.centre()) { t.set_help(l, true); if let Ok(x) = t.add(ConKind::Middle(k, l)) { ids.push(x.id()); sk = t; } }
         }
-        tie(&mut sk, &b.lock, ConKind::Dist { p: p.p, q: q.p, along: None }, "Distance", &mut say);
-        tie(&mut sk, &self.locked(0), ConKind::Rad(id), "Radius", &mut say);
+        tie(&mut sk, &b.lock, ConKind::Dist { p: p.p, q: q.p, along: None }, say!("Distance"), &mut say);
+        tie(&mut sk, &self.locked(0), ConKind::Rad(id), say!("Radius"), &mut say);
         Ok((sk, ids, say))
     }
 
@@ -733,7 +729,7 @@ impl Drawer {
         }
     }
     /// What the first place holds on to stands along its guide while the second one is looked for, clear of the pointer.
-    pub fn guide_word(&self, c: &Ctx<'_>, m: Pt, w: f32) -> Option<(Pt, &str)> {
+    pub fn guide_word(&self, c: &Ctx<'_>, m: Pt, w: f32) -> Option<(Pt, Said)> {
         let [a] = &self.pts[..] else { return None };
         let (g, room) = (a.s.guides.first().filter(|_| !a.s.say.is_empty())?, c.f.room);
         let (x, y) = (c.f.px(g[0]), c.f.px(g[1]));
@@ -745,33 +741,33 @@ impl Drawer {
         let k = ((py + 11.0 - y.y).abs() - 11.0).max(0.0);
         let far = if up && k < r { (r * r - k * k).sqrt().max(9.0) } else { 9.0 };
         let px = if up { if m.x >= y.x { x.x - w - far } else { x.x + far } } else { x.x + d.x * (w / 2.0 + 12.0) - w / 2.0 };
-        Some((pt(px.clamp(room.x + 6.0, (room.right() - w - 6.0).max(room.x + 6.0)), py.clamp(room.y + 6.0, room.bottom() - 30.0)), &a.s.say))
+        Some((pt(px.clamp(room.x + 6.0, (room.right() - w - 6.0).max(room.x + 6.0)), py.clamp(room.y + 6.0, room.bottom() - 30.0)), a.s.words()))
     }
 
     // ---- words ----
-    pub fn how(&self, h: &Habits) -> &'static str {
+    pub fn how(&self, h: &Habits) -> Said {
         match (self.what, self.pts.len()) {
             (w, _) if w.is_free() => self.how_free(h),
-            (What::Line, 0) => "**Click** where the line begins",
-            (What::Line, _) => if self.bend { "**Click** where the arc ends, **type** a radius, **A** back to lines" } else { "**Click** the next point, **type** a length, **Tab** for the angle, **A** for an arc, **Esc** ends it" },
-            (What::Arc, 0) => "**Click** where the arc begins", (What::Arc, 1) => "**Click** where it ends", (What::Arc, _) => "**Click** how far it bulges, or **type** the radius",
-            (What::Circle, 0) => "**Click** the centre, or **type** how far it is from the edges, **Tab**, **Enter**",
-            (What::Circle, _) => if self.same.is_some() { "**Click** for the size or **type** it. A click on the same spot makes the last size again" } else { "**Click** for the size or **type** it" },
-            (What::Rect, 0) => if h.middle { "**Click** the middle, or **type** how far it is from the edges" } else { "**Click** the first corner, or **type** how far it is from the edges" },
-            (What::Rect, _) => "**Click** the opposite corner, or **type** the width, **Tab**, the height",
-            (What::Slot, 0) => "**Click** the middle of one round end, or **type** how far it is from the edges", (What::Slot, 1) => "**Click** the middle of the other end, or **type** how far", (What::Slot, _) => "**Click** or **type** how wide it is",
-            (What::Polygon, 0) => "**Click** the middle, or **type** how far it is from the edges", (What::Polygon, _) => "**Click** or **type** the size, **up and down** for more or fewer sides",
-            (What::Ellipse | What::Spline | What::Conic, _) => "",
+            (What::Line, 0) => say!("**Click** where the line begins"),
+            (What::Line, _) => if self.bend { say!("**Click** where the arc ends, **type** a radius, **A** back to lines") } else { say!("**Click** the next point, **type** a length, **Tab** for the angle, **A** for an arc, **Esc** ends it") },
+            (What::Arc, 0) => say!("**Click** where the arc begins"), (What::Arc, 1) => say!("**Click** where it ends"), (What::Arc, _) => say!("**Click** how far it bulges, or **type** the radius"),
+            (What::Circle, 0) => say!("**Click** the centre, or **type** how far it is from the edges, **Tab**, **Enter**"),
+            (What::Circle, _) => if self.same.is_some() { say!("**Click** for the size or **type** it. A click on the same spot makes the last size again") } else { say!("**Click** for the size or **type** it") },
+            (What::Rect, 0) => if h.middle { say!("**Click** the middle, or **type** how far it is from the edges") } else { say!("**Click** the first corner, or **type** how far it is from the edges") },
+            (What::Rect, _) => say!("**Click** the opposite corner, or **type** the width, **Tab**, the height"),
+            (What::Slot, 0) => say!("**Click** the middle of one round end, or **type** how far it is from the edges"), (What::Slot, 1) => say!("**Click** the middle of the other end, or **type** how far"), (What::Slot, _) => say!("**Click** or **type** how wide it is"),
+            (What::Polygon, 0) => say!("**Click** the middle, or **type** how far it is from the edges"), (What::Polygon, _) => say!("**Click** or **type** the size, **up and down** for more or fewer sides"),
+            (What::Ellipse | What::Spline | What::Conic, _) => Said::default(),
         }
     }
-    pub fn hints(&self) -> &'static [(&'static str, &'static str)] {
+    pub fn hints(&self) -> &'static [(Said, Said)] {
         match self.what {
             What::Ellipse | What::Spline | What::Conic => self.hints_free(),
-            What::Line => &[("A", "The next piece is a smooth arc"), ("Tab", "From the length to the angle"), ("X", "Construction lines"), ("Alt", "Place it freely"), ("Esc", "Ends the chain")],
-            What::Arc => &[("0–9", "Type the radius"), ("X", "Construction lines"), ("Alt", "Place it freely")],
-            What::Circle => &[("0–9", "Type any number you see"), ("Tab", "To the next number"), ("Enter", "The last size again"), ("X", "Construction lines"), ("Alt", "Place it freely")],
-            What::Rect | What::Slot => &[("0–9", "Type any number you see"), ("Tab", "To the next number"), ("X", "Construction lines"), ("Alt", "Place it freely")],
-            What::Polygon => &[("Up, Down", "More or fewer sides"), ("0–9", "Type any number you see"), ("Tab", "To the next number"), ("Alt", "Place it freely")],
+            What::Line => const { &[(Said::same("A"), say!("The next piece is a smooth arc")), (Said::same("Tab"), say!("From the length to the angle")), (Said::same("X"), say!("Construction lines")), (Said::same("Alt"), say!("Place it freely")), (Said::same("Esc"), say!("Ends the chain"))] },
+            What::Arc => const { &[(Said::same("0–9"), say!("Type the radius")), (Said::same("X"), say!("Construction lines")), (Said::same("Alt"), say!("Place it freely"))] },
+            What::Circle => const { &[(Said::same("0–9"), say!("Type any number you see")), (Said::same("Tab"), say!("To the next number")), (say!("Enter"), say!("The last size again")), (Said::same("X"), say!("Construction lines")), (Said::same("Alt"), say!("Place it freely"))] },
+            What::Rect | What::Slot => const { &[(Said::same("0–9"), say!("Type any number you see")), (Said::same("Tab"), say!("To the next number")), (Said::same("X"), say!("Construction lines")), (Said::same("Alt"), say!("Place it freely"))] },
+            What::Polygon => const { &[(say!("Up, Down"), say!("More or fewer sides")), (Said::same("0–9"), say!("Type any number you see")), (Said::same("Tab"), say!("To the next number")), (Said::same("Alt"), say!("Place it freely"))] },
         }
     }
 }

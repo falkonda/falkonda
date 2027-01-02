@@ -1,4 +1,5 @@
 //! Where things are. A file often names a place instead of giving its numbers: the YZ plane, a line of a sketch, the axis of a hole.
+use ecad_say::word;
 use super::*;
 use cadmpeg_ir::design::construction::{Construction, ConstructionKind, InputReference, kinds};
 use cadmpeg_ir::design::selection::PrincipalEntity as P;
@@ -90,7 +91,7 @@ impl Maker<'_> {
         let l = s.line(p, q).ok()?;
         s.set_help(l, true);
         for p in [p, q] { s.set_fixed(p, true); }
-        let step = self.helper("Axis", Does::Sketch(st::Sketch { on, draw: st::Drawing(s), ..Default::default() }))?;
+        let step = self.helper(word!("Axis"), Does::Sketch(st::Sketch { on, draw: st::Drawing(s), ..Default::default() }))?;
         self.spare(step);
         Some((Axis::Line((step, l.number())), 1.0))
     }

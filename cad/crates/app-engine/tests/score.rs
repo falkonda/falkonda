@@ -19,7 +19,7 @@ fn top(f: &FaceInfo) -> bool { flat(f, 0.0, 0.0, 1.0) }
 fn curved(f: &FaceInfo) -> bool { !matches!(f.kind, FaceKind::Flat { .. }) }
 fn areas(b: &Built, f: impl Fn(&FaceInfo) -> bool) -> Vec<f64> { let mut v: Vec<f64> = b.bodies[0].body.faces().unwrap().iter().filter(|x| f(x)).map(|f| f.area).collect(); v.sort_by(f64::total_cmp); v }
 fn volume(b: &Built) -> f64 { b.bodies.iter().filter(|s| !s.body.sheet).map(|s| Occt.mass(&s.body).unwrap().volume).sum() }
-fn why(p: &Part) -> String { let b = built(p); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; f.why.clone() }
+fn why(p: &Part) -> String { let b = built(p); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; f.why.english().to_string() }
 #[track_caller]
 fn near(a: f64, b: f64) { assert!((a - b).abs() < 1e-6 * b.abs().max(1.0), "{a} instead of {b}"); }
 /// No two faces have the same name, so that each can be chosen alone.
@@ -188,7 +188,7 @@ fn typed_in_the_console() {
     assert_eq!(run(&["b=box(40,30,10)", "b.score(Z,front,pos=5)"]), Ok(7));
     assert_eq!(run(&["b=box(40,30,10)", "b.faces(front or back).score(X)"]), Ok(8));
     assert_eq!(run(&["b=box(40,30,10)", "b+=box(10,30,10).at(0,0,10)", "b.score(b.faces(right,z=20),front)"]).is_ok(), false);
-    for (l, say) in [("b.score()", "b.score("), ("b.score(circle(5))", "Which faces"), ("b.score(circle(5),nothing)", "nothing")] { let e = run(&["b=box(40,30,10)", l]).unwrap_err(); assert!(e.contains(say), "{e}"); }
+    for (l, say) in [("b.score()", "b.score("), ("b.score(circle(5))", "Which faces"), ("b.score(circle(5),nothing)", "nothing")] { let e = run(&["b=box(40,30,10)", l]).unwrap_err(); assert!(e.contains(say), "{e:?}"); }
 }
 
 #[test]

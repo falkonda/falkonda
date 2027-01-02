@@ -59,7 +59,7 @@ pub fn place_of(f: &Footprint) -> Thing {
             on = [true; 2];
         }
     }
-    Thing { face, room: room.union(face), sides: on, is_fixed: f.locked }
+    Thing { face, room: room.union(face), sides: on, is_fixed: f.locked, anchor: f.transform.translate }
 }
 
 /// Which of these parts lie on another one now and did not before: both names.
@@ -88,13 +88,14 @@ pub fn bumps(before: &Board, now: &Board, moved: &[NodeId]) -> Vec<(String, Stri
 }
 
 /// Moves all of these in this order, as one change with this name. With `settings`, tracks go along and
-/// others make way.
+/// others make way. With `joins` it becomes part of the last change and is taken back with it.
 pub fn move_all(
     board: &Board,
     moves: &[Move],
     label: &str,
     settings: Option<&Settings>,
     patience: Duration,
+    joins: bool,
 ) -> Result<Done, EditError> {
     let mut out = Done { board: board.clone(), open: Vec::new() };
     // Neighbours that go the same way go together.
@@ -125,7 +126,7 @@ pub fn move_all(
             e.translate(&nodes, by)
         };
         match i {
-            0 => out.board.edit(label, go)?,
+            0 if !joins => out.board.edit(label, go)?,
             _ => out.board.edit_along(label, go)?,
         }
     }

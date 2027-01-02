@@ -1,0 +1,235 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 09:42:18 +0000
+Subject: [PATCH 46/47] occt-io: numbers without measure in a STEP file are
+ refused
+
+A length of 1E+300 or 1E+999 kept the search for a point on its edge busy without an end, and weights that differ by as much
+cut a curve into millions of pieces. Such an entity is refused and named like any other broken one; the rest of the file is
+read. Ratios of a direction may be as large as they like: they say only where it points.
+---
+ crates/occt-io/src/step_read.rs | 78 +++++++++++++++++++++------------
+ crates/occt-io/src/step_text.rs |  3 +-
+ 2 files changed, 52 insertions(+), 29 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 9205f14..9520044 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -84,6 +84,20 @@ pub struct StepLost {
+ // Unit Detection
+ // ============================================================================
+ 
++/// The farthest place and the largest radius in millimetres that is believed. Beyond, a double knows a place no better
++/// than to a hundredth of a millimetre, and a broken number would keep every search for a point on its curve busy without an end.
++const FAR: f64 = 1e11;
++
++/// A point whose weight is a thousand million times that of another holds the whole curve: no such curve was ever drawn.
++fn weighed(id: u64, w: &[f64]) -> Result<()> {
++    let (least, most) = w.iter().fold((f64::INFINITY, 0.0f64), |b, w| (b.0.min(*w), b.1.max(*w)));
++    if w.is_empty() || least > 0.0 && most <= 1e9 * least { Ok(()) } else { Err(IoError::ParseError(format!("#{id} has weights from {least:e} to {most:e}"))) }
++}
++
++fn near(id: u64, v: f64) -> Result<f64> {
++    if v.abs() <= FAR { Ok(v) } else { Err(IoError::ParseError(format!("#{id} is {v:e} mm away or large"))) }
++}
++
+ fn si_prefix_to_mm(prefix: Option<&str>) -> f64 {
+     match prefix {
+         None => 1000.0, // metre -> mm
+@@ -487,6 +501,9 @@ impl<'a> StepContext<'a> {
+         let x = coords.first().and_then(StepVal::as_real).unwrap_or(0.0) * self.unit(id);
+         let y = coords.get(1).and_then(StepVal::as_real).unwrap_or(0.0) * self.unit(id);
+         let z = coords.get(2).and_then(StepVal::as_real).unwrap_or(0.0) * self.unit(id);
++        for v in [x, y, z] {
++            near(id, v)?;
++        }
+         Ok(Pnt::new(x, y, z))
+     }
+ 
+@@ -501,7 +518,10 @@ impl<'a> StepContext<'a> {
+         let dx = coords.first().and_then(StepVal::as_real).unwrap_or(0.0);
+         let dy = coords.get(1).and_then(StepVal::as_real).unwrap_or(0.0);
+         let dz = coords.get(2).and_then(StepVal::as_real).unwrap_or(0.0);
+-        Ok(Dir::new(dx, dy, dz)?)
++        // (the squares of very large ratios are infinite, and those of very small ones nothing)
++        let most = dx.abs().max(dy.abs()).max(dz.abs());
++        let by = if most > 1e100 || (most > 0.0 && most < 1e-100) { most } else { 1.0 };
++        Ok(Dir::new(dx / by, dy / by, dz / by)?)
+     }
+ 
+     fn vector(&self, id: u64) -> Result<(Dir, f64)> {
+@@ -605,9 +625,9 @@ impl<'a> StepContext<'a> {
+             let ax_id = args.get(1).and_then(StepVal::as_ref).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} CIRCLE missing axis"))
+             })?;
+-            let r = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
++            let r = near(id, args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} CIRCLE missing radius"))
+-            })? * self.unit(id);
++            })? * self.unit(id))?;
+             let ax2 = self.axis2(ax_id)?;
+             return Ok((Arc::new(Curve::Circle(Circle::new(ax2, r)?)), 1.0));
+         }
+@@ -616,12 +636,12 @@ impl<'a> StepContext<'a> {
+             let ax_id = args.get(1).and_then(StepVal::as_ref).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} ELLIPSE missing axis"))
+             })?;
+-            let r1 = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
++            let r1 = near(id, args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} ELLIPSE missing semi_axis_1"))
+-            })? * self.unit(id);
+-            let r2 = args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
++            })? * self.unit(id))?;
++            let r2 = near(id, args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} ELLIPSE missing semi_axis_2"))
+-            })? * self.unit(id);
++            })? * self.unit(id))?;
+             let mut ax2 = self.axis2(ax_id)?;
+             let (maj, min) = if r1 >= r2 {
+                 (r1, r2)
+@@ -637,9 +657,9 @@ impl<'a> StepContext<'a> {
+             let ax_id = args.get(1).and_then(StepVal::as_ref).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} PARABOLA missing axis"))
+             })?;
+-            let focal = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
++            let focal = near(id, args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} PARABOLA missing focal_dist"))
+-            })? * self.unit(id);
++            })? * self.unit(id))?;
+             let ax2 = self.axis2(ax_id)?;
+             // ISO 10303-42 PARABOLA parameter t relates to OCCT parameter u by u = 2 * focal * t.
+             let pscale = if focal > 0.0 { 2.0 * focal } else { 1.0 };
+@@ -650,12 +670,12 @@ impl<'a> StepContext<'a> {
+             let ax_id = args.get(1).and_then(StepVal::as_ref).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} HYPERBOLA missing axis"))
+             })?;
+-            let maj = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
++            let maj = near(id, args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} HYPERBOLA missing semi_axis"))
+-            })? * self.unit(id);
+-            let min = args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
++            })? * self.unit(id))?;
++            let min = near(id, args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} HYPERBOLA missing semi_imag_axis"))
+-            })? * self.unit(id);
++            })? * self.unit(id))?;
+             let ax2 = self.axis2(ax_id)?;
+             return Ok((Arc::new(Curve::Hyperbola(Hyperbola::new(ax2, maj, min)?)), 1.0));
+         }
+@@ -832,6 +852,7 @@ impl<'a> StepContext<'a> {
+ 
+         if let Some(wv) = weights_opt {
+             let weights: Vec<f64> = wv.iter().filter_map(StepVal::as_real).collect();
++            weighed(id, &weights)?;
+             Ok(BSplineCurve::new_rational(
+                 poles, weights, knots, mults, deg, periodic, true,
+             )?)
+@@ -857,9 +878,9 @@ impl<'a> StepContext<'a> {
+             let ax_id = args.get(1).and_then(StepVal::as_ref).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} CYLINDRICAL_SURFACE missing placement"))
+             })?;
+-            let r = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
++            let r = near(id, args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} CYLINDRICAL_SURFACE missing radius"))
+-            })? * self.unit(id);
++            })? * self.unit(id))?;
+             let ax2 = self.axis2(ax_id)?;
+             return Ok(Arc::new(Surface::Cylinder(CylindricalSurface::new(
+                 Ax3::from_ax2(&ax2),
+@@ -871,9 +892,9 @@ impl<'a> StepContext<'a> {
+             let ax_id = args.get(1).and_then(StepVal::as_ref).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} CONICAL_SURFACE missing placement"))
+             })?;
+-            let r = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
++            let r = near(id, args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} CONICAL_SURFACE missing radius"))
+-            })? * self.unit(id);
++            })? * self.unit(id))?;
+             let ang = args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} CONICAL_SURFACE missing semi_angle"))
+             })? * self.angle_unit(id);
+@@ -889,9 +910,9 @@ impl<'a> StepContext<'a> {
+             let ax_id = args.get(1).and_then(StepVal::as_ref).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} SPHERICAL_SURFACE missing placement"))
+             })?;
+-            let r = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
++            let r = near(id, args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} SPHERICAL_SURFACE missing radius"))
+-            })? * self.unit(id);
++            })? * self.unit(id))?;
+             let ax2 = self.axis2(ax_id)?;
+             return Ok(Arc::new(Surface::Sphere(SphericalSurface::new(
+                 Ax3::from_ax2(&ax2),
+@@ -907,16 +928,16 @@ impl<'a> StepContext<'a> {
+                     "#{id} DEGENERATE_TOROIDAL_SURFACE missing placement"
+                 ))
+             })?;
+-            let major_r = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
++            let major_r = near(id, args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!(
+                     "#{id} DEGENERATE_TOROIDAL_SURFACE missing major_radius"
+                 ))
+-            })? * self.unit(id);
+-            let minor_r = args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
++            })? * self.unit(id))?;
++            let minor_r = near(id, args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!(
+                     "#{id} DEGENERATE_TOROIDAL_SURFACE missing minor_radius"
+                 ))
+-            })? * self.unit(id);
++            })? * self.unit(id))?;
+             let ax2 = self.axis2(ax_id)?;
+             return Ok(Arc::new(Surface::Torus(ToroidalSurface::new(
+                 Ax3::from_ax2(&ax2),
+@@ -929,12 +950,12 @@ impl<'a> StepContext<'a> {
+             let ax_id = args.get(1).and_then(StepVal::as_ref).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} TOROIDAL_SURFACE missing placement"))
+             })?;
+-            let major_r = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
++            let major_r = near(id, args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} TOROIDAL_SURFACE missing major_radius"))
+-            })? * self.unit(id);
+-            let minor_r = args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
++            })? * self.unit(id))?;
++            let minor_r = near(id, args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} TOROIDAL_SURFACE missing minor_radius"))
+-            })? * self.unit(id);
++            })? * self.unit(id))?;
+             let ax2 = self.axis2(ax_id)?;
+             return Ok(Arc::new(Surface::Torus(ToroidalSurface::new(
+                 Ax3::from_ax2(&ax2),
+@@ -979,7 +1000,7 @@ impl<'a> StepContext<'a> {
+                 IoError::ParseError(format!("#{id} OFFSET_SURFACE missing distance"))
+             })?;
+             let basis = self.build_surface(bid)?;
+-            let o = OffsetSurface::new(basis, d * self.unit(id), false)
++            let o = OffsetSurface::new(basis, near(id, d * self.unit(id))?, false)
+                 .map_err(|e| IoError::ParseError(format!("#{id} OFFSET_SURFACE: {e}")))?;
+             return Ok(Arc::new(Surface::Offset(o)));
+         }
+@@ -1141,6 +1162,7 @@ impl<'a> StepContext<'a> {
+                     weights.push(wv.as_real().unwrap_or(1.0));
+                 }
+             }
++            weighed(id, &weights)?;
+             Ok(BSplineSurface::new_rational(
+                 &poles, &weights, nb_v, &u_knots, &v_knots, &u_mults, &v_mults, u_deg, v_deg,
+                 u_per, v_per,
+diff --git a/crates/occt-io/src/step_text.rs b/crates/occt-io/src/step_text.rs
+index da181fe..5aa57b9 100644
+--- a/crates/occt-io/src/step_text.rs
++++ b/crates/occt-io/src/step_text.rs
+@@ -594,7 +594,8 @@ impl<'a> Reader<'a> {
+             self.run(digits);
+         }
+         let s = &self.text[from..self.at];
+-        let v = if real { s.parse().ok().map(StepVal::Real) } else { s.parse().ok().map(StepVal::Int) };
++        // (1.E+999 is read as infinite: nothing has such a size)
++        let v = if real { s.parse().ok().filter(|v: &f64| v.is_finite()).map(StepVal::Real) } else { s.parse().ok().map(StepVal::Int) };
+         v.ok_or_else(|| IoError::ParseError(format!("invalid STEP number '{s}'")))
+     }
+ }
+-- 
+2.43.0
+

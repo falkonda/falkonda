@@ -1,4 +1,5 @@
 //! The scale at the right edge: every layer as a bar as long as it takes, its height, and a grip that travels through them.
+use ecad_say::say;
 use super::V;
 use crate::app::App;
 use crate::kit::*;
@@ -41,6 +42,7 @@ pub fn scale(v: &V<'_>) -> Option<El> {
         s = s.kid(text(fmt(z, 1), size(12.0).even()).ink(t.ink3.fade(if z > now + 1e-6 { 0.5 } else { 1.0 })).abs(Some(LINE + 18.0), Some(y2 - 8.0), None, None));
     }
     let lit = p.lit;
+    let told = say!("{} of {}, {} mm", at + 1, l.len(), fmt(now, 2));
     let bars = draw(move |b, n| {
         let (x, top) = (n.r.x + LINE, n.r.y);
         // where the layers are thinner than a line can be, one line stands for several of them
@@ -81,10 +83,10 @@ pub fn scale(v: &V<'_>) -> Option<El> {
         Raw::Up(d) => Some(act(move |a| a.layer_pull(Phase::End, d.at, pt(0.0, 0.0), n))),
         Raw::Wheel(_, by, m) => Some(act(move |a| { let s = if m.shift { 10.0 } else { 1.0 }; let at = a.prints().map_or(0.0, |p| p.at as f64); a.print_go(at - f64::from(by.signum()) * s, 1.0); })),
         _ => None,
-    });
-    let play = ib(t, if p.play.is_some() { "pause" } else { "play" }, p.play.is_some(), act(|a| a.print_play())).id("layer-play").tip(if p.play.is_some() { "Stop" } else { "Build it up" }, "Space", "").abs(Some(LINE - 16.0), None, None, Some(2.0));
+    }).steps(|n| Some(act(move |a| { let at = a.prints().map_or(0.0, |p| p.at as f64); a.print_go(at + if n.abs() < 1.0 { n.signum() } else { n }, 1.0); }))).named(say!("Layer")).holds(told);
+    let play = ib(t, if p.play.is_some() { "pause" } else { "play" }, p.play.is_some(), act(|a| a.print_play())).id("layer-play").tip(if p.play.is_some() { say!("Stop") } else { say!("Build it up") }, "Space", "").abs(Some(LINE - 16.0), None, None, Some(2.0));
     let s = s.kid(bars).kid(play).abs(Some(b.x), Some(b.y), None, None);
-    let head = row().h(34.0).gap(6.0).pads(0.0, 10.0, 0.0, 10.0).round(R2).floats(t).solid().kid(text("Layer", mid()).ink(t.ink2)).kid(a.num(N::Own("print at"), "scale", How::Plain)).kid(text(format!("{} mm", fmt(now, 2)), small().even()).ink(t.ink3));
+    let head = row().h(34.0).gap(6.0).pads(0.0, 10.0, 0.0, 10.0).round(R2).floats(t).solid().kid(text(say!("Layer"), mid()).ink(t.ink2)).kid(a.num(N::Own("print at"), "scale", How::Plain)).kid(text(say!("{} mm", fmt(now, 2)), small().even()).ink(t.ink3));
     let head = row().abs(None, Some((b.y + y - 17.0).max(8.0)), Some(12.0 + WIDE + 2.0), None).justify(Put::End).through().kid(head);
     Some(row().cover().through().kid(col().abs(Some(b.x), Some(b.y), None, None).size(b.w, b.h).round(R3).fill(t.float.fade(0.78)).ring(0.5, t.line)).kid(s).kid(head))
 }

@@ -4,6 +4,7 @@ use crate::person::Person;
 use ecad_app::app::Command;
 use ecad_app::input::{Event, Key};
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const LIBRARY: &str = r##"(kicad_symbol_lib (version 20231120) (generator "test")
@@ -324,18 +325,23 @@ fn a_click_on_the_page_is_kept_while_the_libraries_are_read() {
     let before = p.parts().len();
     p.wait(0.1);
     let row = p.app.ui.place(ecad_app::ui::id(("usual part", "Device:LED"))).expect("its row");
+    // Nothing is read in the background before the clicks are made, however busy the computer is.
+    let clicks = Arc::new(Mutex::new(()));
+    let clicking = clicks.lock().unwrap();
+    let pool = p.app.compute.pool.clone();
+    pool.spawn_broadcast({
+        let clicks = clicks.clone();
+        move |_| drop(clicks.lock())
+    });
     p.clicks_at(f64::from(row.x + 20.0), f64::from(row.y + 10.0));
     assert!(p.app.is_reading_libraries());
     p.clicks(120.0, 120.0);
     p.clicks(140.0, 120.0);
-    // On a busy computer they can be read by now, and then the parts are there already.
-    let now = p.parts().len();
-    assert!(now == before || !p.app.is_reading_libraries(), "{now} parts, {before} before");
-    while p.app.is_reading_libraries() {
-        std::thread::sleep(Duration::from_millis(2));
-        p.wait(0.01);
-    }
-    p.wait(0.1);
+    assert!(p.app.is_reading_libraries());
+    assert_eq!(p.parts().len(), before);
+    drop(clicking);
+    p.waits_until("the libraries are read", |p| !p.app.is_reading_libraries());
+    p.waits_until("both parts are there", |p| p.parts().len() == before + 2);
     let leds = p.parts().into_iter().filter(|p| p.ends_with("LED"));
     assert_eq!(leds.collect::<Vec<_>>(), ["D1 LED", "D2 LED"]);
 }

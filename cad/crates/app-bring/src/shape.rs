@@ -111,13 +111,16 @@ impl Shape {
             _ => self.piece().map_or((Point2::ZERO, Point2::ZERO), |p| p.bounds()),
         }
     }
+    /// Whether all of it lies where it can be measured. 1e300 is a number too, but nothing can be worked out with it.
     pub fn is_finite(&self) -> bool {
+        let (near, one) = (|p: &Point2| p.x.abs() < 1e9 && p.y.abs() < 1e9, |n: &f64| n.abs() < 1e9);
         match self {
-            Self::Line { a, b } => a.is_finite() && b.is_finite(),
-            Self::Circle { c, r } | Self::Arc { c, r, .. } => c.is_finite() && r.is_finite(),
-            Self::Ellipse { c, u, v, .. } => c.is_finite() && u.is_finite() && v.is_finite(),
-            Self::Spline { poles, .. } => poles.iter().all(|p| p.is_finite()),
-            Self::Through { pts, .. } => pts.iter().all(|p| p.is_finite()),
+            Self::Line { a, b } => near(a) && near(b),
+            Self::Circle { c, r } => near(c) && one(r),
+            Self::Arc { c, r, a, b } => near(c) && one(r) && near(a) && near(b),
+            Self::Ellipse { c, u, v, from, to } => near(c) && near(u) && near(v) && one(from) && one(to),
+            Self::Spline { knots, poles, weights, .. } => poles.iter().all(near) && knots.iter().all(|k| k.is_finite()) && weights.iter().all(|w| w.is_finite()),
+            Self::Through { pts, .. } => pts.iter().all(near),
         }
     }
 }

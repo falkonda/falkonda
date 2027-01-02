@@ -11,7 +11,7 @@ fn read(b: &[u8]) -> (Vec<[f32; 3]>, Vec<[u32; 3]>) {
     (p, t)
 }
 fn main() {
-    let set = Settings { support: std::env::var("SUPPORT").is_ok(), ..Settings::default() };
+    let set = Settings { support: std::env::var("SUPPORT").is_ok(), prop: match std::env::var("SUPPORT").as_deref() { Ok("trees") => app_print::Prop::Trees, Ok("pillars") => app_print::Prop::Pillars, _ => app_print::Prop::Auto }, ..Settings::default() };
     for f in std::env::args().skip(1) {
         let Ok(b) = std::fs::read(&f) else { println!("{f}: cannot be read"); continue };
         let (points, tri) = read(&b);
@@ -28,7 +28,7 @@ fn main() {
             let set = Settings { support: true, ..set.clone() };
             let mut l: Vec<_> = turns(s).iter().filter_map(|t| weigh(s, t, &set, 0.7, &Watch::default())).collect();
             rank(&mut l);
-            println!("  {} sides in {:.0} ms: {}", l.len(), t.elapsed().as_secs_f64() * 1e3, why(&l));
+            println!("  {} sides in {:.0} ms: {}", l.len(), t.elapsed().as_secs_f64() * 1e3, why(&l).english());
             let g = guess(s, &set, 0.7);
             println!("  guessed: number {:?} of them", l.iter().position(|s| s.is(&g)).map(|i| i + 1));
             for i in few(&l, 3, &AS_DRAWN) { let q = &l[i]; let at = laid(s, &q.turn, 0.0, &set); println!("    {}: {:.0} min, {:.1} g, support {:.1} g, {:.0} mm², {:.0} mm high, {:.0} % ({}), score {:.2}, at {:.1} {:.1}", q.name, q.time / 60.0, q.grams, q.support, q.touch, q.high, q.strong * 100.0, q.weak, q.score, at[3], at[7]); }

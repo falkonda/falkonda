@@ -8,6 +8,7 @@ mod plug;
 mod rim;
 
 use app_doc::case::{Board, Peg, Thing};
+use ecad_say::{Said, say};
 use app_doc::circuit::{Circuit, Rim};
 use app_stage::Surface;
 use app_stage::mesh::{EdgeLine, Mesh, corner};
@@ -32,7 +33,7 @@ pub struct Read {
     /// All looks that have gaps in one, the number of the look as the number of the face: together they are whole again, as the
     /// top, the walls and the underside of the board are. Only for cutting them open.
     pub loose: Arc<Loose>,
-    /** What could not be read as it should. */ pub notes: Vec<String>,
+    /** What could not be read as it should. */ pub notes: Vec<Said>,
 }
 
 /// See [`Read::loose`]; `of` says for each look whether it is in there.
@@ -54,25 +55,25 @@ fn r3(v: f64) -> f64 { let v = (v * 1e3).round() / 1e3; if v == 0.0 { 0.0 } else
 pub fn stamp(p: &Path) -> Option<String> { let m = std::fs::metadata(p).ok()?; Some(format!("{}-{}", m.len(), m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis())) }
 
 /// Why a board cannot be read, for people who do not know what is in the file. The same words as where boards are opened.
-fn unread(e: &ecad_board::ReadError) -> String {
+fn unread(e: &ecad_board::ReadError) -> Said {
     use ecad_board::ReadError as No;
     use ecad_sexpr::ErrorKind as Kind;
     match e {
-        No::File(e) if e.kind() == std::io::ErrorKind::PermissionDenied => "you may not read it".into(),
+        No::File(e) if e.kind() == std::io::ErrorKind::PermissionDenied => say!("you may not read it"),
         No::Syntax(e) => match e.kind {
-            Kind::Empty => "the file is empty".into(),
-            Kind::ExpectedList => "it is not a circuit board".into(),
-            Kind::UnclosedList | Kind::UnterminatedString => "its end is missing, as if it was not copied or saved completely".into(),
-            _ => e.to_string(),
+            Kind::Empty => say!("the file is empty"),
+            Kind::ExpectedList => say!("it is not a circuit board"),
+            Kind::UnclosedList | Kind::UnterminatedString => say!("its end is missing, as if it was not copied or saved completely"),
+            _ => e.to_string().into(),
         },
-        No::NotABoard(_) => "there is no board in it".into(),
-        _ => e.to_string(),
+        No::NotABoard(_) => say!("there is no board in it"),
+        _ => e.to_string().into(),
     }
 }
 
 /// Reads a board. `keep` is a folder for models that took long to read.
-pub fn read(path: &Path, keep: Option<&Path>) -> Result<Read, String> {
-    let stamp = stamp(path).ok_or("The file is not there")?;
+pub fn read(path: &Path, keep: Option<&Path>) -> Result<Read, Said> {
+    let stamp = stamp(path).ok_or(say!("The file is not there"))?;
     let file = File::open(path).map_err(|e| unread(&e))?;
     let mut finder = Finder::new(ecad_library::Places::of_user(path.parent().unwrap_or(Path::new("."))));
     let space = Space::new(&file, &mut finder);
@@ -80,7 +81,7 @@ pub fn read(path: &Path, keep: Option<&Path>) -> Result<Read, String> {
     shelf.fetch(&file, &space);
     shelf.finish();
     let mut notes = vec![];
-    if !space.body.has_outline { notes.push("The board has no closed outline. A box around everything on it is used instead.".to_string()); }
+    if !space.body.has_outline { notes.push(say!("The board has no closed outline. A box around everything on it is used instead.")); }
     let half = space.body.thickness as f64 / 2.0;
     let mut paint = Paint::default();
     paint.board(&space, half);
@@ -125,7 +126,7 @@ pub fn read(path: &Path, keep: Option<&Path>) -> Result<Read, String> {
     }
     settle(&mut board);
     let l: Vec<&str> = board.things.iter().filter(|t| t.guess).map(|t| &t.id[..]).collect();
-    match &l[..] { [] => {} [a] => notes.push(format!("No 3D model was found for {a}. Its height is a guess.")), [a, b] => notes.push(format!("No 3D models were found for {a} and {b}. Their heights are a guess.")), [a, b, r @ ..] => notes.push(format!("No 3D models were found for {a}, {b} and {} more. Their heights are a guess.", r.len())) }
+    match &l[..] { [] => {} [a] => notes.push(say!("No 3D model was found for {a}. Its height is a guess.")), [a, b] => notes.push(say!("No 3D models were found for {a} and {b}. Their heights are a guess.")), [a, b, r @ ..] => notes.push(say!("No 3D models were found for {a}, {b} and {n} more. Their heights are a guess.", n = r.len())) }
     let looks = paint.done();
     let loose = Arc::new(loose(&looks));
     let rims = outline(&space);
@@ -142,7 +143,7 @@ fn settle(b: &mut Board) {
 }
 /// `R2` before `R10`.
 fn order(s: &str) -> (String, u64, String) { let i = s.find(|c: char| c.is_ascii_digit()).unwrap_or(s.len()); let j = s[i..].find(|c: char| !c.is_ascii_digit()).map_or(s.len(), |j| i + j); (s[..i].into(), s[i..j].parse().unwrap_or(0), s[j..].into()) }
-fn name(f: &Footprint, no: u32) -> String { let r = f.reference().trim(); if r.is_empty() || r.starts_with("REF") { format!("No. {no}") } else { r.into() } }
+fn name(f: &Footprint, no: u32) -> String { let r = f.reference().trim(); if r.is_empty() || r.starts_with("REF") { ecad_say::plain!("No. {no}") } else { r.into() } }
 
 /// The hole of a footprint that only holds a screw.
 fn screw_hole(f: &Footprint) -> Option<(ecad_geom::Pt, f64)> {

@@ -27,6 +27,8 @@ pub enum Knows {
     Hole { frame: Frame, seat: Option<(f64, f64)>, sink: Option<f64>, deep: f64, /** Behind a pipe thread that runs together the drill goes on, from here. */ drill: Option<f64> },
     /// A bend and the flat piece behind it. `along` leads from its bend to its end, `out` out of its outer face, `mid` is its middle along `e`.
     Bent { foot: Vec3, e: Vec3, along: Vec3, out: Vec3, r: f64, t: f64, mid: f64 },
+    /// Led along straight pieces and arcs, and cut by planes at its two ends.
+    Bar { way: Vec<Stretch>, lines: Lines, caps: Caps, ends: Vec<(bool, Vec3, Vec3)> },
     /// Along edges, each with its mark.
     Blend(Vec<(u32, Vec<Vec3>)>),
     /// Behind faces with these marks, at this distance.
@@ -38,6 +40,28 @@ pub enum Knows {
     Copy { of: Arc<Knows>, back: Transform },
     /// It was made `k` times as large along X, Y and Z, away from `at`.
     Pressed { of: Arc<Knows>, at: Vec3, k: Vec3 },
+    /// It was bent, twisted or tapered. `was` are the faces from before, and `f` the mark that this one had.
+    Flexed { of: Arc<Knows>, went: kern_occt::Went, f: u32, was: Arc<Vec<Lie>> },
+}
+
+/// A piece of the way of a bar: how it stands where that begins, how long it is, and for an arc its middle, its axis and how far it turns.
+#[derive(Clone, Debug)]
+pub struct Stretch { pub from: Frame, pub len: f64, pub bend: Option<(Vec3, Vec3, f64)>, pub end: Vec3 }
+impl Stretch {
+    /// Where a place is in the profile, and how far it is from this piece along the way.
+    fn local(&self, p: Vec3) -> (Point2, f64) {
+        let beside = |t: f64| (-t).max(t - self.len).max(0.0);
+        if let Some((c, n, w)) = self.bend {
+            let x = (self.from.origin() - c).normalized().unwrap_or(Vec3::X);
+            let q = p - c;
+            let mut t = q.dot(n.cross(x)).atan2(q.dot(x));
+            if t < -0.5 * (std::f64::consts::TAU - w) { t += std::f64::consts::TAU; }
+            let r = self.len / w;
+            let back = Transform::rotation(c, n, -t).map_or(p, |b| b.point(p));
+            let l = self.from.to_local(back);
+            (Point2::new(l.x, l.y), beside(t * r))
+        } else { let l = self.from.to_local(p); (Point2::new(l.x, l.y), beside(l.z)) }
+    }
 }
 
 /// The faces of something that came as a whole, each with its middle.
@@ -98,6 +122,24 @@ fn freed(l: &Lie, at: Vec3, k: Vec3) -> Lie {
     Lie { sits, hollow: l.hollow, rim: l.rim.iter().map(|q| p(*q)).collect(), from: l.from.clone() }
 }
 
+/// Where a face was before its body was bent, and what it was: the face from there that all of it lies on.
+fn unbent(l: &Lie, went: &kern_occt::Went, f: u32, was: &[Lie]) -> Lie {
+    let rim: Vec<Vec3> = l.rim.iter().map(|p| went.back(*p)).collect();
+    let off = |s: &Sits| rim.iter().map(|p| match *s {
+        Sits::Plane { o, n } => (*p - o).dot(n).abs(),
+        Sits::Cylinder { o, axis, r } => ((*p - o).cross(axis).norm() - r).abs(),
+        Sits::Cone { tip, axis, half } => { let q = *p - tip; let t = q.dot(axis); (q.cross(axis).norm() * half.cos() - t.abs() * half.sin()).abs() }
+        Sits::Sphere { o, r } => (p.dist(o) - r).abs(),
+        Sits::Torus { o, axis, major, minor } => { let q = *p - o; let t = q.dot(axis); ((q.cross(axis).norm() - major).hypot(t) - minor).abs() }
+        Sits::Other => 1e-5,
+    }).fold(0.0, f64::max);
+    let m = rim.iter().fold(Vec3::ZERO, |s, p| s + *p) / rim.len().max(1) as f64;
+    // what is flat now was so before, and of several that fit it is the nearest
+    let flat = |s: &Sits| matches!(s, Sits::Plane { .. });
+    let best = was.iter().filter(|w| w.from.contains(&f) && off(&w.sits) < 1e-4).min_by(|a, b| (flat(&l.sits) && !flat(&a.sits)).cmp(&(flat(&l.sits) && !flat(&b.sits))).then(middle(a).dist(m).total_cmp(&middle(b).dist(m))));
+    Lie { sits: best.map_or(Sits::Other, |b| b.sits), hollow: l.hollow, rim, from: l.from.clone() }
+}
+
 /// Some place that belongs to a face and moves with it.
 pub fn middle(l: &Lie) -> Vec3 {
     if !l.rim.is_empty() { return l.rim.iter().fold(Vec3::ZERO, |s, p| s + *p) / l.rim.len() as f64; }
@@ -149,6 +191,14 @@ fn cap(caps: &Caps, at: &[Point2]) -> u32 {
 }
 
 impl Knows {
+    pub(crate) fn bar(b: &crate::bars::Bar) -> Self {
+        let (lines, caps) = crate::run::Run::caps(std::slice::from_ref(&b.section.shape));
+        let ends = b.ends.iter().flatten().enumerate().flat_map(|(i, e)| {
+            let flats: Vec<_> = e.trims.iter().filter_map(|t| if let crate::bars::Trim::Flat { o, k } = t { Some((i == 1, *o, *k)) } else { None }).collect();
+            if e.trims.is_empty() { vec![(i == 1, e.at, e.into)] } else { flats }
+        }).collect();
+        Knows::Bar { way: crate::run::frame::stretches(b), lines, caps, ends }
+    }
     pub fn side(&self, l: &Lie) -> Side {
         let flat = |z: Vec3| match l.sits { Sits::Plane { o, n } if n.cross(z).norm() < 1e-6 => Some((o, n)), _ => None };
         match self {
@@ -202,6 +252,20 @@ impl Knows {
                 Sits::Plane { n, .. } if n.dot(*along) < -0.99 => Side::Wall(6),
                 _ => if (middle(l) - *foot).dot(*e) < *mid { Side::Start(1) } else { Side::End(1) },
             },
+            Knows::Bar { way, lines, caps, ends } => {
+                let place = |p: Vec3| way.iter().map(|w| w.local(p)).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((Point2::ZERO, 0.0));
+                let at: Vec<Point2> = l.rim.iter().map(|p| place(*p).0).collect();
+                let which = |last: bool| { let n = cap(caps, &at); if last { Side::End(n) } else { Side::Start(n) } };
+                if let Sits::Plane { o, n } = l.sits && let Some((last, ..)) = ends.iter().find(|(_, p, k)| n.cross(*k).norm() < 1e-6 && n.dot(*k) < 0.0 && (o - *p).dot(*k).abs() < 1e-4) { return which(*last); }
+                // where a round bar was: across, and near one of the ends
+                let m = middle(l);
+                let near = way.iter().min_by(|a, b| a.local(m).1.total_cmp(&b.local(m).1));
+                let alone = way.len() == 1 && way[0].bend.is_none();
+                let odd = match l.sits { Sits::Cylinder { axis, .. } => near.is_some_and(|w| w.bend.is_none() && axis.cross(w.from.z()).norm() > 1e-3), Sits::Plane { n, .. } => alone && n.dot(way[0].from.z()).abs() > 1e-3, _ => false };
+                if odd && let (Some(a), Some(b)) = (way.first(), way.last()) { return which(m.dist(b.end) < m.dist(a.from.origin())); }
+                let any = if way.iter().any(|w| w.bend.is_some()) { &Sits::Other } else { &l.sits };
+                nearest(lines, &at, any).map_or(Side::Piece(0), Side::Wall)
+            }
             Knows::Blend(edges) => {
                 let off = |e: &[Vec3]| l.rim.iter().map(|p| along(e, *p)).sum::<f64>();
                 edges.iter().min_by(|a, b| off(&a.1).total_cmp(&off(&b.1))).map_or(Side::Edge(0), |e| Side::Edge(e.0))
@@ -220,6 +284,7 @@ impl Knows {
             Knows::Pieces(all) => Side::Piece(all.nearest(l).unwrap_or(0)),
             Knows::Copy { of, back } => of.side(&moved(l, back)),
             Knows::Pressed { of, at, k } => of.side(&freed(l, *at, *k)),
+            Knows::Flexed { of, went, f, was } => of.side(&unbent(l, went, *f, was)),
         }
     }
 }
@@ -260,7 +325,7 @@ mod tests {
 
     #[test]
     fn marks_stay_the_same_for_ever() {
-        let f = |step, side| Face { step, side, copy: 0, near: [0.0; 3] };
+        let f = |step, side| Face { step, side, copy: 0, comp: 0, near: [0.0; 3] };
         let (a, b) = (f(2, Side::Wall(3)), f(2, Side::End(0)));
         assert_ne!(mark(&[&a, &b]), mark(&[&b, &a]));
         assert_ne!(mark(&[&a]), mark(&[&b]));

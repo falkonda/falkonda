@@ -9,7 +9,7 @@ use std::io::{Read, Write};
 /// Of a block: its mark, its kind, a check sum, the lengths of what is packed, unpacked and of the name.
 const HEAD: usize = 26;
 /// The steps with their sketches. Its name is kept with the halves of each byte changed over.
-const STEPS: &str = "ResolvedFeatures";
+const STEPS: &str = ecad_say::code("ResolvedFeatures");
 
 /// Two numbers of -1000, eight empty bytes, and the word.
 const WORD: [u8; 28] = { let mut w = [0; 28]; let mut i = 0; while i < 16 { w[i + 5] = 0x40; w[i + 6] = 0x8f; w[i + 7] = 0xc0; i += 8; } w[24] = 1; w };

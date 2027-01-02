@@ -112,6 +112,9 @@ impl Assembly {
         at(&j.a).inverse().of(&at(&j.b))
     }
 
+    /// Counts from here: wherever its parts stand now is 0. For whoever has put them there on purpose, with the joint to match.
+    pub fn count_anew(&mut self, id: JointId) { self.touch(); if let Some(i) = self.joint_index(id) { for v in &mut self.joints[i].values { v.now = 0.0; } } }
+
     /// Reads the numbers of a joint off the places of its parts.
     pub(crate) fn read_values(&mut self, id: JointId) {
         let Some(i) = self.joint_index(id) else { return };

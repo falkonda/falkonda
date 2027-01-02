@@ -79,7 +79,7 @@ pub struct Joined {
     /// The part that was clicked on it, and whether all that fits in the case is told.
     part: Option<(usize, u32)>,
     is_long: bool,
-    saving: Option<Receiver<Result<(PathBuf, usize), String>>>,
+    saving: Option<Receiver<Result<(PathBuf, usize), ecad_say::Said>>>,
     /// A new board for the plug that is picked, while it is described and made, and then what came of it.
     start: Option<Start>,
     starting: Option<Receiver<Result<(Product, Begun), String>>>,
@@ -226,7 +226,7 @@ impl Joined {
         if self.is_kept || self.product.boards.len() > 1 {
             let done = self.product.save(&self.file);
             self.is_kept |= done.is_ok();
-            self.trouble = done.err().map(|e| format!("It could not be saved: {}", crate::unread::unwritten(&e)));
+            self.trouble = done.err().map(|e| format!("It could not be saved: {}", crate::unread::unwritten(&e).english()));
         }
         self.follow();
     }
@@ -454,7 +454,7 @@ impl App {
         }
         if let Some(done) = page.starting.as_ref().and_then(answered) {
             page.starting = None;
-            match done.unwrap_or_else(|| Err(FAULT.to_owned())) {
+            match done.unwrap_or_else(|| Err(FAULT.into())) {
                 Ok((product, begun)) => {
                     page.change(|p| *p = product);
                     (page.start, page.picked, page.begun) = (None, None, Some(begun));
@@ -466,18 +466,18 @@ impl App {
         }
         if let Some(done) = page.saving.as_ref().and_then(answered) {
             page.saving = None;
-            match done.unwrap_or_else(|| Err(FAULT.to_owned())) {
+            match done.unwrap_or_else(|| Err(FAULT.into())) {
                 Ok((file, parts)) => {
                     let name = file.file_name().unwrap_or_default().to_string_lossy();
                     self.tell(format!("“{name}” is written next to the product, with {parts} parts"), false);
                     self.requests.push(Request::Show(file));
                 }
-                Err(why) => page.trouble = Some(format!("The STEP file could not be written: {why}")),
+                Err(why) => page.trouble = Some(format!("The STEP file could not be written: {}", why.english())),
             }
         }
         if let Some(done) = page.making.as_ref().and_then(answered) {
             page.making = None;
-            match done.unwrap_or_else(|| Err(FAULT.to_owned())) {
+            match done.unwrap_or_else(|| Err(FAULT.into())) {
                 Ok(folder) => page.made = Some(folder),
                 Err(e) => page.trouble = Some(format!("The files could not be written: {e}")),
             }
@@ -534,7 +534,7 @@ impl App {
         } else {
             page.case.is_open = false;
         }
-        self.ui.text(head, Side::Left, crate::app::Command::Product.name(), text(theme::TITLE, theme::TEXT).semibold());
+        self.ui.text(head, Side::Left, ecad_say::Word(crate::app::Command::Product.name()), text(theme::TITLE, theme::TEXT).semibold());
         let quiet = text(theme::BODY, theme::QUIET);
         let words = match page.picked {
             Some(ref end) => format!("{end} is picked. Click the plug it goes to"),

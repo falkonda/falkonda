@@ -1,5 +1,7 @@
 //! How far a size may be off: fits after ISO 286 for sizes up to 500 mm, and the general tolerances of ISO 2768.
 
+use ecad_say::{Said, say};
+
 /// The ranges of ISO 286 by their upper ends, in millimetres.
 const UPTO: [f64; 13] = [3.0, 6.0, 10.0, 18.0, 30.0, 50.0, 80.0, 120.0, 180.0, 250.0, 315.0, 400.0, 500.0];
 /// The finer ranges in which most letters are listed.
@@ -75,19 +77,19 @@ const J_UP: [[f64; 13]; 3] = [
 pub struct Limits { pub up: f64, pub lo: f64 }
 
 /// What a fit like `H7` or `g6` allows at a diameter. Capitals are holes, small letters are shafts. The error says in words what is wrong.
-pub fn fit(code: &str, d: f64) -> Result<Limits, String> {
+pub fn fit(code: &str, d: f64) -> Result<Limits, Said> {
     let code = code.trim();
-    let cut = code.find(|c: char| c.is_ascii_digit()).ok_or_else(|| format!("“{code}” is no fit. One looks like H7."))?;
+    let cut = code.find(|c: char| c.is_ascii_digit()).ok_or_else(|| say!("“{code}” is no fit. One looks like H7."))?;
     let (letter, grade) = code.split_at(cut);
     let hole = letter.starts_with(|c: char| c.is_ascii_uppercase());
     let small = letter.to_ascii_lowercase();
-    let row = match grade { "01" => 0, "0" => 1, g => g.parse::<usize>().ok().filter(|g| (1..=18).contains(g) && !grade.starts_with('0')).map(|g| g + 1).ok_or_else(|| format!("There is no grade {grade}. They go from 01 to 18."))? };
+    let row = match grade { "01" => 0, "0" => 1, g => g.parse::<usize>().ok().filter(|g| (1..=18).contains(g) && !grade.starts_with('0')).map(|g| g + 1).ok_or_else(|| say!("There is no grade {grade}. They go from 01 to 18."))? };
     let mixed = letter.is_empty() || (letter != small && letter != letter.to_ascii_uppercase());
-    if mixed || !(small == "j" || SHAFTS.iter().any(|s| s.0 == small)) { return Err(format!("There is no fit with the letter{} {}.", if letter.len() > 1 { "s" } else { "" }, if letter.is_empty() { "–" } else { letter })); }
-    if !(d > 0.0) { return Err("A fit needs a diameter above zero.".into()); }
-    let Some(i) = UPTO.iter().position(|u| d <= *u + 1e-9) else { return Err("Fits of ISO 286 are only listed here up to 500 mm.".into()) };
+    if mixed || !(small == "j" || SHAFTS.iter().any(|s| s.0 == small)) { return Err(if letter.len() > 1 { say!("There is no fit with the letters {letter}.") } else { say!("There is no fit with the letter {}.", if letter.is_empty() { "–" } else { letter }) }); }
+    if !(d > 0.0) { return Err(say!("A fit needs a diameter above zero.")); }
+    let Some(i) = UPTO.iter().position(|u| d <= *u + 1e-9) else { return Err(say!("Fits of ISO 286 are only listed here up to 500 mm.")) };
     let k = FINE.iter().position(|u| d <= *u + 1e-9).unwrap_or(24);
-    let none = || Err(format!("There is no {code} at {} mm.", crate::words::num(d, 3)));
+    let none = || Err(say!("There is no {code} at {} mm.", crate::words::num(d, 3)));
     let t = GRADES[row][i];
     let g = row as i32 - 1;
     let mm = |up: f64, lo: f64| Ok(Limits { up: if up == 0.0 { 0.0 } else { up / 1000.0 }, lo: if lo == 0.0 { 0.0 } else { lo / 1000.0 } });

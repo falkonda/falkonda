@@ -2,6 +2,7 @@
 //!
 //! The cage of flat faces lives in its step of the document. What is on the stage is the soft surface it stands for, with the edges of the
 //! cage running on it. While the hand moves, only the corners follow that have to; the exact solid is made when the form is left.
+use ecad_say::{say, word};
 pub mod hand;
 pub mod tools;
 pub mod view;
@@ -265,7 +266,7 @@ impl Begin {
             Start::Ring => Cage::ring(a, b, n, m)?,
             Start::Flat => Cage::sheet(a, b, [n, m])?,
             Start::Sketch(id) => {
-                let run = w.outline_of(id, n).ok_or_else(|| Trouble { why: "This sketch has no closed shape".into(), hint: "Draw one first".into() })?;
+                let run = w.outline_of(id, n).ok_or_else(|| Trouble { why: word!("This sketch has no closed shape").into(), hint: word!("Draw one first").into() })?;
                 let up = w.flat_of(id).map_or(Vec3::Z, |f| f.z());
                 Cage::outline(&run.into_iter().map(|p| frame.to_local(p)).collect::<Vec<_>>(), (a.abs() > 1e-6).then(|| frame.dir_to_local(up) * a))?
             }
@@ -421,7 +422,7 @@ impl App {
         let same = s.cage.faces == c.faces && s.cage.sharp == c.sharp && s.seen.view.is_some();
         if done { s.undone = 0; }
         let new = Arc::new(c.clone());
-        let r = self.change(!done, move |p| { let Some(Does::Clay(q)) = p.step_mut(id).map(|q| &mut q.does) else { return Err("This form is not there any more".into()) }; q.cage = Caged(new); Ok(()) });
+        let r = self.change(!done, move |p| { let Some(Does::Clay(q)) = p.step_mut(id).map(|q| &mut q.does) else { return Err(say!("This form is not there any more")) }; q.cage = Caged(new); Ok(()) });
         if done { self.settle(); }
         if let Err(e) = r { self.tell(&e, None); return; }
         let Some(w) = self.work_mut() else { return };
@@ -455,7 +456,7 @@ impl App {
         self.typing = None;
         self.dirty = true;
         if self.shaping().is_some_and(Session::holding) { self.form_stop(); return; }
-        if !(if back { self.form_can_undo() } else { self.form_can_redo() }) { self.tell(if back { "This is how it was when you opened the form" } else { "Nothing to do again" }, None); return; }
+        if !(if back { self.form_can_undo() } else { self.form_can_redo() }) { self.tell(if back { say!("This is how it was when you opened the form") } else { say!("Nothing to do again") }, None); return; }
         if self.say.as_ref().is_some_and(|q| q.act.is_some()) { self.say = None; }
         self.go_back(back);
         if let Some(s) = self.shaping_mut() { s.undone = if back { s.undone + 1 } else { s.undone.saturating_sub(1) }; (s.last, s.begin) = (None, None); }
@@ -471,7 +472,7 @@ impl App {
         if s.begin.take().is_some() || s.last.take().is_some() { return; }
         if !s.sel.is_empty() { self.form_pick(None, false); return; }
         let Some(s) = self.shaping_mut() else { return };
-        if !s.told { s.told = true; self.tell_until("You are still shaping the form. Enter finishes it.", ("Done", act(|a| a.leave_form())), |a| a.shaping().is_none()); }
+        if !s.told { s.told = true; self.tell_until(say!("You are still shaping the form. Enter finishes it."), (say!("Done"), act(|a| a.leave_form())), |a| a.shaping().is_none()); }
     }
 
     /// Out of a form that was only begun: its step goes, and with it everything that was done since.
@@ -493,7 +494,7 @@ impl App {
             "N" | "F6" => self.form_look_at(),
             "A" => self.form_pick_all(),
             "G" => self.form_pick_more(),
-            _ => { if let Some(q) = tools::FORM.iter().find(|q| !q.key.is_empty() && q.key == k) { self.form_do(q.id); return true; } if table::TOOLS.iter().any(|q| q.key == k) { self.tell("This belongs to the part. Enter finishes the form.", Some(("Done", act(|a| a.leave_form())))); return true; } return false; }
+            _ => { if let Some(q) = tools::FORM.iter().find(|q| !q.key.is_empty() && q.key == k) { self.form_do(q.id); return true; } if table::TOOLS.iter().any(|q| q.key == k) { self.tell(say!("This belongs to the part. Enter finishes the form."), Some((say!("Done"), act(|a| a.leave_form())))); return true; } return false; }
         }
         true
     }

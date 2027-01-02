@@ -5,9 +5,10 @@ pub mod pick;
 mod read;
 mod write;
 
-pub use read::{Fact, Said, ask, ask_in, checked, read};
+pub use read::{Fact, Said, amiss, ask, ask_in, checked, read};
 pub use write::{write, write_named};
 
+use ecad_say::Said as Told;
 use app_doc::At;
 use app_doc::names::Body as Name;
 use std::collections::BTreeMap;
@@ -61,6 +62,11 @@ impl Script {
 pub fn sentence(why: &str, fix: Option<&str>) -> String {
     let one = |s: &str| { let s = crate::fault::sentence(s.replace('`', "").trim()); if s.ends_with(['.', '?', '!']) { s } else { s + "." } };
     match fix { Some(f) if !f.trim().is_empty() => format!("{} {}", one(why), one(f)), _ => crate::fault::sentence(why.replace('`', "").trim()) }
+}
+
+/// The same for the window. The language has its own words for its mistakes, and they come as they are.
+pub(crate) fn told(why: &str, fix: Option<&str>) -> Told {
+    match fix { Some(f) if !f.trim().is_empty() => Told::known(sentence(why, None)).sentence().then(Told::known(sentence(f, None)).sentence(), " "), _ => Told::known(sentence(why, None)) }
 }
 
 /// A plain number with all its digits, but without the last bits of rounding.

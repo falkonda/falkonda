@@ -96,7 +96,7 @@ Makes a hole for a screw, without a sketch. It knows how wide a hole for an M4 i
 1. Press `H` and click where the holes go. Close to the middle of a face or in line with another hole the pointer holds on.
 2. Choose the screw. All sizes follow it.
 3. Choose what the hole is for: **Clearance** lets the screw pass, **Threaded** holds it, **Insert** takes a brass insert for plastic parts.
-4. Choose the head: **On top**, **Sunk** or **Cone**. Then **Through**, or a depth with **Stops at**.
+4. Choose the hole type: **Simple**, **Counterbore** (the head sinks into a step) or **Countersink** (a cone for a flat head). Then **Through**, or a depth with **Stops at**.
 5. Type exact numbers under **Places**, or drag a hole. Press `Enter`.
 
 **On a circle** in the card spreads the holes evenly, for example six around a flange.
@@ -157,7 +157,7 @@ Don't draw screws yourself. More about them: [Screws, bearings and profiles](ass
 
 1. Choose **Text** and click the face.
 2. Type the words, the height of the letters and the depth.
-3. **Engrave** cuts them in, **Raise** lets them stand out, **New body** makes them a part of their own, for a second colour.
+3. **Engrave** cuts them in, **Emboss** lets them stand out, **New body** makes them a part of their own, for a second colour.
 
 For a printer take letters of at least 5 mm with **Bold** strokes. The card says how wide the thinnest line gets; it should be wider than the nozzle, often 0.4 mm.
 

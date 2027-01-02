@@ -73,13 +73,13 @@ fn a_nut_and_a_blind_bore() {
     // longer than the bore is said, with what fits
     set(&mut p, t, |q| q.len = Some(9.0.into()));
     let q = fault(&build(&e, &p), t);
-    assert_eq!((q.why.as_str(), q.fixes[0].say.as_str()), ("There is room for 8 mm of thread, not 9 mm", "Use 8 mm"));
+    assert_eq!((q.why.english(), q.fixes[0].say.english()), ("There is room for 8 mm of thread, not 9 mm", "Use 8 mm"));
     set(&mut p, t, |q| q.len = None);
 
     // a bore of another width does not go with it: either changes
     p.set_text(&At::Step(h, Key::new("d")), "6.8").unwrap();
     let q = fault(&build(&e, &p), t);
-    assert_eq!((q.why.as_str(), q.fixes.iter().map(|f| f.say.as_str()).collect::<Vec<_>>()), ("An M6 thread needs a bore of ⌀5, and this one has ⌀6.8", vec!["Make the bore ⌀5", "Use M8"]));
+    assert_eq!((q.why.english(), q.fixes.iter().map(|f| f.say.english()).collect::<Vec<_>>()), ("M6 needs a bore of ⌀5, and this one has ⌀6.8", vec!["Make the bore ⌀5", "Use M8"]));
     let mut r = p.clone();
     q.fixes[0].apply(&mut r).unwrap();
     assert_eq!(build(&e, &r).step(t).unwrap().is, Is::Fine);

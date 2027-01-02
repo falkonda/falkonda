@@ -54,15 +54,65 @@ fn cut(m: &Mesh, step: f64) -> Option<Mesh> {
 impl Drawn {
     /// `at` says the value and the movement of a place, with the direction out of the material if it is known.
     pub fn new(m: &Mesh, step: f64, at: impl Fn(P, P) -> (f64, P) + Sync) -> Self {
-        let mesh = Arc::new(finer(m, step));
+        Self::on(Arc::new(finer(m, step)), at)
+    }
+    fn on(mesh: Arc<Mesh>, at: impl Fn(P, P) -> (f64, P) + Sync) -> Self {
         let four = |(s, u): (f64, P)| [s as f32, u[0] as f32, u[1] as f32, u[2] as f32];
         let v = mesh.v.par_iter().map(|c| four(at([c[0] as f64, c[1] as f64, c[2] as f64], [c[3] as f64, c[4] as f64, c[5] as f64]))).collect();
         let all: Vec<Vec3> = mesh.edges.iter().flat_map(|e| e.pts.iter().copied()).collect();
         let lines = all.par_iter().map(|q| four(at([q.x, q.y, q.z], [0.0; 3]))).collect();
         Self { mesh, bent: Arc::new(Bent::new(v, lines)) }
     }
+    /// The same triangles with other values.
+    pub fn again(&self, at: impl Fn(P, P) -> (f64, P) + Sync) -> Self { Self::on(self.mesh.clone(), at) }
     /// The highest and the lowest value on some faces.
     pub fn span(&self, face: u32) -> Option<(f64, f64)> { self.mesh.v.iter().zip(&self.bent.v).filter(|(c, _)| c[6].to_bits() == face).map(|(_, v)| v[0] as f64).fold(None, |r: Option<(f64, f64)>, v| Some(r.map_or((v, v), |r| (r.0.min(v), r.1.max(v))))) }
+}
+
+/// Thin tubes along some ways, with the number of each place as its value, and arrow heads on them.
+pub fn tubes(ways: &[Vec<(P, f64)>], r: f64) -> Option<Drawn> {
+    use app_solve::cells::{cross, dot, sub, unit};
+    const N: usize = 5;
+    let far = |a: P, b: P| { let d = sub(a, b); dot(d, d).sqrt() };
+    let (mut v, mut t, mut b) = (vec![], vec![], vec![]);
+    for w in ways {
+        // only where it turns or has gone on for a while
+        let mut l: Vec<(P, f64)> = vec![];
+        for (i, p) in w.iter().enumerate() {
+            let gone = l.last().map_or(f64::MAX, |q| far(p.0, q.0));
+            let turns = i + 1 < w.len() && l.last().is_some_and(|q| dot(unit(sub(p.0, q.0)), unit(sub(w[i + 1].0, p.0))) < 0.995);
+            if gone > 12.0 * r || turns && gone > 2.0 * r || i + 1 == w.len() && gone > r { l.push(*p); }
+        }
+        let long: f64 = l.windows(2).map(|q| far(q[0].0, q[1].0)).sum();
+        if l.len() < 3 || long < 10.0 * r { continue; }
+        let mut ring = |at: P, u: P, x: P, r: f64, s: f64| -> u32 {
+            let from = v.len() as u32;
+            for i in 0..N { let a = i as f64 / N as f64 * std::f64::consts::TAU; let n: P = std::array::from_fn(|c| u[c] * a.cos() + x[c] * a.sin()); v.push([(at[0] + n[0] * r) as f32, (at[1] + n[1] * r) as f32, (at[2] + n[2] * r) as f32, n[0] as f32, n[1] as f32, n[2] as f32, f32::from_bits(0)]); b.push([s as f32, 0.0, 0.0, 0.0]); }
+            from
+        };
+        let mut join = |a: u32, c: u32| for q in 0..N as u32 { let k = (q + 1) % N as u32; t.extend([[a + q, a + k, c + k], [a + q, c + k, c + q]]); };
+        let heads = ((long / (90.0 * r)) as usize).clamp(1, 6);
+        let (mut gone, mut done, mut last) = (0.0, 0, None);
+        let mut u = [1.0, 0.0, 0.0];
+        for i in 0..l.len() {
+            let d = unit(sub(l[(i + 1).min(l.len() - 1)].0, l[i.saturating_sub(1)].0));
+            // carried along without turning around the way
+            let q: P = { let k = dot(u, d); std::array::from_fn(|c| u[c] - k * d[c]) };
+            u = if last.is_some() && dot(q, q) > 1e-6 { unit(q) } else { unit(cross(d, if d[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [0.0, 1.0, 0.0] })) };
+            let x = cross(d, u);
+            let now = ring(l[i].0, u, x, r, l[i].1);
+            if let Some(p) = last { join(p, now); gone += far(l[i].0, l[i - 1].0); }
+            last = Some(now);
+            if done < heads && gone > long * (done as f64 + 0.5) / heads as f64 {
+                let (c, a) = (ring(l[i].0, u, x, 0.9 * r, l[i].1), ring(l[i].0, u, x, 3.2 * r, l[i].1));
+                let e = ring(std::array::from_fn(|c| l[i].0[c] + d[c] * 9.0 * r), u, x, 0.05 * r, l[i].1);
+                join(c, a);
+                join(a, e);
+                done += 1;
+            }
+        }
+    }
+    (!t.is_empty()).then(|| Drawn { mesh: Arc::new(Mesh::new(v, t, 1, vec![])), bent: Arc::new(Bent::new(b, vec![])) })
 }
 
 #[cfg(test)]

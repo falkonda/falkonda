@@ -1,0 +1,149 @@
+From 3e29eeccb161323df44713b3dba54f712200db28 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 09:36:39 +0000
+Subject: [PATCH] occt-bopds: edges are intersected in blocks, and only the
+ pairs that meet are kept
+
+Two bodies with thousands of edges in the same place, such as a part joined with a turned copy of itself, have millions of pairs of
+edges. Each got its own state for the intersection before the first was done: 9.8 GB for a part with 30 steps. Now it is as much as 16384 pairs need.
+---
+ .../occt-bopds/src/bopalgo/pave_filler_3.rs   | 83 ++++++++++---------
+ 1 file changed, 45 insertions(+), 38 deletions(-)
+
+diff --git a/crates/occt-bopds/src/bopalgo/pave_filler_3.rs b/crates/occt-bopds/src/bopalgo/pave_filler_3.rs
+index 751f5a1..b192c5f 100644
+--- a/crates/occt-bopds/src/bopalgo/pave_filler_3.rs
++++ b/crates/occt-bopds/src/bopalgo/pave_filler_3.rs
+@@ -10,9 +10,9 @@ use occt_brepadaptor::BRepAdaptorCurve;
+ use occt_extrema::geom_api::ProjectPointOnCurve;
+ use occt_extrema2::brep_bnd;
+ use occt_geom::CurveType;
+-use occt_gp::{precision, Pnt};
++use occt_gp::precision;
+ use occt_inttools::tools::Tools as IntTools;
+-use occt_inttools::{EdgeEdge, Range, ShrunkRange};
++use occt_inttools::{CommonPrt, EdgeEdge, Range, ShrunkRange};
+ use occt_topo::brep::tool as bt;
+ use occt_topo::{Edge, ShapeEnum, Vertex};
+ 
+@@ -47,14 +47,46 @@ impl PaveFiller {
+             t12: f64,
+             t21: f64,
+             t22: f64,
+-            bb1: BndBox,
+-            bb2: BndBox,
+             quick: bool,
+         }
+ 
++        // Two bodies with thousands of edges in the same place have millions of pairs, of which few meet. So the pairs are
++        // intersected in blocks, as they do not depend on each other, and only those that meet are kept.
++        const BLOCK: usize = 1 << 14;
+         let mut tasks: Vec<EeTask> = Vec::new();
++        let mut met: Vec<(EeTask, Option<Vec<CommonPrt>>)> = Vec::new();
+         let mut pb_box_cache: HashMap<u64, BndBox> = HashMap::new();
+         let fuzz = self.options.fuzzy_value();
++        let run_parallel = self.options.run_parallel();
++        let intersect = |tasks: &mut Vec<EeTask>, met: &mut Vec<(EeTask, Option<Vec<CommonPrt>>)>| {
++            let mut algos: Vec<EdgeEdge> = tasks
++                .iter()
++                .map(|task| {
++                    let mut ee_algo = EdgeEdge::from_edges_ranges(
++                        task.e1.clone(),
++                        task.t11,
++                        task.t12,
++                        task.e2.clone(),
++                        task.t21,
++                        task.t22,
++                    );
++                    ee_algo.use_quick_coincidence_check(task.quick);
++                    ee_algo.set_fuzzy_value(fuzz);
++                    ee_algo
++                })
++                .collect();
++            let long = !tasks.iter().all(|t| is_simple_edge(&t.e1) && is_simple_edge(&t.e2));
++            let done = occt_parallel::map_mut(run_parallel, long, &mut algos, &mut (), || (), |_, _, ee_algo| {
++                ee_algo.perform().is_ok() && ee_algo.is_done()
++            });
++            for ((task, ee_algo), done) in tasks.drain(..).zip(&algos).zip(done) {
++                if !done {
++                    met.push((task, None));
++                } else if !ee_algo.common_parts().is_empty() {
++                    met.push((task, Some(ee_algo.common_parts().to_vec())));
++                }
++            }
++        };
+ 
+         for (ne1, ne2) in pairs {
+             if self.ds().shape_info(ne1).has_flag() || self.ds().shape_info(ne2).has_flag() {
+@@ -98,51 +130,26 @@ impl PaveFiller {
+                         t12,
+                         t21,
+                         t22,
+-                        bb1,
+-                        bb2,
+                         quick,
+                     });
++                    if tasks.len() == BLOCK {
++                        intersect(&mut tasks, &mut met);
++                    }
+                 }
+             }
+         }
++        intersect(&mut tasks, &mut met);
+ 
+         let mut mpblpb: OrderedPbMap<Vec<PaveBlockHandle>> = OrderedPbMap::new();
+         let mut mvcpb: Vec<(Vertex, CoupleOfPaveBlocks)> = Vec::new();
+         let mut m_edges: BTreeSet<i32> = BTreeSet::new();
+ 
+-        // As in OCCT, intersect every pair first (they do not depend on each other), then treat the results in order.
+-        let mut algos: Vec<EdgeEdge> = tasks
+-            .iter()
+-            .map(|task| {
+-                let mut ee_algo = EdgeEdge::from_edges_ranges(
+-                    task.e1.clone(),
+-                    task.t11,
+-                    task.t12,
+-                    task.e2.clone(),
+-                    task.t21,
+-                    task.t22,
+-                );
+-                ee_algo.use_quick_coincidence_check(task.quick);
+-                ee_algo.set_fuzzy_value(fuzz);
+-                ee_algo
+-            })
+-            .collect();
+-        let run_parallel = self.options.run_parallel();
+-        let long = !tasks.iter().all(|t| is_simple_edge(&t.e1) && is_simple_edge(&t.e2));
+-        let done = occt_parallel::map_mut(run_parallel, long, &mut algos, &mut (), || (), |_, _, ee_algo| {
+-            ee_algo.perform().is_ok() && ee_algo.is_done()
+-        });
+-
+-        for ((task, ee_algo), done) in tasks.into_iter().zip(&algos).zip(done) {
+-            let _ = AlgoToolsBOP::trsf_to_point(&task.bb1, &task.bb2, &Pnt::new(0.0, 0.0, 0.0), 1.0e-5);
+-            if !done {
++        // As in OCCT, every pair was intersected first; now the results are treated in order.
++        for (task, cprts) in met {
++            let Some(cprts) = cprts else {
+                 self.add_intersection_failed_warning();
+                 continue;
+-            }
+-            let cprts = ee_algo.common_parts();
+-            if cprts.is_empty() {
+-                continue;
+-            }
++            };
+ 
+             let pb1 = task.pb1;
+             let pb2 = task.pb2;
+@@ -178,7 +185,7 @@ impl PaveFiller {
+             };
+ 
+             let nb_cprts = cprts.len();
+-            for cp in cprts {
++            for cp in &cprts {
+                 match cp.shape_type() {
+                     ShapeEnum::Vertex => {
+                         if !is_split1 || !is_split2 {
+-- 
+2.43.0
+

@@ -1,4 +1,5 @@
 //! A circuit board as a solid: the board with its true outline and its holes, and a box for every part on it.
+use ecad_say::say;
 use super::{Made, Run};
 use crate::fault::{Do, no};
 use crate::shape::Shape;
@@ -88,7 +89,7 @@ fn plate(c: &Circuit) -> Shape {
 impl Run<'_> {
     pub(super) fn circuit(&mut self, s: &Step, c: &Circuit) -> Do<()> {
         let b = &c.board;
-        if b.w < 0.1 || b.d < 0.1 || b.t < 0.01 { return no("There is nothing on this board"); }
+        if b.w < 0.1 || b.d < 0.1 || b.t < 0.01 { return no(say!("There is nothing on this board")); }
         let mut all: Vec<Made> = vec![self.bar(s, 0, Frame::WORLD, &plate(c), -b.t, 0.0)?];
         for q in c.blocks() {
             let [x, y] = [0, 1].map(|i| (q.lo[i] + q.hi[i]) / 2.0);

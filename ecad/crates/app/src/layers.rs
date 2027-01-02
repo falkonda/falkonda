@@ -2,9 +2,10 @@
 //! at once. Above the cut through the board stands why, and what another number would cost; a
 //! click takes it, whatever we think of it.
 
-use ecad_say::Said;
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
+use crate::known::known;
 use crate::lay::Origin;
 use crate::theme;
 use crate::ui::{Area, Side, TextStyle, Ui, id, text};
@@ -95,7 +96,7 @@ pub(crate) fn chosen(board: &Board) -> Option<usize> {
 
 /// Takes everything off that is on copper layers which a board with so many has not. Says how much
 /// that is, in words.
-fn clear_layers(board: &mut Board, count: usize) -> Result<Option<String>, EditError> {
+fn clear_layers(board: &mut Board, count: usize) -> Result<Option<Said>, EditError> {
     let copper = board.layers.iter().filter(|l| l.layer.is_copper()).map(|l| l.layer);
     let inner = |l: &Layer| !l.is_outer_copper();
     let gone: Vec<Layer> = copper
@@ -121,7 +122,7 @@ fn clear_layers(board: &mut Board, count: usize) -> Result<Option<String>, EditE
     let others: Vec<_> = shapes.chain(texts).collect();
     let all: Vec<_> = [&tracks[..], &vias, &zones, &others].concat();
     let names: Vec<String> = gone.iter().map(|l| l.name().to_string()).collect();
-    board.edit("Clear layers", |e| {
+    board.edit(word!("Clear layers"), |e| {
         for node in parts {
             e.change(node, |doc| {
                 let is_named =
@@ -137,19 +138,19 @@ fn clear_layers(board: &mut Board, count: usize) -> Result<Option<String>, EditE
         }
         e.delete(&all)
     })?;
-    let count = |n: usize, one: &str, many: &str| match n {
+    let count = |n: usize, one: Said, many: Said| match n {
         0 => None,
-        1 => Some(format!("1 {one}")),
-        n => Some(format!("{n} {many}")),
+        1 => Some(say!("1 {one}")),
+        n => Some(say!("{n} {many}")),
     };
     let lost = [
-        count(tracks.len(), "piece of track", "pieces of track"),
-        count(vias.len(), "via", "vias"),
-        count(zones.len(), "filled area", "filled areas"),
-        count(others.len(), "drawing", "drawings"),
+        count(tracks.len(), say!("piece of track"), say!("pieces of track")),
+        count(vias.len(), say!("via"), say!("vias")),
+        count(zones.len(), say!("filled area"), say!("filled areas")),
+        count(others.len(), say!("drawing"), say!("drawings")),
     ];
-    let lost: Vec<String> = lost.into_iter().flatten().collect();
-    Ok((!lost.is_empty()).then(|| lost.join(", ")))
+    let lost: Vec<Said> = lost.into_iter().flatten().collect();
+    Ok((!lost.is_empty()).then(|| Said::join(lost, ", ")))
 }
 
 /// The same board with these layers, also if it was on aluminium before.
@@ -194,34 +195,34 @@ pub(crate) fn is_open(board: &Board) -> bool {
 }
 
 /// What there is to say about a number of layers, the most important first.
-fn says(offer: &Offer, choice: &Choice) -> Vec<String> {
+fn says(offer: &Offer, choice: &Choice) -> Vec<Said> {
     let n = choice.layers();
     if n == offer.best().layers() {
-        return vec![format!("{n} layers are best: {}.", choice.why)];
+        return vec![say!("{n} layers are best: {}.", choice.why)];
     }
     let mut loses = choice.loses.iter();
     let Some(first) = loses.next() else {
         return vec![match choice.why.strip_prefix("costs more") {
-            Some(why) => format!("{n} layers cost more{why}."),
-            None => format!("{n} layers: {}.", choice.why),
+            Some(why) => say!("{n} layers cost more{why}."),
+            None => say!("{n} layers: {}.", choice.why),
         }];
     };
-    let but = if n < offer.best().layers() { "cost less" } else { "cost more" };
+    let but = if n < offer.best().layers() { say!("cost less") } else { say!("cost more") };
     let mut rest = first.chars();
     let start = rest.next().map(|c| c.to_ascii_lowercase()).into_iter();
-    let first = format!("{n} layers {but}, but {}{}.", start.collect::<String>(), rest.as_str());
-    std::iter::once(first).chain(loses.map(|l| format!("{l}."))).collect()
+    let first = say!("{n} layers {but}, but {}{}.", start.collect::<String>(), rest.as_str());
+    std::iter::once(first).chain(loses.map(|l| say!("{l}."))).collect()
 }
 
 impl Document {
     /// Takes the same board with other layers. The parts are still there, in the same order, so
     /// they stay selected.
-    fn take_layers(&mut self, board: Board, label: String) {
+    fn take_layers(&mut self, board: Board, label: impl Into<Said>) {
         let mut selection = std::mem::take(&mut self.selection);
         selection.retain(|t| matches!(t, Target::Part(_)));
         let old = Board::clone(&self.board);
         let rules = board.beside.rules.clone();
-        self.take_board(board.in_place_of(old, label));
+        self.take_board(board.in_place_of(old, label.into()));
         if rules.is_some() {
             Arc::make_mut(&mut self.board).beside.rules = rules;
         }
@@ -259,13 +260,13 @@ impl App {
 
     /// The number of layers of the board, or of the one that is on its way.
     pub fn layers_now(&self) -> Option<usize> {
-        let placing = self.layouts.origin().map(|o| count(&o.base));
-        placing.or(self.layers_making()).or(self.doc.as_ref().map(|d| count(&d.board)))
+        let placing = self.layouts.origin().map(|o| known(&o.base).copper);
+        placing.or(self.layers_making()).or(self.doc.as_ref().map(|d| known(&d.board).copper))
     }
 
     /// The number of layers that somebody took instead of the best one.
     pub(crate) fn own_layers(&self) -> Option<usize> {
-        let now = count(&self.doc.as_ref()?.board);
+        let now = known(&self.doc.as_ref()?.board).copper;
         let best = self.layers.offer.as_ref()?.best().layers();
         (now != best).then_some(now)
     }
@@ -390,21 +391,21 @@ impl App {
         }
     }
 
-    fn lay_metal(&mut self, board: Board, lost: Option<String>, only_changes: bool) {
+    fn lay_metal(&mut self, board: Board, lost: Option<Said>, only_changes: bool) {
         self.cancel_move();
         self.drop_tool();
         let faults = ecad_metal::check(&board);
         let Some(doc) = &mut self.doc else { return };
         doc.take_layers(board, "Put it on aluminium".to_owned());
         self.after_change();
-        let mut words = if only_changes { "The aluminium has changed".to_owned() } else { "On aluminium now, with one copper layer".to_owned() };
+        let mut words = vec![if only_changes { say!("The aluminium has changed") } else { say!("On aluminium now, with one copper layer") }];
         if let Some(lost) = lost {
-            words += &format!(". Gone with the inner layers: {lost}");
+            words.push(say!("Gone with the inner layers: {lost}"));
         }
         if !faults.is_empty() {
-            words += &format!(". What does not work on it is in the list of mistakes, {}. {}", self.keys_for(Command::Check), faults[0].text);
+            words.push(say!("What does not work on it is in the list of mistakes, {}. {}", self.keys_for(Command::Check), faults[0].text));
         }
-        self.tell(words, !faults.is_empty());
+        self.tell(Said::join(words, ". "), !faults.is_empty());
     }
 
     /// What the board is made of, if it is on aluminium, or the one that is on its way.
@@ -412,7 +413,7 @@ impl App {
         let so_far = self.board_so_far().map(|s| &s.board);
         let base = self.layouts.origin().map(|o| &o.base);
         let board = base.or(so_far).or(self.doc.as_ref().map(|d| &d.board))?;
-        Some((Metal::of(board)?, ecad_metal::mask(board).unwrap_or_else(|| "White".to_owned())))
+        known(board).metal.clone()
     }
 
     /// Gives a board so many copper layers at once, for a tool that needs them.
@@ -437,22 +438,22 @@ impl App {
         let mut board = Board::clone(&doc.board);
         let lost = match clear_layers(&mut board, n) {
             Ok(lost) => lost,
-            Err(e) => return self.tell(format!("The board keeps its layers: {e}"), true),
+            Err(e) => return self.tell(say!("The board keeps its layers: {e}"), true),
         };
-        doc.take_layers(stacked(&board, choice), format!("Take {n} copper layers"));
+        doc.take_layers(stacked(&board, choice), say!("Take {n} copper layers"));
         self.after_change();
         let place = self.keys_for(Command::Arrange);
         let route = self.keys_for(Command::Route);
         let back = self.keys_for(Command::Undo);
         let words = match lost {
-            Some(lost) => format!(
+            Some(lost) => say!(
                 "{n} copper layers now. Gone with the others: {lost}. {back} brings them back"
             ),
-            None if is_bare => format!("{n} copper layers now. {place} places the parts anew"),
-            None if n > before => format!(
+            None if is_bare => say!("{n} copper layers now. {place} places the parts anew"),
+            None if n > before => say!(
                 "{n} copper layers now. The new ones are empty, and {route} makes use of them"
             ),
-            None => format!("{n} copper layers now"),
+            None => say!("{n} copper layers now"),
         };
         self.tell(words, false);
     }
@@ -471,26 +472,26 @@ impl App {
         let best = if has_film { 0 } else { offer.best().layers() };
         let last = offer.choices.last().map_or(2, Choice::layers);
         let most = last.max(self.layers.most).max(now);
-        self.ui.head(Area { h: theme::HEAD_ROW, ..area }, "Copper layers", "");
+        self.ui.head(Area { h: theme::HEAD_ROW, ..area }, say!("Copper layers"), "");
         let mut rest = area.inset(theme::PADDING, 0.0);
         rest.cut_top(HEAD);
         let again = match made {
-            Made::Whole(_) => "Makes the board again.",
-            Made::Placed(ref o) if o.routed => "Places and routes again.",
-            Made::Placed(_) => "Places the parts again.",
-            Made::Bare | Made::Own => "",
+            Made::Whole(_) => say!("Makes the board again."),
+            Made::Placed(ref o) if o.routed => say!("Places and routes again."),
+            Made::Placed(_) => say!("Places the parts again."),
+            Made::Bare | Made::Own => Said::default(),
         };
         let words = |n: usize| {
             if n == 1 {
-                return vec![METAL.to_owned()];
+                return vec![METAL.into()];
             }
             if n > MOST {
-                return vec![SAYS[n - MOST - 1].to_owned()];
+                return vec![SAYS[n - MOST - 1].into()];
             }
             let again = (n != now && !again.is_empty()).then(|| again.to_owned());
             let says = match has_film {
-                true if n < 3 => vec!["Too few for a flexible part in a rigid board.".to_owned()],
-                true => vec![format!("{n} layers. The flexible part has those of them that you choose on its page.")],
+                true if n < 3 => vec![say!("Too few for a flexible part in a rigid board.")],
+                true => vec![say!("{n} layers. The flexible part has those of them that you choose on its page.")],
                 false => says(&offer, &offer.with(n)),
             };
             again.into_iter().chain(says).collect::<Vec<_>>()
@@ -504,7 +505,7 @@ impl App {
         let mut hovered = None;
         let mut taken = None;
         // One control with a field for each, as only one of them can be true.
-        let label = |n: usize| if n == best { format!("{n}  best") } else { n.to_string() };
+        let label = |n: usize| if n == best { say!("{n}  best") } else { n.to_string().into() };
         let style = text(theme::BODY, theme::TEXT).semibold();
         let all = (2..=most).step_by(2).map(|n| (n, self.ui.width(&label(n), style) + 20.0));
         let mut shown: Vec<(usize, f32)> = all.collect();
@@ -614,10 +615,10 @@ impl App {
 }
 
 /// As many whole sentences as there is room for.
-fn lines(ui: &mut Ui, w: f32, words: &[String]) -> Vec<Said> {
+fn lines(ui: &mut Ui, w: f32, words: &[Said]) -> Vec<Said> {
     let mut lines = Vec::new();
     for n in 1..=words.len() {
-        let longer = ui.wrapped(&words[..n].join(" "), w, LINES + 1, SMALL);
+        let longer = ui.wrapped(&Said::join(words[..n].iter().cloned(), " "), w, LINES + 1, SMALL);
         if n > 1 && longer.len() > SHORT {
             break;
         }

@@ -12,9 +12,9 @@ const TOP: f64 = 12.0;
 impl Desk {
     /// Whether these words stand somewhere, also inside of a longer text.
     fn has_words(&self, words: &str) -> bool { self.s.f.ui.tree.n.iter().any(|e| if let app_ui::el::Kind::Text(q) = &e.kind { q.spans.iter().map(|s| s.text.as_str()).collect::<String>().contains(words) } else { false }) }
-    fn wrong(&self) -> Vec<String> { self.app().work().unwrap().built.as_ref().unwrap().steps.iter().filter_map(|s| if let app_engine::Is::Fails(f) = &s.is { Some(f.why.clone()) } else { None }).collect() }
+    fn wrong(&self) -> Vec<String> { self.app().work().unwrap().built.as_ref().unwrap().steps.iter().filter_map(|s| if let app_engine::Is::Fails(f) = &s.is { Some(f.why.english().to_string()) } else { None }).collect() }
     /// Circles of ⌀4 on the top of the block, in a sketch that is finished.
-    fn dotted(&mut self, l: &[(f64, f64)]) {
+    pub fn dotted(&mut self, l: &[(f64, f64)]) {
         self.go("key Shift S").hit(0.0, 0.0, TOP).go("key C");
         for (i, p) in l.iter().enumerate() { self.click(p.0, p.1); if i == 0 { self.go("type 4; key Enter"); } else { self.go("type 4; key Enter"); } }
         self.go("key Esc; key Esc; key Enter");
@@ -30,7 +30,7 @@ fn holes_at_all_points_of_a_sketch() {
     let whole = d.volume();
     let at = [(-20.0, -10.0), (20.0, -10.0), (20.0, 10.0), (-20.0, 10.0)];
     d.dotted(&at);
-    d.go("key H; click M5; click On top; click Points of a sketch");
+    d.go("key H; click M5; click Simple; click Points of a sketch");
     // the sketch that was drawn last is the one that is meant, or it is picked at one of its lines
     if !matches!(d.last(), Does::Hole(h) if h.of != 0) { d.hit(22.0, 10.0, TOP); }
     let s = screw("M5").unwrap();
@@ -57,7 +57,7 @@ fn holes_in_inches_and_for_pipes() {
     let mut d = Desk::block("inch", 60.0, 60.0, 30.0);
     let whole = d.volume();
     let bore = |w: f64| PI * w * w / 4.0 * 30.0;
-    d.go("key H; click M6; click On top").hit(0.0, 0.0, 30.0).go("click Inch");
+    d.go("key H; click M6; click Simple").hit(0.0, 0.0, 30.0).go("click Inch");
     let s = screw("1/4-20 UNC").unwrap();
     is(&d, whole, bore(s.clear), "1/4, through");
     d.go("click Threaded");
@@ -98,7 +98,7 @@ fn holes_in_inches_and_for_pipes() {
 fn a_tapered_hole() {
     let mut d = Desk::block("taper", 60.0, 40.0, TOP);
     let whole = d.volume();
-    d.go("key H; click Own size; click On top").hit(0.0, 0.0, TOP).go("click Diameter; type 10; key Tab; click Tapered; click 1:10");
+    d.go("key H; click Own size; click Simple").hit(0.0, 0.0, TOP).go("click Diameter; type 10; key Tab; click Tapered; click 1:10");
     let cone = |a: f64, b: f64| PI / 3.0 * TOP * (a * a + a * b + b * b);
     is(&d, whole, cone(5.0, 5.0 - TOP / 20.0), "1:10");
     d.go("key Enter");
@@ -108,7 +108,7 @@ fn a_tapered_hole() {
 #[test]
 fn helpers_on_the_stage() {
     let mut d = Desk::block("helpers", 60.0, 40.0, TOP);
-    d.go("key H; click Own size; click On top").hit(0.0, 0.0, TOP).go("click Diameter; type 20; key Enter");
+    d.go("key H; click Own size; click Simple").hit(0.0, 0.0, TOP).go("click Diameter; type 20; key Enter");
     d.go("key Esc").tool("axis").hit(10.0, 0.0, TOP);
     let (id, l) = *d.app().work().unwrap().axles().last().expect("there is no axis");
     assert!((l[0].x.abs() + l[0].y.abs() + l[1].x.abs() + l[1].y.abs()) < 1e-6, "{l:?}");
@@ -135,7 +135,7 @@ fn helpers_on_the_stage() {
 fn single_copies() {
     let mut d = Desk::block("copies", 100.0, 40.0, TOP);
     let whole = d.volume();
-    d.go("key H; click Own size; click On top").hit(-40.0, 0.0, TOP).go("click Diameter; type 6; key Enter; step Hole; key P; wait 200");
+    d.go("key H; click Own size; click Simple").hit(-40.0, 0.0, TOP).go("click Diameter; type 6; key Enter; step Hole; key P; wait 200");
     let one = PI * 9.0 * TOP;
     if let Does::Pattern(p) = d.last() { assert!(!p.what.is_empty()); } else { d.hit(-37.0, 0.0, TOP); }
     d.s.f.app.alter_tool(|x| if let Does::Pattern(p) = x { p.how = Array::Grid(Grid { n: 5.0.into(), gap: 18.0.into(), ..Grid::default() }); });
@@ -164,7 +164,7 @@ fn fasten_knows_inches_and_pipes() {
     let e = &d.app().asm().unwrap().fast.empty;
     let good: Vec<_> = e.iter().filter_map(|e| e.plan.as_ref().ok()).collect();
     assert_eq!(good.len(), 2, "{e:?}");
-    for p in &good { assert_eq!((p.items.len(), p.items[0].norm.of.as_str(), p.items[0].norm.size.as_str()), (1, "b18.3", q)); assert!(p.say.ends_with("in"), "{}", p.say); }
+    for p in &good { assert_eq!((p.items.len(), p.items[0].norm.of.as_str(), p.items[0].norm.size.as_str()), (1, "b18.3", q)); assert!(p.say().ends_with("in"), "{}", p.say().english()); }
     assert!(d.says("G 1/4 is a pipe thread. No screw goes in, it takes a pipe fitting."), "{:?}", e.iter().map(|e| e.plan.as_ref().err()).collect::<Vec<_>>());
     // each kind of screw, pointed at the hole by hand, turns into the one that fits
     let w = d.app().work().unwrap();
@@ -173,10 +173,24 @@ fn fasten_knows_inches_and_pipes() {
     let aim = e.iter().find(|e| e.plan.is_ok()).unwrap().aim;
     for (of, gets) in [("iso4762", "b18.3"), ("iso10642", "b18.3f"), ("iso7089", "b18.21.1"), ("b18.3", "b18.3")] {
         let c = Choice { norm: Norm::new(app_doc::norms::family(of).unwrap()), len: 0.0, auto: true, washer: true, nut: Some("iso4032") };
-        let p = field.fit(&aim, &c).unwrap_or_else(|e| panic!("{of}: {e}"));
+        let p = field.fit(&aim, &c).unwrap_or_else(|e| panic!("{of}: {}", e.english()));
         assert_eq!(p.items[0].norm.of, gets, "{of}");
         if gets == "b18.3" { assert_eq!((p.items.len(), p.items[1].norm.of.as_str(), p.items[1].norm.size.as_str()), (2, "b18.21.1", "1/4")); }
     }
     d.go("click Fasten; wait 500");
+}
+/// A hole from another program says nothing about itself. Its width tells inches from millimetres.
+#[test]
+fn fasten_tells_inches_by_the_width_of_a_hole() {
+    for (q, of) in [("1/4-20 UNC", "b18.3"), ("3/8-16 UNC", "b18.3"), ("M5", "iso4762"), ("M6", "iso4762"), ("M8", "iso4762")] {
+        let l = [(-15.0, -8.0)];
+        let mut d = Desk::pile("fasten-width", &[(25.0, vec![hole(Fit::Thread, q, Head::None, &l)]), (8.0, vec![hole(Fit::Clear, q, Head::None, &l)])]);
+        d.go("key F; wait 1500");
+        let a = d.app().work().unwrap().asm.as_ref().unwrap();
+        let aim = a.fast.empty.iter().find(|e| e.plan.is_ok()).unwrap().aim;
+        let c = Choice { norm: Norm::new(app_doc::norms::family("iso4762").unwrap()), len: 0.0, auto: true, washer: false, nut: None };
+        let p = a.field(&Default::default()).fit(&aim, &c).unwrap_or_else(|e| panic!("{q}: {}", e.english()));
+        assert_eq!((p.items[0].norm.of.as_str(), p.items[0].norm.size.as_str()), (of, q));
+    }
 }
 use app_doc::norms::Norm;

@@ -57,7 +57,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.look.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 150 # the first time nothing is kept yet
+    timeout-minutes: 240 # the first time nothing is kept yet, and Windows needs 155
     env:
       # The CAD app is a workspace of its own. Two at a time for the importer: one of its packages takes 8 GB of memory to compile.
       WHAT: ${{ matrix.part == 'both' && '--workspace' || format('--manifest-path cad/Cargo.toml --target-dir target{0}', matrix.part == 'importer' && ' -p app-exchange -j 2' || '') }}

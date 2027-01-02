@@ -1,0 +1,26 @@
+[package]
+name = "app-robot"
+description = "Robots of the simulators: reads and writes URDF, SDF and MJCF, and turns them into assemblies and back."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app-doc = { path = "../app-doc" }
+app-joint = { path = "../app-joint" }
+ecad-say = { workspace = true }
+app-mesh = { path = "../app-mesh" }
+kern-math.workspace = true
+kern-occt.workspace = true
+kern-script.workspace = true
+# The files of MuJoCo, with all their classes and included files. Apache-2.0, from the makers of Rapier.
+mjcf-rs = { version = "0.36", features = ["msh"] }
+# The skin around a shape, and several of them for a hollow one. Apache-2.0, as above.
+parry3d-f64 = { version = "0.31", default-features = false, features = ["std", "alloc", "spade", "required-features"] }
+rayon = "1"
+# The recipes of ROS from which URDF is made. MIT.
+xacro-rs = "0.2"
+roxmltree = "0.21"

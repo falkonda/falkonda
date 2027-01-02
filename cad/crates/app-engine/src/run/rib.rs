@@ -1,17 +1,18 @@
 //! Ribs: a line becomes a wall that grows until the part stops it. Its ends run on to the part by themselves.
+use ecad_say::say;
 use super::*;
 use app_doc::steps::{Grows, Rib, Stands};
 use app_sketch::rib::{beside, next_to, run_on};
 
 impl Run<'_> {
     pub(super) fn rib(&mut self, s: &Step, e: &Rib) -> Do<()> {
-        if self.bodies.is_empty() { return no("There is nothing solid yet that a rib could hold on to"); }
+        if self.bodies.is_empty() { return no(say!("There is nothing solid yet that a rib could hold on to")); }
         let flat = self.flat(e.of)?;
         let frame = flat.frame;
         let lines = self.along(s.id, &flat.plan, &[], &e.lines)?;
         let t = self.size(s.id, "t", &e.t, 2.0)?;
         let taper = self.num(&e.taper)?;
-        if !(0.0..=45.0).contains(&taper) { return Err(Fault::new("The draft of a rib has to be between 0° and 45°").fix("Use 1°", Mend::Set(at(s.id, "taper"), 1.0)).into()); }
+        if !(0.0..=45.0).contains(&taper) { return Err(Fault::new(say!("The draft of a rib has to be between 0° and 45°")).fix(say!("Use 1°"), Mend::Set(at(s.id, "taper"), 1.0)).into()); }
         // how far everything reaches, seen from the sketch
         let (mut near, mut room) = (Aabb3::EMPTY, Aabb3::EMPTY);
         for b in &self.bodies {
@@ -24,12 +25,12 @@ impl Run<'_> {
         // in steps, so that it stays the same while the part only grows a little
         let step = |v: f64| (v / 10.0).round() * 10.0;
         let (centre, r) = (Point2::new(step((lo.x + hi.x) / 2.0), step((lo.y + hi.y) / 2.0)), ((lo.dist(hi) + t) / 10.0).ceil() * 10.0 + 20.0);
-        let turned = |why: &str| -> Stop { Fault::new(why).fix("Other way", Mend::Flip(s.id)).into() };
+        let turned = |why: ecad_say::Said| -> Stop { Fault::new(why).fix(say!("Other way"), Mend::Flip(s.id)).into() };
         let (tools, spots) = match e.grows {
             Grows::Down => {
                 let dir: f64 = if e.flip { 1.0 } else { -1.0 };
                 let deep = if e.flip { hi.z } else { -lo.z };
-                if deep < 1e-6 { return Err(turned("There is nothing on this side for the rib to stand on")); }
+                if deep < 1e-6 { return Err(turned(say!("There is nothing on this side for the rib to stand on"))); }
                 let far = (deep / 10.0).ceil() * 10.0 + 20.0;
                 let shapes = self.wall(s.id, &run_on(&lines, 4.0 * r), t, &e.stands)?;
                 let tools = self.pull(s, &frame, &shapes, ((dir * far).min(0.0), (dir * far).max(0.0)), -taper, 0.0)?;
@@ -41,19 +42,19 @@ impl Run<'_> {
                 (tools, spots)
             }
             Grows::Along => {
-                let row = crate::shape::rows(&lines).ok_or_else(|| Fault::new("Lines that branch have no side to grow to").fix("Grow it away from the sketch", Mend::Grow(s.id, Grows::Down)))?;
-                let cells = next_to(&row, !e.flip, centre, r).ok_or_else(|| Fault::new("A closed line has no side to grow to").fix("Grow it away from the sketch", Mend::Grow(s.id, Grows::Down)))?;
+                let row = crate::shape::rows(&lines).ok_or_else(|| Fault::new(say!("Lines that branch have no side to grow to")).fix(say!("Grow it away from the sketch"), Mend::Grow(s.id, Grows::Down)))?;
+                let cells = next_to(&row, !e.flip, centre, r).ok_or_else(|| Fault::new(say!("A closed line has no side to grow to")).fix(say!("Grow it away from the sketch"), Mend::Grow(s.id, Grows::Down)))?;
                 let shapes: Vec<Shape> = cells.iter().map(Shape::of).collect();
                 let span = match e.stands { Stands::Middle => (-t / 2.0, t / 2.0), Stands::In => (0.0, t), Stands::Out => (-t, 0.0) };
                 let mut tools = self.pull(s, &frame, &shapes, span, 0.0, 0.0)?;
                 if taper > 1e-9 {
                     // thinnest at its line, thicker towards the part
                     let ends = (row[0].1.start(), row[row.len() - 1].1.end());
-                    let u = (ends.1 - ends.0).normalized().ok_or_else(|| Fault::new("Draft needs a line with two ends").fix("Leave the draft away", Mend::Set(at(s.id, "taper"), 0.0)))?;
+                    let u = (ends.1 - ends.0).normalized().ok_or_else(|| Fault::new(say!("Draft needs a line with two ends")).fix(say!("Leave the draft away"), Mend::Set(at(s.id, "taper"), 0.0)))?;
                     let g = u.perp() * if e.flip { -1.0 } else { 1.0 };
                     let top = row.iter().flat_map(|l| l.1.trace(0.0, 1.0)).map(|p| (p - ends.0).dot(g)).fold(f64::MAX, f64::min);
                     let o = ends.0 + g * top;
-                    let rest = Frame::new(frame.to_world(Vec3::new(o.x, o.y, 0.0)), frame.dir_to_world(Vec3::new(g.x, g.y, 0.0)), frame.z()).ok_or_else(|| Fault::new("This draft cannot be made here"))?;
+                    let rest = Frame::new(frame.to_world(Vec3::new(o.x, o.y, 0.0)), frame.dir_to_world(Vec3::new(g.x, g.y, 0.0)), frame.z()).ok_or_else(|| Fault::new(say!("This draft cannot be made here")))?;
                     let f = self.eng.own(s.id, 0);
                     tools = tools.into_iter().map(|m| self.sized(Mix::new("rib draft").key(m.key).num(taper).frame(&rest).done(), f, s.id, "taper", |_| None, |cx| {
                         let sides: Vec<usize> = lies(&m.body)?.iter().enumerate().filter(|(_, l)| matches!(l.sits, Sits::Plane { n, .. } if n.cross(frame.z()).norm() < 1e-6)).map(|l| l.0).collect();
@@ -89,8 +90,8 @@ impl Run<'_> {
                 loose += hit.chunks(spots.len() / lines.max(1)).filter(|l| l.iter().filter(|h| **h).count() * 2 > l.len()).count();
             }
         }
-        if out.is_empty() { return Err(if any { Fault::new("The rib runs past the part and finds no hold on this side") } else { Fault::new("The rib lies inside the part and adds nothing") }.fix("Other way", Mend::Flip(s.id)).into()); }
-        if loose > 0 { self.remark(Fault::new(if loose == 1 { "One of its lines finds no hold and was left out".into() } else { format!("{loose} of its lines find no hold and were left out") })); }
+        if out.is_empty() { return Err(if any { Fault::new(say!("The rib runs past the part and finds no hold on this side")) } else { Fault::new(say!("The rib lies inside the part and adds nothing")) }.fix(say!("Other way"), Mend::Flip(s.id)).into()); }
+        if loose > 0 { self.remark(Fault::new(say!("One of its lines finds no hold and was left out|{loose} of its lines find no hold and were left out"))); }
         Ok(out)
     }
 }

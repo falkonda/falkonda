@@ -1,4 +1,5 @@
 //! What the tool in the hand gets from the pointer and the keys, and the numbers that stand at it.
+use ecad_say::{Said, say};
 use super::alter::{Changer, Job, Measure, Mirror, Offset, Trim};
 use super::draw::{Ctx, Drawer, FULL, FULL_FROM, FULL_TO, Taken, What};
 use super::hand::Hand;
@@ -12,7 +13,7 @@ use app_ui::el::Mods;
 use app_ui::geom::Pt;
 
 /// The numbers of a drawing tool, in the order in which Tab goes through them.
-pub const FIELDS: [&str; 4] = ["sk 0", "sk 1", "sk 2", "sk 3"];
+pub const FIELDS: [&str; 4] = [ecad_say::code("sk 0"), ecad_say::code("sk 1"), ecad_say::code("sk 2"), ecad_say::code("sk 3")];
 pub const SIDES: &str = "sk sides";
 
 impl App {
@@ -153,7 +154,7 @@ impl App {
     pub fn sketch_tool_key(&mut self, k: &str) -> bool {
         let Some(Tool::Draw(d)) = self.session().and_then(|s| s.tool.as_ref()) else { return false };
         match (d.what, k) {
-            (What::Line, "A") if d.begun() => { self.typing = None; if self.with_drawer(|d, c| d.flip_bend(c)) != Some(true) { self.tell("An arc runs on from a line. Draw one first, or take the tool Arc.", None); } true }
+            (What::Line, "A") if d.begun() => { self.typing = None; if self.with_drawer(|d, c| d.flip_bend(c)) != Some(true) { self.tell(say!("An arc runs on from a line. Draw one first, or take the tool Arc."), None); } true }
             (What::Polygon, "Up" | "Down") => { let n = self.habits.sides; self.set_sides(if k == "Up" { n + 1 } else { n.saturating_sub(1) }); true }
             _ => false,
         }
@@ -178,11 +179,11 @@ impl App {
 
     // ---- the numbers at the line ----
     pub fn field_info(&self, k: &str) -> Option<Info> {
-        let i = |value: f64, sign, kind, min, max, sum, name: &str| Info { value, sign, kind, min, max, sum, drives: None, name: name.into() };
-        if k == SIDES { return self.see_drawer(|d, c| (d.what == What::Polygon).then(|| i(c.h.sides as f64, "", Kind::Count, 3.0, 64.0, None, "Sides")))?; }
+        let i = |value: f64, sign, kind, min, max, sum, name: Said| Info { value, sign, kind, min, max, sum, drives: None, name: name.into() };
+        if k == SIDES { return self.see_drawer(|d, c| (d.what == What::Polygon).then(|| i(c.h.sides as f64, "", Kind::Count, 3.0, 64.0, None, say!("Sides"))))?; }
         if let Some(i) = self.bring_info(k).or_else(|| self.slant_info(k)).or_else(|| self.moving_info(k)) { return Some(i); }
         let n = FIELDS.iter().position(|f| *f == k)?;
-        self.see_drawer(|d, c| { let f = d.fields.get(n)?; let (lo, hi) = if f.name == FULL { (FULL_FROM, FULL_TO) } else { (0.0, if f.angle { 360.0 } else { 10000.0 }) }; Some(i(d.value(c, n), f.sign, if f.angle { Kind::Angle } else { Kind::Length }, lo, hi, f.lock.as_ref().and_then(|l| l.1.clone()), f.name)) })?
+        self.see_drawer(|d, c| { let f = d.fields.get(n)?; let (lo, hi) = if f.name == FULL { (FULL_FROM, FULL_TO) } else { (0.0, if f.angle { 360.0 } else { 10000.0 }) }; Some(i(d.value(c, n), f.sign, if f.angle { Kind::Angle } else { Kind::Length }, lo, hi, f.lock.as_ref().and_then(|l| l.1.clone()), f.name.clone())) })?
     }
     /// Locks a number of the tool. False if it is not one of its numbers.
     pub fn field_set(&mut self, k: &str, v: f64, text: Option<&str>, _done: bool) -> bool {
@@ -227,10 +228,10 @@ impl App {
         if enter && self.session().is_some_and(|s| s.slip.is_none() && s.tool.is_some()) { self.tool_enter(); }
     }
     /// The words at the pointer: what a tool snaps to, or what was said last.
-    pub fn pointer_word(&self) -> Option<(String, Tone)> {
+    pub fn pointer_word(&self) -> Option<(Said, Tone)> {
         let s = self.session()?;
         if let Some(w) = &s.word { return Some((w.text.clone(), w.mood)); }
-        let w = self.see_drawer(|d, _| d.cur.as_ref().map(|c| c.s.say.clone()))??;
+        let w = self.see_drawer(|d, _| d.cur.as_ref().map(|c| c.s.words()))??;
         (!w.is_empty()).then_some((w, Tone::Plain))
     }
 }

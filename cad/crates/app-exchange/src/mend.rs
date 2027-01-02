@@ -11,6 +11,7 @@ use cadmpeg_ir::eval::{admission::EvaluationAdmission, model_curve_point_by_id};
 use cadmpeg_ir::index::ModelIndex;
 use cadmpeg_ir::geometry::analytic::{CircleCurve, ConeSurface, CylinderSurface, LineCurve, PlaneSurface, SphereSurface, TorusSurface};
 use cadmpeg_ir::geometry::{Curve, CurveGeometry, SolvedCurveGeometry, SolvedSurfaceGeometry, SurfaceGeometry};
+use cadmpeg_ir::geometry::procedural_curves::ProceduralCurveDefinition as Way;
 use cadmpeg_ir::geometry::procedural_surfaces::ProceduralSurfaceDefinition as Rule;
 use cadmpeg_ir::geometry::blends::{BlendCrossSection, BlendRadiusLaw};
 use cadmpeg_ir::geometry::nurbs::{NurbsCurve, NurbsPoleGrid, NurbsSurface, NurbsSurfaceAxis, WeightedPole3};
@@ -48,12 +49,20 @@ pub fn ends(t: &mut Topology) {
 }
 
 /// A part of a circle turned around an axis is a ball or a ring. SolidWorks often keeps it as the turned curve.
-fn turned(t: &mut Topology) {
+pub fn turned(t: &mut Topology) {
     let mut found: Vec<(usize, SolvedSurfaceGeometry, bool, Option<Vec3>)> = vec![];
     for (i, f) in t.faces.iter().enumerate() {
         let Some(SurfaceGeometry::Procedural { construction, cache: None }) = t.surfaces.iter().find(|s| s.id == f.surface).map(|s| &s.geometry) else { continue };
         let Some(Rule::AxisRevolution(q)) = t.procedural_surfaces.iter().find(|p| p.id == *construction).map(|p| p.definition()) else { continue };
         let Some(own) = t.curves.iter().find(|c| c.id == *q.directrix()) else { continue };
+        // (FreeCAD says which circle, and which part of it)
+        let part = match &own.geometry {
+            CurveGeometry::Procedural { construction, .. } => t.procedural_curves.iter().find(|p| p.id == *construction).and_then(|p| if let Way::Subset(s) = p.definition() { Some(s) } else { None }),
+            _ => None,
+        };
+        let Some(own) = part.map_or(Some(own), |s| t.curves.iter().find(|c| c.id == *s.source())) else { continue };
+        let ahead = part.is_none_or(|s| *s.sense());
+        let range = part.map(|s| s.parameter_range().endpoints()).or(own.parameter_range.map(|r| r.endpoints()));
         let Some(SolvedCurveGeometry::Circle(k)) = own.geometry.solved() else { continue };
         let (o, d, c, n, x, r) = (point3(q.axis_origin()), vec3(q.axis_direction().as_raw()), point3(k.center()), vec3(k.frame().axis().as_raw()), vec3(k.frame().reference().as_raw()), k.radius().get());
         // The circle lies in one plane with the axis.
@@ -69,18 +78,27 @@ fn turned(t: &mut Topology) {
         let around = if foot.dist(c) < 1e-6 { around() } else { None };
         let made = if foot.dist(c) < 1e-6 { let d = around.unwrap_or(d); square(d).and_then(|side| SphereSurface::try_new(pos(foot), dir(d), dir(side), r).ok()).map(SolvedSurfaceGeometry::Sphere) }
             else { (c - foot).normalized().filter(|_| foot.dist(c) > r + 1e-6).and_then(|side| TorusSurface::try_new(pos(foot), dir(d), dir(side), foot.dist(c), r).ok()).map(SolvedSurfaceGeometry::Torus) };
+        // A ring that would cut itself is no ring in a STEP file, and near the axis nobody can tell its two sides apart. As a spline it is exact too.
+        let made = made.or_else(|| {
+            let [a, b] = range.filter(|r| (r[1] - r[0]).abs() < std::f64::consts::PI)?;
+            let row = crate::spline::Rows::arc(c, x * r, n.cross(x) * r, a.min(b), a.max(b))?;
+            let side = (c - foot).normalized()?;
+            row.points(0).iter().all(|p| (*p - o).dot(side) > 1e-6).then_some(())?;
+            row.around(o, d).map(SolvedSurfaceGeometry::Nurbs)
+        });
         // The turned curve looks to where its turn and its own direction say, the ball always outwards.
         let y = n.cross(x);
         // (in the middle of the part that is turned, if the file says which that is)
-        let part = own.parameter_range.map(|r| { let [a, b] = r.endpoints(); let (s, c) = (0.5 * (a + b)).sin_cos(); (x * c + y * s, y * c - x * s) });
+        let part = range.map(|[a, b]| { let (s, c) = (0.5 * (a + b)).sin_cos(); (x * c + y * s, y * c - x * s) });
         let Some((p, along)) = part.into_iter().chain([(x, y), (y, -x), (x + y, y - x)]).find(|(w, _)| d.cross(c + w.normalized().unwrap_or(*w) * r - o).norm() > 1e-3 * r) else { continue };
         let p = p.normalized().unwrap_or(p);
-        let out = d.cross(c + p * r - o).cross(along).dot(p) > 0.0;
+        let out = if matches!(made, Some(SolvedSurfaceGeometry::Nurbs(_))) { ahead } else { (d.cross(c + p * r - o).cross(along).dot(p) > 0.0) == ahead };
         // The face lies to the left of its border, looked at from the side it shows.
         let pole = around.map(|d| foot + d * if (f.sense == Sense::Forward) == out { r } else { -r });
         if let Some(m) = made { found.push((i, m, out, pole)); }
     }
-    for (n, (i, m, out, pole)) in found.into_iter().enumerate() {
+    let first = t.surfaces.len();
+    for (n, (i, m, out, pole)) in found.into_iter().enumerate().map(|(n, f)| (first + n, f)) {
         let Ok(id) = cadmpeg_ir::ids::SurfaceId::mint(format!("exchange:turned:surface#{n}")) else { continue };
         let Some(mut own) = t.surfaces.iter().find(|s| s.id == t.faces[i].surface).cloned() else { continue };
         (own.id, own.geometry) = (id.clone(), SurfaceGeometry::Solved(m));
@@ -135,7 +153,7 @@ fn spin(t: &Topology, line: &CurveId, o: Vec3, z: Vec3) -> Option<(SolvedSurface
     spun_line(p, q, o, z)
 }
 /// The line from `p` to `q` turned around the axis.
-fn spun_line(p: Vec3, q: Vec3, o: Vec3, z: Vec3) -> Option<(SolvedSurfaceGeometry, bool)> {
+pub fn spun_line(p: Vec3, q: Vec3, o: Vec3, z: Vec3) -> Option<(SolvedSurfaceGeometry, bool)> {
     let out = |p: Vec3| p - o - z * (p - o).dot(z);
     let side = if out(p).norm() > out(q).norm() { out(p) } else { out(q) }.normalized()?;
     // The line lies in one plane with the axis.
@@ -528,6 +546,7 @@ pub fn arcs(t: &mut Topology) {
         }));
         found.extend(arc.map(|a| (i, a)));
     }
+    found.extend((0..t.edges.len()).filter_map(|i| Some((i, meridian(t, i)?))));
     for (i, (circle, angle)) in found {
         let (Ok(id), Ok(range)) = (CurveId::mint(format!("exchange:arc:curve#{i}")), ParameterInterval::new([0.0, angle])) else { continue };
         t.curves.push(Curve { id: id.clone(), geometry: CurveGeometry::Solved(SolvedCurveGeometry::Circle(circle)), parameter_range: None, source_object: None });
@@ -535,6 +554,30 @@ pub fn arcs(t: &mut Topology) {
         let edge = t.edges[i].id.clone();
         for c in t.coedges.iter_mut().filter(|c| c.edge == edge) { c.pcurves.clear(); c.use_curve = None; }
     }
+}
+/// The seam of a ball that is given as a free curve misses the pole by a hair, and there its way on the face goes wild. As the arc it
+/// stands for it meets the pole.
+fn meridian(t: &Topology, edge: usize) -> Option<(CircleCurve, f64)> {
+    let e = &t.edges[edge];
+    let g = t.curves.iter().find(|c| Some(&c.id) == e.curve())?.geometry.solved()?;
+    let SolvedCurveGeometry::Nurbs(c) = g else { return None };
+    let mut uses = t.coedges.iter().filter(|c| c.edge == e.id);
+    let (a, b) = (uses.next()?, uses.next()?);
+    if uses.next().is_some() { return None; }
+    let face = |c: &cadmpeg_ir::topology::Coedge| t.loops.iter().find(|l| l.id == c.owner_loop).map(|l| &l.face);
+    if face(a)? != face(b)? { return None; }
+    let f = t.faces.iter().find(|f| Some(&f.id) == face(a))?;
+    let SolvedSurfaceGeometry::Sphere(s) = t.surfaces.iter().find(|s| s.id == f.surface)?.geometry.solved()? else { return None };
+    let (o, r) = (point3(s.center()), s.radius().get().abs());
+    let n = e.ends.as_ref()?;
+    let [p, q] = [crate::slit::place(t, &n.start)?, crate::slit::place(t, &n.end)?].map(|p| (p - o).normalized());
+    let (p, q) = (p?, q?);
+    let z = p.cross(q).normalized()?;
+    let rows = crate::spline::Rows::curve(c)?;
+    let [k0, k1] = match &e.carrier { EdgeCarrier::Bounded(_, i) => i.endpoints(), _ => rows.ends() };
+    let near = |x: Vec3| (x.norm() - r).abs() < 2e-5 && x.dot(z).abs() < 2e-5 && p.cross(x).dot(z) > -2e-5 && x.cross(q).dot(z) > -2e-5;
+    if !(0..=24).all(|i| near(rows.at(k0 + (k1 - k0) * f64::from(i) / 24.0, 0) - o)) { return None; }
+    Some((CircleCurve::try_new(pos(o), dir(z), dir(p), r).ok()?, p.dot(q).clamp(-1.0, 1.0).acos()))
 }
 /// Other edges that only say where they run on a face get a curve of their own, through points of it. Else they would be lost
 /// where the face gets another surface here.

@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 10:10:45 +0000
+Subject: [PATCH] occt-io: a spline whose knots go on beyond its ends is read
+ without them
+
+Some programs write closed curves and surfaces with the knots of periodic ones. Their first and last poles lie beside them, so
+neither the seam nor the border was found, a wall between two rims came inside out and its area and volume were wrong. What lies
+beyond the ends is cut away, and a surface that closes is periodic again, as its rims may begin anywhere around it.
+---
+ crates/occt-io/src/step_read.rs | 37 +++++++++++++++++++++++++++++----
+ 1 file changed, 33 insertions(+), 4 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 13ab4bd..7846a37 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -88,6 +88,35 @@ pub struct StepLost {
+ /// than to a hundredth of a millimetre, and a broken number would keep every search for a point on its curve busy without an end.
+ const FAR: f64 = 1e11;
+ 
++/// The knots of a spline may go on beyond its ends, as some programs write closed ones. Then its first and last poles lie beside
++/// it, and whoever looks at those for its border, or for where it closes, is misled. This is the same spline without what
++/// lies beyond.
++fn clamped_curve(mut c: BSplineCurve) -> Result<BSplineCurve> {
++    if !c.is_periodic() && beyond(c.multiplicities(), c.degree()) {
++        let (a, b) = (c.first_parameter(), c.last_parameter());
++        c.segment(a, b, precision::p_confusion())?;
++    }
++    Ok(c)
++}
++fn clamped_surface(mut s: BSplineSurface) -> Result<BSplineSurface> {
++    if !s.is_u_periodic() && !s.is_v_periodic() && (beyond(s.u_multiplicities(), s.u_degree()) || beyond(s.v_multiplicities(), s.v_degree())) {
++        let (ua, ub, va, vb) = s.bounds();
++        let (u, v) = (beyond(s.u_multiplicities(), s.u_degree()), beyond(s.v_multiplicities(), s.v_degree()));
++        s.segment(ua, ub, va, vb, precision::p_confusion(), precision::p_confusion())?;
++        // One that closes was periodic where it comes from, and its edges may begin anywhere around it.
++        if u && s.is_u_closed() {
++            s.set_u_periodic();
++        }
++        if v && s.is_v_closed() {
++            s.set_v_periodic();
++        }
++    }
++    Ok(s)
++}
++fn beyond(mults: &[i32], degree: i32) -> bool {
++    mults.first().is_some_and(|m| *m <= degree) || mults.last().is_some_and(|m| *m <= degree)
++}
++
+ /// A point whose weight is a thousand million times that of another holds the whole curve: no such curve was ever drawn.
+ fn weighed(id: u64, w: &[f64]) -> Result<()> {
+     let (least, most) = w.iter().fold((f64::INFINITY, 0.0f64), |b, w| (b.0.min(*w), b.1.max(*w)));
+@@ -857,11 +886,11 @@ impl<'a> StepContext<'a> {
+         if let Some(wv) = weights_opt {
+             let weights: Vec<f64> = wv.iter().filter_map(StepVal::as_real).collect();
+             weighed(id, &weights)?;
+-            Ok(BSplineCurve::new_rational(
++            clamped_curve(BSplineCurve::new_rational(
+                 poles, weights, knots, mults, deg, periodic, true,
+             )?)
+         } else {
+-            Ok(BSplineCurve::new(poles, knots, mults, deg, periodic)?)
++            clamped_curve(BSplineCurve::new(poles, knots, mults, deg, periodic)?)
+         }
+     }
+ 
+@@ -1167,12 +1196,12 @@ impl<'a> StepContext<'a> {
+                 }
+             }
+             weighed(id, &weights)?;
+-            Ok(BSplineSurface::new_rational(
++            clamped_surface(BSplineSurface::new_rational(
+                 &poles, &weights, nb_v, &u_knots, &v_knots, &u_mults, &v_mults, u_deg, v_deg,
+                 u_per, v_per,
+             )?)
+         } else {
+-            Ok(BSplineSurface::new(
++            clamped_surface(BSplineSurface::new(
+                 &poles, nb_v_checked(nb_v)?, &u_knots, &v_knots, &u_mults, &v_mults, u_deg, v_deg,
+                 u_per, v_per,
+             )?)

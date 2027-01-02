@@ -281,17 +281,18 @@ impl Work {
         self.cut = Cutting { open: true, axis, at, flip: [e.x, e.y, e.z][axis] > at };
     }
     /// Puts the cut where it is told, with the dark line around the material, and measures it.
-    pub fn show_cut(&mut self) { self.cut_lines(); self.put_boards(); }
+    pub fn show_cut(&mut self) { self.cut_lines(); self.put_boards(); self.put_near(); }
     fn cut_lines(&mut self) {
         self.scene.cut = self.cut.open.then(|| self.cut.cut());
         self.clear_ones();
-        self.scene.items.truncate(self.asm.as_ref().map_or(self.shown.len() + self.table.items.len() + self.coils.len(), |a| a.pieces.len()));
+        self.scene.items.truncate(self.mounts().map_or(self.shown.len() + self.table.items.len() + self.coils.len(), |a| a.pieces.len()));
+        self.near_gone();
         self.sliced = None;
         self.moved = true;
         if self.film.is_some() { return; }
         let Some(cut) = self.scene.cut else { return };
         let (mut all, mut lines, mut full) = (Sliced::default(), vec![], false);
-        if let Some(a) = &self.asm {
+        if let Some(a) = self.mounts() {
             for (p, i) in a.pieces.iter().zip(&self.scene.items) {
                 if !i.visible || i.veil { continue; }
                 // the cut as the body sees it, and what comes of it back in its place

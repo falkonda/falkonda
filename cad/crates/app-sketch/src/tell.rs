@@ -5,14 +5,14 @@ use crate::geom::{left_of, rank};
 use crate::model::{Drawn, Entity, EntityId, PointId};
 use crate::names::toward;
 use crate::ways::{Motion, Moves, Scene, Way};
-use crate::words::{and, cap};
+use ecad_say::{Said, say};
 use kern_math::{Point2, Vec2};
 use std::cmp::Reverse;
 use std::collections::HashSet;
 
 /// Something that moves as a whole and could give the sentence its name.
 struct Who {
-    name: String,
+    name: Said,
     size: f64,
     at: Point2,
     /// A single thing, by its place in the list, and the row of things it is part of. A closed row can also stand for itself.
@@ -81,7 +81,7 @@ impl Scene {
             seen.extend(&r.ids);
         }
         for (i, e) in self.sk.ents.iter().enumerate().filter(|(_, e)| ids.contains(&e.id) && !seen.contains(&e.id) && !e.help) {
-            let (name, row) = (self.names.of(e.id).into(), self.names.row.get(&e.id).copied());
+            let (name, row) = (self.names.of(e.id), self.names.row.get(&e.id).copied());
             list.push(match (&e.what, ends(&e.what)) {
                 (_, Some([a, b])) => {
                     // a line that slides sideways to itself shows it best
@@ -106,37 +106,35 @@ impl Scene {
         // its name, and who goes along
         let main = list.first();
         let mut at = main.map(|o| o.at);
-        let mut who = main.map_or(String::new(), |o| format!("the {}", o.name));
-        let mut also = String::new();
+        let mut who = main.map_or(Said::default(), |o| say!("the {}", o.name));
+        let mut also = Said::default();
         if let Some(main) = main {
-            let rest: Vec<String> = list[1..].iter().filter(|o| o.whole || o.row.is_none_or(|r| o.row != main.row || !self.names.rows[r].closed)).map(|o| format!("the {}", o.name)).collect();
-            if list.len() > 1 && drawn().all(|e| ids.contains(&e.id) || matches!(e.what, Entity::Circle { c, .. } if pin(c))) { who = "everything".into(); }
-            else if rest.len() > 2 { also = format!("{} other things go along", rest.len()); }
-            else if !rest.is_empty() { also = cap(&and(&rest)) + if rest.len() > 1 { " go along" } else { " goes along" }; }
+            let rest: Vec<Said> = list[1..].iter().filter(|o| o.whole || o.row.is_none_or(|r| o.row != main.row || !self.names.rows[r].closed)).map(|o| say!("the {}", o.name)).collect();
+            if list.len() > 1 && drawn().all(|e| ids.contains(&e.id) || matches!(e.what, Entity::Circle { c, .. } if pin(c))) { who = say!("everything"); }
+            else { also = match &rest[..] { [] => also, [a] => say!("{a} goes along").large(), [a, b] => say!("{a} and {b} go along").large(), _ => say!("{} other things go along", rest.len()) }; }
         } else if let Some(p) = m.pts.iter().copied().find(|&p| drawn().any(|e| e.what.points().any(|q| q == p))).or_else(|| m.pts.iter().copied().find(|p| self.used.contains(p))).or(m.pts.first().copied()) {
-            who = format!("the {}", self.names.at(p));
+            who = say!("the {}", self.names.at(p));
             at = Some(self.place(p));
         }
 
         let along = |e: &Entity| ends(e).is_some_and(|[a, b]| e.is_line() && dir.cross(b - a).abs() < 1e-5 * a.dist(b));
-        let end = |d: Vec2| toward(if d.x.abs() > d.y.abs() { Vec2::new(d.x, 0.0) } else { Vec2::new(0.0, d.y) }).to_string() + " end";
+        let end = |d: Vec2| say!("{} end", toward(if d.x.abs() > d.y.abs() { Vec2::new(d.x, 0.0) } else { Vec2::new(0.0, d.y) }));
         let lines = || self.sk.ents.iter().filter(|e| e.what.is_line());
-        let mut say = String::new();
+        let mut say = Said::default();
         match kind {
             Motion::Slide { .. } => {
                 let slot = main.and_then(|o| Some((o, &self.names.rows[o.row?]))).filter(|(_, r)| r.kind == "slot" && r.ids.iter().any(|&i| self.sk.entity(i).is_some_and(|e| along(&e))));
-                if let Some((_, r)) = slot.filter(|s| !s.0.whole) { say = format!("the {} can get longer", r.name); also.clear(); }
+                if let Some((_, r)) = slot.filter(|s| !s.0.whole) { say = say!("the {} can get longer", r.name); also = Said::default(); }
                 else {
                     let tiny = 1e-6 * size;
-                    let how = if dir.y.abs() < 1e-5 { "sideways".into() } else if dir.x.abs() < 1e-5 { "up and down".into() } else if slot.is_some() { "along its length".into() } else {
+                    say = if dir.y.abs() < 1e-5 { say!("{who} can slide sideways") } else if dir.x.abs() < 1e-5 { say!("{who} can slide up and down") } else if slot.is_some() { say!("{who} can slide along its length") } else {
                         // along a line it stays on, or one it keeps touching
                         let meets = |e: &Drawn| ends(&e.what).is_some_and(|[a, b]| m.pts.iter().any(|&p| e.what.points().any(|q| q == p) || left_of(self.place(p), a, b).abs() < tiny));
                         let round = main.and_then(|o| o.one).map(|i| self.sk.ents[i].what.clone()).and_then(|e| Some((self.place(e.centre()?), self.sk.radius_of(&e))));
                         let touches = |e: &Drawn| ends(&e.what).zip(round).is_some_and(|([a, b], (c, r))| (left_of(c, a, b).abs() - r).abs() < tiny);
                         lines().find(|e| along(&e.what) && !stiff(&e.what) && meets(e)).or_else(|| lines().find(|e| along(&e.what) && !hit.contains(&e.id) && touches(e)))
-                            .map_or("at an angle".into(), |e| format!("along the {}", self.names.of(e.id)))
+                            .map_or_else(|| say!("{who} can slide at an angle"), |e| say!("{who} can slide along the {}", self.names.of(e.id)))
                     };
-                    say = format!("{who} can slide {how}");
                 }
             }
             Motion::Turn { .. } => {
@@ -145,16 +143,16 @@ impl Scene {
                 let arc = |e: &&Drawn| on_hub(e) && matches!(e.what, Entity::Arc { .. });
                 let rim = self.sk.ents.iter().filter(arc).find(|e| e.what.ends().into_iter().flatten().any(|p| m.goes(p))).filter(|_| list.is_empty());
                 let own = main.and_then(|o| o.one).map(|i| self.sk.ents[i].what.clone()).filter(Entity::is_line).and_then(|e| e.ends()).and_then(|[a, b]| hub.iter().find_map(|&p| if p == a { Some([a, b]) } else if p == b { Some([b, a]) } else { None }));
-                say = if let Some(e) = rim { format!("{who} can slide along the {}", self.names.of(e.id)) }
-                else if hub.contains(&PointId::ORIGIN) { format!("{who} can turn about the origin") }
-                else if let Some([a, b]) = own { format!("{who} can turn about its {}", end(self.place(a) - self.place(b))) }
-                else if let Some(e) = drawn().filter(on_hub).find(|e| matches!(e.what, Entity::Circle { .. })) { format!("{who} can turn about the {}", self.names.of(e.id)) }
-                else if let Some(e) = self.sk.ents.iter().filter(arc).find(|e| main.is_some_and(|o| o.row.is_some() && self.names.row.get(&e.id) == o.row.as_ref())) { let n = self.names.of(e.id); format!("{who} can turn about its {}", n.split(" of the ").next().unwrap_or(n)) }
-                else if self.sk.ents.iter().filter(on_hub).any(|e| e.help) { format!("{who} can turn about its middle") }
-                else if let Some(&p) = hub.first() { format!("{who} can turn about the {}", self.names.at(p)) }
-                else { format!("{who} can turn") };
+                say = if let Some(e) = rim { say!("{who} can slide along the {}", self.names.of(e.id)) }
+                else if hub.contains(&PointId::ORIGIN) { say!("{who} can turn about the origin") }
+                else if let Some([a, b]) = own { say!("{who} can turn about its {}", end(self.place(a) - self.place(b))) }
+                else if let Some(e) = drawn().filter(on_hub).find(|e| matches!(e.what, Entity::Circle { .. })) { say!("{who} can turn about the {}", self.names.of(e.id)) }
+                else if let Some(e) = self.sk.ents.iter().filter(arc).find(|e| main.is_some_and(|o| o.row.is_some() && self.names.row.get(&e.id) == o.row.as_ref())) { say!("{who} can turn about its {}", self.names.part(e.id)) }
+                else if self.sk.ents.iter().filter(on_hub).any(|e| e.help) { say!("{who} can turn about its middle") }
+                else if let Some(&p) = hub.first() { say!("{who} can turn about the {}", self.names.at(p)) }
+                else { say!("{who} can turn") };
             }
-            Motion::Grow { .. } => if list.is_empty() { kind = Motion::Other; } else { say = format!("{who} can change size"); },
+            Motion::Grow { .. } => if list.is_empty() { kind = Motion::Other; } else { say = say!("{who} can change size"); },
             Motion::Size => {
                 let real: Vec<usize> = m.rates.iter().copied().filter(|&i| !self.sk.ents[i].help).collect();
                 if let Some(&i) = real.first().or(m.rates.first()) {
@@ -162,21 +160,25 @@ impl Scene {
                     let (f, n) = (&ents[i], real.len());
                     let name = |i: usize| names.of(ents[i].id);
                     let row = |i: usize| names.row.get(&ents[i].id).map(|&r| &names.rows[r]);
-                    let sort = |id: EntityId| names.of(id).rsplit(' ').next().unwrap_or("circle");
+                    let hole = |id: EntityId| names.of(id).ends_with("hole");
                     let rounds: Vec<EntityId> = row(i).filter(|r| r.closed).map_or(vec![], |r| r.ids.iter().copied().filter(|&e| names.of(e).contains(" round")).collect());
-                    let like: Vec<EntityId> = drawn().filter(|e| matches!(e.what, Entity::Circle { .. }) && sort(e.id) == sort(f.id)).map(|e| e.id).collect();
-                    also.clear();
-                    if let Some(r) = row(i).filter(|r| r.kind == "slot" && n > 0 && real.iter().all(|&j| r.ids.contains(&ents[j].id))) { say = format!("the {} can get wider", r.name); }
+                    let like: Vec<EntityId> = drawn().filter(|e| matches!(e.what, Entity::Circle { .. }) && hole(e.id) == hole(f.id)).map(|e| e.id).collect();
+                    also = Said::default();
+                    if let Some(r) = row(i).filter(|r| r.kind == "slot" && n > 0 && real.iter().all(|&j| r.ids.contains(&ents[j].id))) { say = say!("the {} can get wider", r.name); }
                     else if n > 1 && real.iter().all(|&j| rounds.contains(&ents[j].id)) {
-                        let many = if n == rounds.len() { "the".into() } else { n.to_string() };
-                        let of = name(i).find(" of the ").map_or("", |at| &name(i)[at..]);
-                        say = format!("{many} fillets{of} can change size");
+                        let shape = (names.part(f.id) != name(i)).then(|| row(i)).flatten().map(|r| r.name.clone());
+                        say = match (n == rounds.len(), shape) {
+                            (true, Some(s)) => say!("the fillets of the {s} can change size"), (true, None) => say!("the fillets can change size"),
+                            (false, Some(s)) => say!("{n} fillets of the {s} can change size"), (false, None) => say!("{n} fillets can change size"),
+                        };
                     } else if n > 1 && real.iter().all(|&j| like.contains(&ents[j].id)) {
-                        let many = if n == like.len() { "the".into() } else { n.to_string() };
-                        say = format!("{many} {}s can change size", sort(f.id));
+                        say = match (n == like.len(), hole(f.id)) {
+                            (true, true) => say!("the holes can change size"), (true, false) => say!("the circles can change size"),
+                            (false, true) => say!("{n} holes can change size"), (false, false) => say!("{n} circles can change size"),
+                        };
                     } else {
-                        say = format!("the {} can change size", name(i));
-                        if n > 1 { also = format!("{} other{} with it", n - 1, if n > 2 { "s change" } else { " changes" }); }
+                        say = say!("the {} can change size", name(i));
+                        if n > 1 { also = say!("{} other changes with it|{} others change with it", n - 1); }
                     }
                     near = self.sized(&m.rates).max(1);
                     at = Some(match f.what.centre() { Some(c) if matches!(f.what, Entity::Circle { .. }) => self.place(c), _ => self.sk.piece_of(&f.what).map_or(Point2::ZERO, |g| g.at(0.5).0) });
@@ -194,12 +196,12 @@ impl Scene {
                 }
             }
             if let Some((e, d, a)) = bar {
-                say = format!("the {} can turn about its {}", self.names.of(e), end(d));
-                also = "The rest follows".into();
+                say = say!("the {} can turn about its {}", self.names.of(e), end(d));
+                also = say!("The rest follows");
                 at = Some(a);
             } else {
-                say = format!("{who} can still move");
-                if also.is_empty() && near > 1 { also = "What it is tied to goes along".into(); }
+                say = say!("{who} can still move");
+                if also.is_empty() && near > 1 { also = say!("What it is tied to goes along"); }
             }
         }
 
@@ -226,6 +228,6 @@ impl Scene {
         if let (Some(c), Some(&p)) = (about, m.pts.first()) && (self.place(p) - c).cross(m.go(p)) < 0.0 { for v in &mut m.v { *v = 0.0 - *v; } }
         let go: Vec<Vec2> = m.v[..2 * np].chunks(2).map(|p| Vec2::new(p[0], p[1])).collect();
         let mid = m.pts.iter().fold(Vec2::ZERO, |s, &p| s + self.place(p)) / m.pts.len().max(1) as f64;
-        Way { say: cap(&say), also, kind, go, swell: m.v[2 * np..].to_vec(), ents: m.ents, pts: m.pts, amp: amp.max(1e-3 * size), at: at.unwrap_or(mid), bends, near }
+        Way { say: say.large(), also, kind, go, swell: m.v[2 * np..].to_vec(), ents: m.ents, pts: m.pts, amp: amp.max(1e-3 * size), at: at.unwrap_or(mid), bends, near }
     }
 }

@@ -21,12 +21,14 @@ pub enum Note {
     Thin { t: f64, lost: bool, at: [f64; 3] },
     /// The longest one.
     Bridge { len: f64, at: [f64; 3] },
+    /// There is no room beside the parts for the tower on which the nozzle is cleaned.
+    NoTower,
     /// Hangs out with nothing below. `low` = the lower edge starts almost flat.
     Hangs { by: f64, layers: usize, low: bool, at: [f64; 3] },
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn notes(p: &Print, skin: &Skin, tops: &[f64], shapes: &[Area], gid: &[usize], oid: &[Option<usize>], overs: &[Over], under: &[Under], thin: &[&[Slender]], open: usize) -> Vec<Note> {
+pub fn notes(p: &Print, skins: &[Skin], tops: &[f64], shapes: &[Area], gid: &[usize], oid: &[Option<usize>], overs: &[Over], under: &[Under], thin: &[Vec<Slender>], open: usize) -> Vec<Note> {
     let (o, n) = (&p.set, tops.len());
     if n == 0 { return vec![Note::Empty]; }
     let mut out = vec![];
@@ -34,9 +36,9 @@ pub fn notes(p: &Print, skin: &Skin, tops: &[f64], shapes: &[Area], gid: &[usize
     if size3[2] > plate[2] + 1e-6 { out.push(Note::TooTall); }
     if size3[0] > plate[0] + 1e-6 || size3[1] > plate[1] + 1e-6 {
         let k = if size3[0] > plate[0] { 0 } else { 1 };
-        out.push(Note::TooLong { long: size3[k], plate: plate[k], turn: turned(skin, o) });
+        out.push(Note::TooLong { long: size3[k], plate: plate[k], turn: turned(skins, o) });
     } else if (0..2).any(|k| p.lo[k] < -1e-6 || p.hi[k] > plate[k] + 1e-6) { out.push(Note::OverTheEdge); }
-    else if p.lo[0] - o.brim < o.keep[0] && p.lo[1] - o.brim < o.keep[1] && p.layers.iter().any(|l| l.steps.iter().any(|s| s.run.p.iter().any(|q| f64::from(q[0]) < o.keep[0] && f64::from(q[1]) < o.keep[1]))) { out.push(Note::Corner { turn: turned(skin, o) }); }
+    else if p.lo[0] - o.brim < o.keep[0] && p.lo[1] - o.brim < o.keep[1] && p.layers.iter().any(|l| l.steps.iter().any(|s| s.run.p.iter().any(|q| f64::from(q[0]) < o.keep[0] && f64::from(q[1]) < o.keep[1]))) { out.push(Note::Corner { turn: turned(skins, o) }); }
     if open > 0 { out.push(Note::Gaps); }
     if p.vol < 1e-3 { out.push(Note::Tiny); }
     // is it held on the plate
@@ -46,7 +48,7 @@ pub fn notes(p: &Print, skin: &Skin, tops: &[f64], shapes: &[Area], gid: &[usize
     // the thinnest place speaks for all like it
     // a wall goes on from layer to layer, a sliver does not
     let wall = |i: usize, s: &Slender| s.long > 1.5 && (1..=3).all(|k| [i.checked_sub(k), i.checked_add(k)].into_iter().flatten().filter_map(|j| thin.get(j)).any(|l| l.iter().any(|q| (q.at[0] - s.at[0]).hypot(q.at[1] - s.at[1]) < s.long.max(1.0) && (q.t / s.t - 1.0).abs() < 0.3)));
-    if let Some((i, s)) = thin.iter().enumerate().flat_map(|(i, l)| l.iter().map(move |s| (i, s))).filter(|(i, s)| (*i == 0 || thin[*i - 1].as_ptr() != thin[*i].as_ptr() || *i == 1) && wall(*i, s)).min_by(|a, b| a.1.t.total_cmp(&b.1.t)) { out.push(Note::Thin { t: s.t, lost: s.lost || s.t < 0.27, at: [s.at[0], s.at[1], tops[i]] }); }
+    if let Some((i, s)) = thin.iter().enumerate().flat_map(|(i, l)| l.iter().map(move |s| (i, s))).filter(|(i, s)| (*i == 0 || gid[*i - 1] != gid[*i] || *i == 1) && wall(*i, s)).min_by(|a, b| a.1.t.total_cmp(&b.1.t)) { out.push(Note::Thin { t: s.t, lost: s.lost || s.t < 0.27, at: [s.at[0], s.at[1], tops[i]] }); }
     let far = (1..n).filter_map(|i| oid[i].map(|v| (i, v))).flat_map(|(i, v)| overs[v].bridges.iter().map(move |b| (i, b))).max_by(|a, b| a.1.len.total_cmp(&b.1.len));
     if let Some((i, b)) = far && b.len > 2.0 { out.push(Note::Bridge { len: b.len, at: [b.at[0], b.at[1], tops[i] - p.layers[i].h] }); }
     // places with less than half a strand below them and no support, told by layers that follow each other
@@ -70,8 +72,8 @@ pub fn notes(p: &Print, skin: &Skin, tops: &[f64], shapes: &[Area], gid: &[usize
 fn hanging(v: &Over, i: usize, under: &[Under], w: f64) -> Option<(f64, [f64; 2])> {
     if v.loose.is_empty() { return None; }
     let mut l = v.loose.clone();
-    // the support ends a layer or two below
-    if let Some((_, u)) = (1..=6).filter_map(|k| i.checked_sub(k)).find_map(|k| under[k].as_ref()) { l = sub(&l, &offset(u, 0.8 * U, 50.0)); }
+    // the support ends a layer or two below, and what goes on beside it holds something else
+    for (_, u) in (1..=6).filter_map(|k| i.checked_sub(k)).filter_map(|k| under[k].as_ref()) { if l.is_empty() { break; } l = sub(&l, &offset(u, 0.8 * U, 50.0)); }
     if !v.bridges.is_empty() && !l.is_empty() { let b: Vec<Area> = v.bridges.iter().map(|b| offset(&b.l, 0.8 * U, 50.0)).collect(); l = sub(&l, &or(&b.iter().map(|b| b.as_slice()).collect::<Vec<_>>())); }
     let (a, long) = (total(&l), l.iter().map(|r| around(r)).sum::<f64>() / 2.0);
     if a <= 0.02 * U * U || long <= 1.5 * U || a / long < 0.1 * U { return None; }
@@ -86,10 +88,10 @@ pub fn spot(size: [f64; 2], brim: f64, plate: [f64; 3], keep: [f64; 2]) -> Optio
     (0..2).filter_map(|k| { let v = keep[k] + brim + 0.5; let mut at = mid; at[k] = v; (v + size[k] + brim <= plate[k]).then_some((v - mid[k], at)) }).min_by(|a, b| a.0.total_cmp(&b.0)).map(|v| v.1)
 }
 /// Whether the part fits the plate when it is turned, with 1 mm to spare on every side.
-pub fn fits(s: &Skin, deg: f64, o: &Settings) -> bool {
+pub fn fits(s: &[Skin], deg: f64, o: &Settings) -> bool {
     let (sin, cos) = deg.to_radians().sin_cos();
     let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
-    for p in &s.x { let q = [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos]; for k in 0..2 { lo[k] = lo[k].min(q[k]); hi[k] = hi[k].max(q[k]); } }
+    for p in s.iter().flat_map(|s| &s.x) { let q = [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos]; for k in 0..2 { lo[k] = lo[k].min(q[k]); hi[k] = hi[k].max(q[k]); } }
     spot([hi[0] - lo[0], hi[1] - lo[1]], o.brim + 1.0, o.plate, o.keep).is_some()
 }
-fn turned(s: &Skin, o: &Settings) -> Option<u32> { [90, 45].into_iter().chain(1..180).find(|a| fits(s, *a as f64, o)) }
+fn turned(s: &[Skin], o: &Settings) -> Option<u32> { [90, 45].into_iter().chain(1..180).find(|a| fits(s, *a as f64, o)) }

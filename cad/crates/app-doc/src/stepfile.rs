@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 pub struct Said { pub name: String, pub color: Option<Wear>, pub faces: Vec<(usize, Wear)>, pub count: usize, /** What it is made of. */ pub stuff: Option<Stuff> }
 
 /// Only these matter here. The thousands of points and curves are passed over.
-const KNOWN: [&str; 45] = [
+pub(crate) const KNOWN: [&str; 45] = [
     "PRODUCT_DEFINITION_WITH_ASSOCIATED_DOCUMENTS", "CONTEXT_DEPENDENT_OVER_RIDING_STYLED_ITEM", "PROPERTY_DEFINITION", "PROPERTY_DEFINITION_REPRESENTATION", "MATERIAL_DESIGNATION", "REPRESENTATION", "DESCRIPTIVE_REPRESENTATION_ITEM", "MEASURE_REPRESENTATION_ITEM",
     "MEASURE_WITH_UNIT", "LENGTH_MEASURE_WITH_UNIT", "MASS_MEASURE_WITH_UNIT", "DERIVED_UNIT", "DERIVED_UNIT_ELEMENT", "LENGTH_UNIT", "MASS_UNIT", "SI_UNIT", "CONVERSION_BASED_UNIT", "CHARACTERIZED_OBJECT",
     "CLOSED_SHELL", "OPEN_SHELL", "ORIENTED_CLOSED_SHELL","PRODUCT", "PRODUCT_DEFINITION", "PRODUCT_DEFINITION_FORMATION", "PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIED_SOURCE", "PRODUCT_DEFINITION_SHAPE", "SHAPE_DEFINITION_REPRESENTATION",
@@ -22,10 +22,10 @@ const KNOWN: [&str; 45] = [
 const PAINT: [&str; 12] = ["SURFACE_STYLE_TRANSPARENT", "PRESENTATION_STYLE_BY_CONTEXT", "DRAUGHTING_PRE_DEFINED_COLOUR", "PRESENTATION_STYLE_ASSIGNMENT", "SURFACE_STYLE_USAGE", "SURFACE_SIDE_STYLE", "SURFACE_STYLE_FILL_AREA", "FILL_AREA_STYLE", "FILL_AREA_STYLE_COLOUR", "COLOUR_RGB", "SURFACE_STYLE_RENDERING", "SURFACE_STYLE_RENDERING_WITH_PROPERTIES"];
 
 /// One line of the file: every kind it is, with what stands between its brackets.
-type Entity<'a> = Vec<(&'a str, &'a str)>;
+pub(crate) type Entity<'a> = Vec<(&'a str, &'a str)>;
 
 /// Splits at commas that are in no brackets and in no text.
-fn args(s: &str) -> Vec<&str> {
+pub(crate) fn args(s: &str) -> Vec<&str> {
     let (mut out, mut deep, mut quoted, mut from) = (vec![], 0i32, false, 0);
     for (i, c) in s.bytes().enumerate() {
         match c { b'\'' => quoted = !quoted, _ if quoted => {} b'(' => deep += 1, b')' => deep -= 1, b',' if deep == 0 => { out.push(s[from..i].trim()); from = i + 1; } _ => {} }
@@ -33,10 +33,10 @@ fn args(s: &str) -> Vec<&str> {
     out.push(s[from..].trim());
     out
 }
-fn id(s: &str) -> Option<u64> { s.trim().strip_prefix('#')?.trim().parse().ok() }
-fn list(s: &str) -> Vec<&str> { s.trim().strip_prefix('(').and_then(|s| s.strip_suffix(')')).map_or(vec![], args) }
+pub(crate) fn id(s: &str) -> Option<u64> { s.trim().strip_prefix('#')?.trim().parse().ok() }
+pub(crate) fn list(s: &str) -> Vec<&str> { s.trim().strip_prefix('(').and_then(|s| s.strip_suffix(')')).map_or(vec![], args) }
 /// Every `#12` in it that is not part of a text.
-fn refs(s: &str) -> Vec<u64> {
+pub(crate) fn refs(s: &str) -> Vec<u64> {
     let (mut out, mut quoted) = (vec![], false);
     let b = s.as_bytes();
     let mut i = 0;
@@ -51,7 +51,7 @@ fn refs(s: &str) -> Vec<u64> {
     out
 }
 /// A text of the file as people write it: `''` is one quote, and `\X2\00FC\X0\` a letter.
-fn words(s: &str) -> String {
+pub(crate) fn words(s: &str) -> String {
     let s = s.trim();
     let Some(s) = s.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')) else { return String::new() };
     let s = s.replace("''", "'");
@@ -71,7 +71,9 @@ fn words(s: &str) -> String {
     out.trim().to_string()
 }
 
-fn entities(t: &str) -> BTreeMap<u64, Entity<'_>> {
+fn entities(t: &str) -> BTreeMap<u64, Entity<'_>> { entities_of(t, &|k| KNOWN.contains(&k) || PAINT.contains(&k)) }
+/// Those of which `wanted` knows one of the kinds.
+pub(crate) fn entities_of<'a>(t: &'a str, wanted: &dyn Fn(&str) -> bool) -> BTreeMap<u64, Entity<'a>> {
     let mut out = BTreeMap::new();
     let Some(from) = t.find("DATA;") else { return out };
     let b = t.as_bytes();
@@ -98,7 +100,7 @@ fn entities(t: &str) -> BTreeMap<u64, Entity<'_>> {
             }
             l
         } else { what.split_once('(').and_then(|(k, a)| Some((k.trim(), a.trim_end().strip_suffix(')')?))).into_iter().collect() };
-        if kinds.iter().any(|k| KNOWN.contains(&k.0) || PAINT.contains(&k.0)) { out.insert(no, kinds); }
+        if kinds.iter().any(|k| wanted(k.0)) { out.insert(no, kinds); }
     }
     out
 }
@@ -112,7 +114,7 @@ fn named(s: &str) -> Option<[u8; 3]> {
 }
 
 /// How many kilograms and millimetres a unit stands for, multiplied, and to which powers it has them.
-fn unit(all: &BTreeMap<u64, Entity<'_>>, i: u64, deep: u32) -> Option<(f64, f64, f64)> {
+pub(crate) fn unit(all: &BTreeMap<u64, Entity<'_>>, i: u64, deep: u32) -> Option<(f64, f64, f64)> {
     let e = all.get(&i).filter(|_| deep < 6)?;
     let get = |k: &str| e.iter().find(|q| q.0 == k).map(|q| args(q.1));
     if let Some(a) = get("DERIVED_UNIT") {
@@ -137,7 +139,7 @@ fn unit(all: &BTreeMap<u64, Entity<'_>>, i: u64, deep: u32) -> Option<(f64, f64,
     ((v.1, v.2) == (of(1.0).1, of(1.0).2)).then(|| of(n * v.0))
 }
 /// A number and its unit.
-fn measured(all: &BTreeMap<u64, Entity<'_>>, i: u64) -> Option<(f64, u64)> {
+pub(crate) fn measured(all: &BTreeMap<u64, Entity<'_>>, i: u64) -> Option<(f64, u64)> {
     all.get(&i)?.iter().filter(|k| k.0.contains("MEASURE")).find_map(|k| {
         let a = args(k.1);
         let n = a.iter().find_map(|s| s.strip_suffix(')')?.split_once('(')?.1.trim().parse::<f64>().ok())?;
@@ -189,8 +191,8 @@ fn stuffs(all: &BTreeMap<u64, Entity<'_>>, shown: &HashMap<u64, u64>) -> HashMap
 }
 
 /// A solid in the file: what is said of it, its number, those of the shape and the part it is in, and those of its faces.
-struct Found { said: Said, id: u64, within: u64, part: Option<u64>, faces: Vec<u64> }
-fn read(all: &BTreeMap<u64, Entity<'_>>) -> Vec<Found> {
+pub(crate) struct Found { pub said: Said, pub id: u64, pub within: u64, pub part: Option<u64>, pub faces: Vec<u64> }
+pub(crate) fn read(all: &BTreeMap<u64, Entity<'_>>) -> Vec<Found> {
     let part = |i: u64, k: &str| all.get(&i).and_then(|e| e.iter().find(|q| q.0 == k)).map(|q| args(q.1));
     let nth = |a: &[&str], n: usize| a.get(n).and_then(|s| id(s));
     let is_solid = |i: u64| all.get(&i).is_some_and(|e| e.iter().any(|q| matches!(q.0, "MANIFOLD_SOLID_BREP" | "BREP_WITH_VOIDS" | "TESSELLATED_SOLID")));
@@ -334,11 +336,18 @@ fn read(all: &BTreeMap<u64, Entity<'_>>) -> Vec<Found> {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Paint { pub color: Option<[u8; 3]>, pub faces: Vec<(usize, [u8; 3])>, pub count: usize, pub stuff: Option<(String, f64)> }
 /// Text as a file holds it, the other way round than `string`.
-fn quoted(s: &str) -> String {
+pub(crate) fn quoted(s: &str) -> String {
     use std::fmt::Write;
     let mut out = String::new();
     for c in s.chars() { match c { '\'' => out += "''", '\\' => out += "\\\\", ' '..='~' => out.push(c), c if (c as u32) < 0x20 => {} c if (c as u32) < 0x1_0000 => { let _ = write!(out, "\\X2\\{:04X}\\X0\\", c as u32); } c => { let _ = write!(out, "\\X4\\{:08X}\\X0\\", c as u32); } } }
     out
+}
+
+/// The largest number of an entity in the file: new ones go on behind it.
+pub(crate) fn last(text: &str) -> u64 {
+    let (b, mut last, mut i) = (text.as_bytes(), 0u64, 0);
+    while i < b.len() { if b[i] == b'#' { let mut n = 0u64; while i + 1 < b.len() && b[i + 1].is_ascii_digit() { i += 1; n = n.saturating_mul(10).saturating_add(u64::from(b[i] - b'0')); } last = last.max(n.min(1 << 40)); } i += 1; }
+    last
 }
 
 /// The file with colours and materials in it. Where it is not clear which solid or face is meant, they stay without.
@@ -348,9 +357,7 @@ pub fn paint(text: &str, looks: &[Paint]) -> String {
     let found = read(&all);
     let end = text.rfind("ENDSEC;");
     let (Some(end), true, true) = (end, found.len() == looks.len(), looks.iter().any(|l| l.color.is_some() || !l.faces.is_empty() || l.stuff.is_some())) else { return text.into() };
-    // numbers go on behind the largest one
-    let (b, mut last, mut i) = (text.as_bytes(), 0u64, 0);
-    while i < b.len() { if b[i] == b'#' { let mut n = 0u64; while i + 1 < b.len() && b[i + 1].is_ascii_digit() { i += 1; n = n.saturating_mul(10).saturating_add(u64::from(b[i] - b'0')); } last = last.max(n.min(1 << 40)); } i += 1; }
+    let mut last = last(text);
     let mut out = String::new();
     let mut add = |s: &str| { last += 1; let _ = writeln!(out, "#{last}={s};"); last };
     let mut styles: HashMap<[u8; 3], u64> = HashMap::new();

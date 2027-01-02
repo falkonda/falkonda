@@ -5,6 +5,8 @@
 //! rings DIN 471 and 472, keys DIN 6885 A, inserts of the series that CNC Kitchen and Ruthex share, ball bearings ISO 15, linear bearings
 //! of the LM series, beams EN 10365, angles EN 10056; in inches on 31 December 2026: screws ASME B18.3, nuts B18.2.2 and B18.6.3, washers B18.21.1 type A narrow. The insides of a bearing and of a slot profile differ from maker to maker: they are
 //! drawn as they usually are, only what other parts touch is exact.
+use app_bear::bearing::{Kind, Rolling};
+use ecad_say::{Said, code, say, word};
 use crate::names::Body;
 use crate::part::Part;
 use crate::record;
@@ -35,7 +37,7 @@ record! {
 pub enum Group { Screws, Nuts, Washers, Pins, Bearings, Profiles }
 impl Group {
     pub const ALL: [Group; 6] = [Group::Screws, Group::Nuts, Group::Washers, Group::Pins, Group::Bearings, Group::Profiles];
-    pub fn name(self) -> &'static str { match self { Group::Screws => "Screws", Group::Nuts => "Nuts and inserts", Group::Washers => "Washers and rings", Group::Pins => "Pins, keys and spacers", Group::Bearings => "Bearings", Group::Profiles => "Profiles and tubes" } }
+    pub fn name(self) -> &'static str { match self { Group::Screws => word!("Screws"), Group::Nuts => word!("Nuts and inserts"), Group::Washers => word!("Washers and rings"), Group::Pins => word!("Pins, keys and spacers"), Group::Bearings => word!("Bearings"), Group::Profiles => word!("Profiles and tubes") } }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -53,43 +55,47 @@ pub struct Family {
     kin: Kin,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Kin { Cap, Button, Sunk, Hex, Set, Nut, Thin, Lock, Square, Insert, Washer, Wide, OnShaft, InBore, Pin, Key, Spacer, Rod, CapIn, SunkIn, NutIn, WasherIn, Ball, Linear, Slots, Box, Tube, Round, Flat, Angle, Ipe, Hea }
+enum Kin { Cap, Button, Sunk, Hex, Set, Nut, Thin, Lock, Square, Insert, Washer, Wide, OnShaft, InBore, Pin, Key, Spacer, Rod, CapIn, SunkIn, NutIn, WasherIn, Ball, Angular, Roller, Taper, Thrust, Linear, Slots, Box, Tube, Round, Flat, Angle, Ipe, Hea }
 
 const fn fam(kin: Kin, group: Group, (id, name, norm): (&'static str, &'static str, &'static str), (material, usual): (&'static str, &'static str), words: &'static str) -> Family { Family { id, name, norm, group, words, material, usual, kin } }
 #[rustfmt::skip]
-pub const FAMILIES: [Family; 32] = [
-    fam(Kin::Cap, Group::Screws, ("iso4762", "Cap screw", "ISO 4762"), ("steel", "M5"), "bolt socket head hex allen din 912 shcs machine"),
-    fam(Kin::Button, Group::Screws, ("iso7380", "Button head screw", "ISO 7380-1"), ("steel", "M5"), "bolt round dome pan low bhcs allen machine"),
-    fam(Kin::Sunk, Group::Screws, ("iso10642", "Flat head screw", "ISO 10642"), ("steel", "M5"), "bolt countersunk sunk flush din 7991 fhcs allen machine"),
-    fam(Kin::Hex, Group::Screws, ("iso4017", "Hex bolt", "ISO 4017"), ("steel", "M8"), "screw hexagon head din 933 wrench spanner machine"),
-    fam(Kin::Set, Group::Screws, ("iso4026", "Set screw", "ISO 4026"), ("steel", "M4"), "grub headless din 913 allen"),
-    fam(Kin::Rod, Group::Screws, ("din976", "Threaded rod", "DIN 976"), ("steel", "M8"), "stud all thread bar screw"),
-    fam(Kin::CapIn, Group::Screws, ("b18.3", "Inch cap screw", "ASME B18.3"), ("steel", "1/4-20 UNC"), "bolt socket head hex allen shcs machine unc unf imperial us"),
-    fam(Kin::SunkIn, Group::Screws, ("b18.3f", "Inch flat head screw", "ASME B18.3"), ("steel", "1/4-20 UNC"), "bolt countersunk sunk flush fhcs allen machine 82 unc unf imperial us"),
-    fam(Kin::Nut, Group::Nuts, ("iso4032", "Hex nut", "ISO 4032"), ("steel", "M5"), "hexagon din 934"),
-    fam(Kin::Lock, Group::Nuts, ("din985", "Lock nut", "DIN 985"), ("steel", "M5"), "nylon insert nyloc nylock stop self locking"),
-    fam(Kin::Thin, Group::Nuts, ("iso4035", "Thin nut", "ISO 4035"), ("steel", "M5"), "jam low din 439"),
-    fam(Kin::Square, Group::Nuts, ("din562", "Square nut", "DIN 562"), ("steel", "M3"), "thin printed pocket"),
-    fam(Kin::Insert, Group::Nuts, ("insert", "Melt-in insert", ""), ("brass", "M3"), "heat set threaded brass ruthex cnc kitchen knurled nut"),
-    fam(Kin::NutIn, Group::Nuts, ("b18.2.2", "Inch hex nut", "ASME B18.2.2"), ("steel", "1/4-20 UNC"), "hexagon unc unf imperial us machine"),
-    fam(Kin::Washer, Group::Washers, ("iso7089", "Washer", "ISO 7089"), ("steel", "M5"), "plain flat din 125 disc"),
-    fam(Kin::Wide, Group::Washers, ("iso7093", "Large washer", "ISO 7093"), ("steel", "M5"), "fender wide din 9021 disc"),
-    fam(Kin::WasherIn, Group::Washers, ("b18.21.1", "Inch washer", "ASME B18.21.1 type A"), ("steel", "1/4"), "plain flat sae disc narrow imperial us"),
-    fam(Kin::OnShaft, Group::Washers, ("din471", "Ring for a shaft", "DIN 471"), ("steel", "10"), "retaining circlip snap external seeger"),
-    fam(Kin::InBore, Group::Washers, ("din472", "Ring for a bore", "DIN 472"), ("steel", "22"), "retaining circlip snap internal seeger hole"),
-    fam(Kin::Pin, Group::Pins, ("iso8734", "Dowel pin", "ISO 8734"), ("steel", "4"), "parallel cylindrical din 6325 locating"),
-    fam(Kin::Key, Group::Pins, ("din6885", "Shaft key", "DIN 6885 A"), ("c45", "5 × 5"), "parallel feather keyway"),
-    fam(Kin::Spacer, Group::Pins, ("spacer", "Hex spacer", ""), ("brass", "M3"), "standoff stand-off distance bolt board pcb"),
-    fam(Kin::Ball, Group::Bearings, ("ball", "Ball bearing", "ISO 15"), ("steel", "608"), "deep groove 2rs zz 2z radial roller skate"),
-    fam(Kin::Linear, Group::Bearings, ("linear", "Linear bearing", ""), ("steel", "LM8UU"), "ball bushing slide rod lm8uu"),
-    fam(Kin::Slots, Group::Profiles, ("slots", "Slot profile", ""), ("al6061", "20 × 20"), "aluminium aluminum extrusion t-slot tslot v-slot 2020 2040 3030 4040 4080 80/20 item bosch frame"),
-    fam(Kin::Box, Group::Profiles, ("box", "Square tube", ""), ("s235", "40 × 40 × 3"), "rectangular hollow section shs rhs box pipe"),
-    fam(Kin::Tube, Group::Profiles, ("tube", "Round tube", ""), ("s235", "30 × 2"), "pipe hollow section chs"),
-    fam(Kin::Round, Group::Profiles, ("round", "Round bar", ""), ("c45", "8"), "rod shaft smooth cylinder"),
-    fam(Kin::Flat, Group::Profiles, ("flat", "Flat bar", ""), ("s235", "30 × 5"), "strip plate"),
-    fam(Kin::Angle, Group::Profiles, ("angle", "Angle", "EN 10056"), ("s235", "40 × 4"), "l profile section corner equal"),
-    fam(Kin::Ipe, Group::Profiles, ("ipe", "I beam", "EN 10365 IPE"), ("s235", "IPE 100"), "h girder steel section"),
-    fam(Kin::Hea, Group::Profiles, ("hea", "Wide I beam", "EN 10365 HEA"), ("s235", "HEA 100"), "h girder steel section"),
+pub const FAMILIES: [Family; 36] = [
+    fam(Kin::Cap, Group::Screws, ("iso4762", word!("Cap screw"), "ISO 4762"), ("steel", "M5"), code("bolt socket head hex allen din 912 shcs machine")),
+    fam(Kin::Button, Group::Screws, ("iso7380", word!("Button head screw"), "ISO 7380-1"), ("steel", "M5"), code("bolt round dome pan low bhcs allen machine")),
+    fam(Kin::Sunk, Group::Screws, ("iso10642", word!("Flat head screw"), "ISO 10642"), ("steel", "M5"), code("bolt countersunk sunk flush din 7991 fhcs allen machine")),
+    fam(Kin::Hex, Group::Screws, ("iso4017", word!("Hex bolt"), "ISO 4017"), ("steel", "M8"), code("screw hexagon head din 933 wrench spanner machine")),
+    fam(Kin::Set, Group::Screws, ("iso4026", word!("Set screw"), "ISO 4026"), ("steel", "M4"), code("grub headless din 913 allen")),
+    fam(Kin::Rod, Group::Screws, ("din976", word!("Threaded rod"), "DIN 976"), ("steel", "M8"), code("stud all thread bar screw")),
+    fam(Kin::CapIn, Group::Screws, ("b18.3", word!("Inch cap screw"), "ASME B18.3"), ("steel", "1/4-20 UNC"), code("bolt socket head hex allen shcs machine unc unf imperial us")),
+    fam(Kin::SunkIn, Group::Screws, ("b18.3f", word!("Inch flat head screw"), "ASME B18.3"), ("steel", "1/4-20 UNC"), code("bolt countersunk sunk flush fhcs allen machine 82 unc unf imperial us")),
+    fam(Kin::Nut, Group::Nuts, ("iso4032", word!("Hex nut"), "ISO 4032"), ("steel", "M5"), code("hexagon din 934")),
+    fam(Kin::Lock, Group::Nuts, ("din985", word!("Lock nut"), "DIN 985"), ("steel", "M5"), code("nylon insert nyloc nylock stop self locking")),
+    fam(Kin::Thin, Group::Nuts, ("iso4035", word!("Thin nut"), "ISO 4035"), ("steel", "M5"), code("jam low din 439")),
+    fam(Kin::Square, Group::Nuts, ("din562", word!("Square nut"), "DIN 562"), ("steel", "M3"), code("thin printed pocket")),
+    fam(Kin::Insert, Group::Nuts, ("insert", word!("Melt-in insert"), ""), ("brass", "M3"), code("heat set threaded brass ruthex cnc kitchen knurled nut")),
+    fam(Kin::NutIn, Group::Nuts, ("b18.2.2", word!("Inch hex nut"), "ASME B18.2.2"), ("steel", "1/4-20 UNC"), code("hexagon unc unf imperial us machine")),
+    fam(Kin::Washer, Group::Washers, ("iso7089", word!("Washer"), "ISO 7089"), ("steel", "M5"), code("plain flat din 125 disc")),
+    fam(Kin::Wide, Group::Washers, ("iso7093", word!("Large washer"), "ISO 7093"), ("steel", "M5"), code("fender wide din 9021 disc")),
+    fam(Kin::WasherIn, Group::Washers, ("b18.21.1", word!("Inch washer"), "ASME B18.21.1 type A"), ("steel", "1/4"), code("plain flat sae disc narrow imperial us")),
+    fam(Kin::OnShaft, Group::Washers, ("din471", word!("Ring for a shaft"), "DIN 471"), ("steel", "10"), code("retaining circlip snap external seeger")),
+    fam(Kin::InBore, Group::Washers, ("din472", word!("Ring for a bore"), "DIN 472"), ("steel", "22"), code("retaining circlip snap internal seeger hole")),
+    fam(Kin::Pin, Group::Pins, ("iso8734", word!("Dowel pin"), "ISO 8734"), ("steel", "4"), code("parallel cylindrical din 6325 locating")),
+    fam(Kin::Key, Group::Pins, ("din6885", word!("Shaft key"), "DIN 6885 A"), ("c45", "5 × 5"), code("parallel feather keyway")),
+    fam(Kin::Spacer, Group::Pins, ("spacer", word!("Hex spacer"), ""), ("brass", "M3"), code("standoff stand-off distance bolt board pcb")),
+    fam(Kin::Ball, Group::Bearings, ("ball", word!("Ball bearing"), "ISO 15"), ("steel", "608"), code("deep groove 2rs zz 2z radial roller skate")),
+    fam(Kin::Angular, Group::Bearings, ("angular", word!("Angular contact bearing"), "ISO 15, 40°"), ("steel", "7204B"), code("ball slanted thrust axial spindle")),
+    fam(Kin::Roller, Group::Bearings, ("roller", word!("Cylindrical roller bearing"), "ISO 15, NU"), ("steel", "NU205E"), code("needle radial heavy nu")),
+    fam(Kin::Taper, Group::Bearings, ("taper", word!("Tapered roller bearing"), "ISO 355"), ("steel", "30205"), code("cone cup wheel axial timken conical")),
+    fam(Kin::Thrust, Group::Bearings, ("thrust", word!("Thrust ball bearing"), "ISO 104"), ("steel", "51105"), code("axial flat washer turntable")),
+    fam(Kin::Linear, Group::Bearings, ("linear", word!("Linear bearing"), ""), ("steel", "LM8UU"), code("ball bushing slide rod lm8uu")),
+    fam(Kin::Slots, Group::Profiles, ("slots", word!("Slot profile"), ""), ("al6061", "20 × 20"), code("aluminium aluminum extrusion t-slot tslot v-slot 2020 2040 3030 4040 4080 80/20 item bosch frame")),
+    fam(Kin::Box, Group::Profiles, ("box", word!("Square tube"), ""), ("s235", "40 × 40 × 3"), code("rectangular hollow section shs rhs box pipe")),
+    fam(Kin::Tube, Group::Profiles, ("tube", word!("Round tube"), ""), ("s235", "30 × 2"), code("pipe hollow section chs")),
+    fam(Kin::Round, Group::Profiles, ("round", word!("Round bar"), ""), ("c45", "8"), code("rod shaft smooth cylinder")),
+    fam(Kin::Flat, Group::Profiles, ("flat", word!("Flat bar"), ""), ("s235", "30 × 5"), code("strip plate")),
+    fam(Kin::Angle, Group::Profiles, ("angle", word!("Angle"), "EN 10056"), ("s235", "40 × 4"), code("l profile section corner equal")),
+    fam(Kin::Ipe, Group::Profiles, ("ipe", word!("I beam"), "EN 10365 IPE"), ("s235", "IPE 100"), code("h girder steel section")),
+    fam(Kin::Hea, Group::Profiles, ("hea", word!("Wide I beam"), "EN 10365 HEA"), ("s235", "HEA 100"), code("h girder steel section")),
 ];
 pub fn family(id: &str) -> Option<&'static Family> { FAMILIES.iter().find(|f| f.id == id) }
 
@@ -116,6 +122,10 @@ pub enum Make {
     Pin { d: f64, c: f64 },
     Key { b: f64, h: f64 },
     Ball { d: f64, w: f64, b: f64 },
+    Angular { d: f64, w: f64, b: f64 },
+    Roller { d: f64, w: f64, b: f64 },
+    Taper { d: f64, w: f64, b: f64 },
+    Thrust { d: f64, w: f64, b: f64 },
     Linear { d: f64, w: f64, l: f64 },
     /// `n` squares of `m` next to each other. A slot is open by `slot`, `inner` wide behind its lips, and `deep`. `cell` is the hollow in each corner.
     Slots { m: f64, n: u32, slot: f64, lip: f64, inner: f64, deep: f64, bore: f64, cell: f64 },
@@ -213,13 +223,14 @@ pub enum Long {
     Cut,
 }
 
+fn rolling(k: Kind) -> impl Iterator<Item = &'static Rolling> { app_bear::catalog::ALL.iter().filter(move |b| b.kind == k) }
 impl Family {
     pub fn sizes(&self) -> Vec<&'static str> {
         fn of<const N: usize>(l: &[Row<N>]) -> Vec<&'static str> { l.iter().map(|r| r.0).collect() }
         match self.kin {
             Kin::Cap | Kin::Nut => NAMES.to_vec(), Kin::CapIn | Kin::NutIn => INCHES.iter().map(|s| s.name).collect(), Kin::SunkIn => INCHES[..2 * SUNK_IN.len()].iter().map(|s| s.name).collect(), Kin::WasherIn => of(&WASHER_IN), Kin::Rod => NAMES[1..].to_vec(),
             Kin::Button => of(&BUTTON), Kin::Sunk => of(&SUNK), Kin::Hex => of(&HEX), Kin::Set => of(&SET), Kin::Thin => of(&THIN), Kin::Lock => of(&LOCK), Kin::Square => of(&SQUARE), Kin::Insert => of(&INSERT), Kin::Spacer => of(&SPACER),
-            Kin::Washer => of(&WASHER), Kin::Wide => of(&WIDE), Kin::OnShaft => of(&ON_SHAFT), Kin::InBore => of(&IN_BORE), Kin::Pin => of(&PIN), Kin::Key => of(&KEY), Kin::Ball => of(&BALL), Kin::Linear => of(&LINEAR),
+            Kin::Washer => of(&WASHER), Kin::Wide => of(&WIDE), Kin::OnShaft => of(&ON_SHAFT), Kin::InBore => of(&IN_BORE), Kin::Pin => of(&PIN), Kin::Key => of(&KEY), Kin::Ball => BALL.iter().map(|r| r.0).chain(rolling(Kind::Deep).filter(|b| !BALL.iter().any(|r| r.0 == b.name)).map(|b| b.name)).collect(), Kin::Angular | Kin::Roller | Kin::Taper | Kin::Thrust => self.rolls().into_iter().flat_map(rolling).map(|b| b.name).collect(), Kin::Linear => of(&LINEAR),
             Kin::Slots => of(&SLOTS), Kin::Box => of(&BOX), Kin::Tube => of(&TUBE), Kin::Round => of(&ROUND), Kin::Flat => of(&FLAT), Kin::Angle => of(&ANGLE), Kin::Ipe => of(&IPE), Kin::Hea => of(&HEA),
         }
     }
@@ -249,7 +260,12 @@ impl Family {
             Kin::InBore => { let [g, h, a, b, eye] = at(&IN_BORE, size)?; Make::Ring { inner: true, g, h, a, b, eye } }
             Kin::Pin => { let [d, c] = at(&PIN, size)?; Make::Pin { d, c } }
             Kin::Key => { let [b, h] = at(&KEY, size)?; Make::Key { b, h } }
-            Kin::Ball => { let [d, w, b] = at(&BALL, size)?; Make::Ball { d, w, b } }
+            Kin::Ball => { let [d, w, b] = at(&BALL, size).or_else(|| rolling(Kind::Deep).find(|b| b.name == size).map(|b| [b.bore, b.outer, b.wide]))?; Make::Ball { d, w, b } }
+            Kin::Angular | Kin::Roller | Kin::Taper | Kin::Thrust => {
+                let r = rolling(self.rolls()?).find(|b| b.name == size)?;
+                let (d, w, b) = (r.bore, r.outer, r.wide);
+                match self.kin { Kin::Angular => Make::Angular { d, w, b }, Kin::Roller => Make::Roller { d, w, b }, Kin::Taper => Make::Taper { d, w, b }, _ => Make::Thrust { d, w, b } }
+            }
             Kin::Linear => { let [d, w, l] = at(&LINEAR, size)?; Make::Linear { d, w, l } }
             Kin::Slots => { let [m, n, slot, lip, inner, deep, bore, cell] = at(&SLOTS, size)?; Make::Slots { m, n: n as u32, slot, lip, inner, deep, bore, cell } }
             Kin::Box => { let [w, h, t] = at(&BOX, size)?; Make::Box { w, h, t } }
@@ -309,6 +325,8 @@ impl Family {
     /// Whether its thread can be cut for real.
     pub fn winds(&self) -> bool { self.make(self.usual).is_some_and(|m| m.thread().is_some()) }
     pub fn is_ball(&self) -> bool { self.kin == Kin::Ball }
+    /// Which kind of rolling bearing it is.
+    pub fn rolls(&self) -> Option<Kind> { match self.kin { Kin::Ball => Some(Kind::Deep), Kin::Angular => Some(Kind::Slanted), Kin::Roller => Some(Kind::Roller), Kin::Taper => Some(Kind::Taper), Kin::Thrust => Some(Kind::Thrust), _ => None } }
 }
 
 impl Norm {
@@ -316,22 +334,25 @@ impl Norm {
     pub fn new(f: &Family) -> Self { Self { of: f.id.into(), size: f.usual.into(), len: Num::from(f.usual_length(f.usual)), ..Self::default() } }
     pub fn family(&self) -> Option<&'static Family> { family(&self.of) }
     pub fn make(&self) -> Option<Make> { self.family()?.make(&self.size) }
+    /// What the catalogue says about it, if it is a rolling bearing.
+    pub fn rolling(&self) -> Option<&'static Rolling> { let k = self.family()?.rolls()?; app_bear::bearing::find(&self.size).filter(|b| b.kind == k) }
+    /// A bearing that programs before file version 76 did not have.
+    pub(crate) fn rolls_new(&self) -> bool { self.family().and_then(Family::rolls).is_some_and(|k| k != Kind::Deep || !BALL.iter().any(|r| r.0 == self.size)) }
     /// What it is without its norm: `Cap screw M5 × 20`.
-    pub fn short(&self, len: Option<f64>) -> String {
-        let Some(f) = self.family() else { return "Standard part".into() };
-        let first = match f.kin { Kin::Ipe | Kin::Hea => return self.with(&self.size, len), Kin::OnShaft | Kin::InBore | Kin::Pin | Kin::Round | Kin::Tube => format!("{} ⌀{}", f.name, self.size), _ => format!("{} {}", f.name, self.size) };
-        self.with(&first, len)
+    pub fn short(&self, len: Option<f64>) -> Said {
+        let Some(f) = self.family() else { return say!("Standard part") };
+        let first = match f.kin { Kin::Ipe | Kin::Hea => Said::name(self.size.clone()), Kin::OnShaft | Kin::InBore | Kin::Pin | Kin::Round | Kin::Tube => Said::known(f.name).then(Said::name(format!("⌀{}", self.size)), " "), _ => Said::known(f.name).then(Said::name(self.size.clone()), " ") };
+        match len { Some(l) if f.long() != Long::None => first.then(Said::name(f.says(l)), " × "), _ => first }
     }
-    fn with(&self, first: &str, len: Option<f64>) -> String { match len { Some(l) if self.family().is_some_and(|f| f.long() != Long::None) => format!("{first} × {}", self.family().map_or_else(|| crate::sums::number(l), |f| f.says(l))), _ => first.into() } }
     /// As it is ordered: `Cap screw M5 × 20, ISO 4762`.
-    pub fn full(&self, len: Option<f64>) -> String { let f = self.family().map_or("", |f| f.norm); let s = self.short(len); if f.is_empty() { s } else { format!("{s}, {f}") } }
+    pub fn full(&self, len: Option<f64>) -> Said { let f = self.family().map_or("", |f| f.norm); self.short(len).then(Said::same(f), ", ") }
     /// Its pieces that are not its main one: what they are called, and of what they are.
     fn piece(&self, piece: u32) -> Option<(&'static str, &'static str)> {
         if piece == 0 { return None; }
-        match self.make()? { Make::Lock { .. } => Some(("Nylon ring", "pa6")), Make::Linear { .. } => Some(("Cage", "pom")), Make::Ball { .. } => Some((if piece == 1 { "Inner ring" } else { "Ball" }, "steel")), _ => None }
+        match self.make()? { Make::Lock { .. } => Some((word!("Nylon ring"), "pa6")), Make::Linear { .. } => Some((word!("Cage"), "pom")), Make::Ball { .. } | Make::Angular { .. } => Some((if piece == 1 { word!("Inner ring") } else { word!("Ball") }, "steel")), Make::Roller { .. } | Make::Taper { .. } => Some((if piece == 1 { word!("Inner ring") } else { word!("Roller") }, "steel")), Make::Thrust { .. } => Some((if piece == 1 { word!("Washer of the housing") } else { word!("Ball") }, "steel")), _ => None }
     }
     /// What a body of it is called.
-    pub fn name(&self, piece: u32, len: Option<f64>) -> String { match self.piece(piece) { Some(p) => p.0.into(), None => self.short(len) } }
+    pub fn name(&self, piece: u32, len: Option<f64>) -> Said { match self.piece(piece) { Some(p) => Said::known(p.0), None => self.short(len) } }
 }
 impl Part {
     /// The standard part a body belongs to, if it is one.
@@ -339,7 +360,7 @@ impl Part {
     /// The standard part that this part is, if it is nothing else.
     pub fn is_norm(&self) -> Option<(u32, &Norm)> { if let [s] = &self.steps[..] && let Does::Norm(n) = &s.does { Some((s.id, n)) } else { None } }
     /// What the body of a standard part is called.
-    pub fn norm_name(&self, b: Body) -> Option<String> { let n = self.norm(b)?; Some(n.name(b.piece, self.values().num(&n.len).ok())) }
+    pub fn norm_name(&self, b: Body) -> Option<Said> { let n = self.norm(b)?; Some(n.name(b.piece, self.values().num(&n.len).ok())) }
     /// Its material, unless it was given another one.
     pub(crate) fn norm_material(&self, b: Body) -> Option<&str> {
         let n = self.norm(b)?;
@@ -356,9 +377,9 @@ impl Part {
         p
     }
     /// Its name goes with its size as long as nobody gave it another one. `was` is the name it had by itself.
-    pub fn name_norm(&mut self, was: &str) { let v = self.values(); if self.name == was && let Some((_, n)) = self.is_norm() { self.name = n.full(v.num(&n.len).ok()); } }
+    pub fn name_norm(&mut self, was: &str) { let v = self.values(); if self.name == was && let Some((_, n)) = self.is_norm() { self.name = n.full(v.num(&n.len).ok()).into(); } }
     /// The name it would have by itself.
-    pub fn own_norm_name(&self) -> Option<String> { let (_, n) = self.is_norm()?; Some(n.full(self.values().num(&n.len).ok())) }
+    pub fn own_norm_name(&self) -> Option<String> { let (_, n) = self.is_norm()?; Some(n.full(self.values().num(&n.len).ok()).into()) }
 }
 
 #[cfg(test)]
@@ -431,7 +452,7 @@ mod tests {
         assert_eq!([b("ball").name, b("iso4032").name, b("slots").name, b("ipe").name, b("iso8734").name], ["Ball bearing 608, ISO 15", "Hex nut M5, ISO 4032", "Slot profile 20 × 20 × 200", "IPE 100 × 200, EN 10365 IPE", "Dowel pin ⌀4 × 16, ISO 8734"]);
         let lock = b("din985");
         assert_eq!([0, 1].map(|piece| lock.material_of(Body { step: 1, piece }).to_string()), ["steel", "pa6"]);
-        assert_eq!(lock.norm_name(Body { step: 1, piece: 1 }).as_deref(), Some("Nylon ring"));
+        assert_eq!(lock.norm_name(Body { step: 1, piece: 1 }), Some("Nylon ring".into()));
     }
 
     #[test]

@@ -91,6 +91,9 @@ impl Herd<'_> {
         let mut known = Known::new();
         let (mut mazes, mut over): (Vec<Maze>, Vec<Vec<u32>>) = (Vec::new(), Vec::new());
         for t in &self.tails {
+            if Instant::now() > self.until {
+                return none();
+            }
             // Ports are only joined to the grid past what is fixed.
             let search = Search { filter: Some(t.fixed), ..Search::any(Kinds::ANY) };
             let places = all.iter().copied();

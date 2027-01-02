@@ -23,7 +23,7 @@ fn fine(e: &Engine, p: &Part) -> Built {
 }
 fn volume(b: &Built) -> f64 { b.bodies.iter().map(|s| Occt.mass(&s.body).unwrap().volume).sum() }
 fn clay(c: &Cage, result: Blend) -> Does { Does::Clay(Clay { cage: Caged(Arc::new(c.clone())), result, ..Clay::default() }) }
-fn why(b: &Built, id: u32) -> String { match &b.step(id).unwrap().is { Is::Fails(f) => f.why.clone(), o => panic!("{o:?}") } }
+fn why(b: &Built, id: u32) -> String { match &b.step(id).unwrap().is { Is::Fails(f) => f.why.english().to_string(), o => panic!("{o:?}") } }
 
 /// A box of clay with one side pulled out and one edge sharp.
 fn lump() -> Cage {
@@ -94,6 +94,6 @@ fn typed_lines_become_forms() {
     assert!(volume(&fine(&e, &part)) < v);
     let err = |l: &str| say(&p, l).err().unwrap_or_else(|| panic!("{l} was taken"));
     assert!(err("a=form(box(9,9,9))").contains(".solid()"));
-    println!("{}\n{}", err("a=form(box(9,9,9)).pull(3,edges=2).solid()"), err("a=form(box(9,9,9)).delete(top).solid()"));
+    println!("{}\n{}", err("a=form(box(9,9,9)).pull(3,edges=2).solid()").english(), err("a=form(box(9,9,9)).delete(top).solid()").english());
     assert!(err("a=form(box(9,9,9)).delete(top).solid()").contains("open"));
 }

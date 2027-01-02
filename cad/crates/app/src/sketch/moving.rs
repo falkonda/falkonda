@@ -1,5 +1,6 @@
 //! Moving, turning and scaling what is picked in the sketch, or a copy of it. It is pulled in the view, with exact numbers beside it, and
 //! stays blue until it is kept.
+use ecad_say::{Said, say};
 use super::alter::{Changer, Job, run_of};
 use super::flat::{Flat, Inks, curve};
 use super::hand::{Look4, hit};
@@ -40,7 +41,7 @@ pub struct Moving {
     /// What was pressed on, and whether that click picked it.
     press: Option<(Thing, bool)>,
     /// What it would become, or why it cannot.
-    seen: Option<Result<(Sketch, Vec<Lettering>, usize, usize), String>>,
+    seen: Option<Result<(Sketch, Vec<Lettering>, usize, usize), Said>>,
     letters: Vec<Letter>,
 }
 
@@ -82,7 +83,7 @@ impl Moving {
         if let Some(s) = a.session_mut() { let l = meant(s); s.sel.retain(|q| matches!(q, Thing::Text(_))); let texts: Vec<u32> = s.sel.iter().filter_map(|q| if let Thing::Text(i) = q { s.text(*i).map(|t| t.on) } else { None }).collect(); s.sel.extend(l.into_iter().filter(|e| !texts.contains(&e.number())).map(Thing::Ent)); }
         self.renew(a);
     }
-    pub fn how(&self, a: bool) -> &'static str { if !a { "**Click** what should move, or **pull** it" } else if self.pending() { "**Enter** keeps it there. **Pull** on, or type the numbers beside it" } else { "**Pull** it to its place, by one of its points to set it down exactly. The knob turns it" } }
+    pub fn how(&self, a: bool) -> Said { if !a { say!("**Click** what should move, or **pull** it") } else if self.pending() { say!("**Enter** keeps it there. **Pull** on, or type the numbers beside it") } else { say!("**Pull** it to its place, by one of its points to set it down exactly. The knob turns it") } }
 
     /// What would come of it now.
     fn renew(&mut self, a: &mut App) {
@@ -107,7 +108,7 @@ impl Moving {
         });
     }
     /// The texts that stand on what is moved go along, and are copied with it.
-    fn reword(&self, old: &[Lettering], all: &[(EntityId, EntityId)]) -> Result<Vec<Lettering>, String> {
+    fn reword(&self, old: &[Lettering], all: &[(EntityId, EntityId)]) -> Result<Vec<Lettering>, Said> {
         let mut out = old.to_vec();
         for t in old {
             let Some((_, to)) = all.iter().find(|e| e.0.number() == t.on) else { continue };
@@ -115,7 +116,7 @@ impl Moving {
             for v in [&mut n.tall, &mut n.gap, &mut n.lift, &mut n.shift] { grow(v, self.go.size); }
             let w = self.go.turn;
             if w != 0.0 { n.turn = match n.turn.0.trim().parse::<f64>() { Ok(v) => { let v = (v + w).rem_euclid(360.0); (if v > 180.0 { v - 360.0 } else { v }).into() } _ => format!("({})+({})", n.turn.0, fmt(w, 6)).as_str().into() }; }
-            if self.copy { n.id = (1..1024).find(|i| out.iter().all(|t| t.id != *i)).ok_or("There are too many texts in this sketch")?; out.push(n); } else if let Some(o) = out.iter_mut().find(|o| o.id == t.id) { *o = n; }
+            if self.copy { n.id = (1..1024).find(|i| out.iter().all(|t| t.id != *i)).ok_or(say!("There are too many texts in this sketch"))?; out.push(n); } else if let Some(o) = out.iter_mut().find(|o| o.id == t.id) { *o = n; }
         }
         Ok(out)
     }
@@ -129,8 +130,8 @@ impl Moving {
         let any = !meant(s).is_empty();
         let own = any && ((self.knob(f) - p).len() < NEAR || (f.px(self.hub()) - p).len() < NEAR);
         s.hot = if own { None } else { Self::under(s, f, p) };
-        let word = if !own { "" } else if (self.knob(f) - p).len() < NEAR { "Pull to turn it" } else { "It turns about this place. Pull it elsewhere" };
-        s.say(match &self.seen { Some(Err(w)) if word.is_empty() => w.clone(), _ => word.to_string() }, if matches!(&self.seen, Some(Err(_))) && word.is_empty() { Tone::Bad } else { Tone::Plain });
+        let word = if !own { Said::default() } else if (self.knob(f) - p).len() < NEAR { say!("Pull to turn it") } else { say!("It turns about this place. Pull it elsewhere") };
+        s.say(match &self.seen { Some(Err(w)) if word.is_empty() => w.clone(), _ => word.clone() }, if matches!(&self.seen, Some(Err(_))) && word.is_empty() { Tone::Bad } else { Tone::Plain });
     }
     pub fn away(&mut self, a: &mut App) { if let Some(s) = a.session_mut() { (s.hot, s.word) = (None, None); } }
     pub fn down(&mut self, a: &mut App, f: &Flat, p: Pt) {
@@ -161,12 +162,12 @@ impl Moving {
         let near = |all: bool| s.sk.points().iter().enumerate().filter(|(i, _)| all || !gone.iter().any(|g| g.index() == *i)).map(|(_, q)| (*q, (f.px(*q) - p).len())).filter(|e| e.1 < NEAR).min_by(|a, b| a.1.total_cmp(&b.1)).map(|e| e.0);
         let k = super::draw::fine(f.u);
         let calm = |v: f64| if v.abs() < 5.0 * f.u { 0.0 } else { super::draw::evenly(v, k) };
-        let mut word = String::new();
+        let mut word = Said::default();
         match g {
             Grab::All { from, end, was } => {
                 let d = f.mm(p) - from;
-                self.go.by = match near(false).filter(|_| end) { Some(q) => { word = "On this point".into(); was + (q - from) } None => was + Vec2::new(calm(d.x), calm(d.y)) };
-                if word.is_empty() { word = format!("{} right, {} up", fmt(self.go.by.x, 3), fmt(self.go.by.y, 3)); }
+                self.go.by = match near(false).filter(|_| end) { Some(q) => { word = say!("On this point"); was + (q - from) } None => was + Vec2::new(calm(d.x), calm(d.y)) };
+                if word.is_empty() { word = say!("{} right, {} up", fmt(self.go.by.x, 3), fmt(self.go.by.y, 3)); }
             }
             Grab::Knob { .. } => {
                 let d = f.mm(p) - self.hub();
@@ -175,7 +176,7 @@ impl Moving {
                 let q = (w / 15.0).round() * 15.0;
                 self.go.turn = if (w - q).abs() < 2.5 { q } else { w.round() };
                 if self.go.turn == -180.0 { self.go.turn = 180.0; }
-                word = format!("{}°", fmt(self.go.turn, 2));
+                word = Said::measure(format!("{}°", fmt(self.go.turn, 2)));
             }
             Grab::Middle { was } => {
                 let q = near(true).unwrap_or_else(|| { let q = f.mm(p); Point2::new(super::draw::evenly(q.x, k), super::draw::evenly(q.y, k)) });
@@ -229,9 +230,9 @@ impl Moving {
         // the copies are picked, so that they can be used at once
         if self.copy { s.sel = sk.entities().iter().filter(|e| Some(e.id) > old && !e.help).map(|e| Thing::Ent(e.id)).collect(); }
         a.commit(sk, true);
-        let mut w = format!("{} {}.", if ids.len() == 1 { "It is".into() } else { format!("{} things are", ids.len()) }, if self.copy { "copied" } else { "in the new place" });
-        if changed > 0 { w += &format!(" {} to the rest {} now.", count(changed, "size", "sizes"), if changed == 1 { "is another" } else { "are others" }); }
-        if dropped > 0 { w += &format!(" {} that no longer fit {} gone.", count(dropped, "rule", "rules"), if dropped == 1 { "is" } else { "are" }); }
+        let mut w = match (ids.len(), self.copy) { (1, true) => say!("It is copied."), (n, true) => say!("{n} things are copied."), (1, false) => say!("It is in the new place."), (n, false) => say!("{n} things are in the new place.") };
+        if changed > 0 { w = w.then(say!("{n} size to the rest is another now.|{n} sizes to the rest are others now.", n = changed), " "); }
+        if dropped > 0 { w = w.then(say!("{n} rule that no longer fit is gone.|{n} rules that no longer fit are gone.", n = dropped), " "); }
         a.tell(&w, App::undo_act());
         self.go = Shift::default();
         true
@@ -252,12 +253,12 @@ impl App {
     fn moving_do(&mut self, f: impl FnOnce(&mut Moving)) { self.with_changer(|c, a| if let Job::Move(m) = &mut c.job { f(m); m.renew(a); }); }
     pub fn moving_info(&self, k: &str) -> Option<Info> {
         let g = self.session()?.moving()?.go;
-        let i = |value, kind, min, max, name: &str| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        let i = |value, kind, min, max, name: Said| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
         match k {
-            RIGHT => i(g.by.x, Kind::Length, -FAR, FAR, "To the right"),
-            UP => i(g.by.y, Kind::Length, -FAR, FAR, "Up"),
-            TURN => i(g.turn, Kind::Angle, -360.0, 360.0, "Turned by"),
-            SIZE => i(g.size, Kind::Plain, 0.001, 1000.0, "Times as large"),
+            RIGHT => i(g.by.x, Kind::Length, -FAR, FAR, say!("To the right")),
+            UP => i(g.by.y, Kind::Length, -FAR, FAR, say!("Up")),
+            TURN => i(g.turn, Kind::Angle, -360.0, 360.0, say!("Turned by")),
+            SIZE => i(g.size, Kind::Plain, 0.001, 1000.0, say!("Times as large")),
             _ => None,
         }
     }
@@ -269,16 +270,16 @@ impl App {
     pub fn moving_type(&mut self, c: Option<char>) -> bool { let on = self.session().is_some_and(|s| s.moving().is_some() && !meant(s).is_empty()); if on { self.type_own(RIGHT, "right", c); } on }
 }
 
-pub fn takes(a: &App, t: T) -> El { seg(t, "takes", true, vec![(None, "The whole outline".into(), a.habits.whole, act(|a| { a.habits.whole = true; a.dirty = true; })), (None, "One line".into(), !a.habits.whole, act(|a| { a.habits.whole = false; a.dirty = true; }))]) }
+pub fn takes(a: &App, t: T) -> El { seg(t, "takes", true, vec![(None, say!("The whole outline"), a.habits.whole, act(|a| { a.habits.whole = true; a.dirty = true; })), (None, say!("One line"), !a.habits.whole, act(|a| { a.habits.whole = false; a.dirty = true; }))]) }
 pub fn card(v: &V<'_>, s: &Session, m: &Moving) -> Vec<El> {
     let (a, t) = (v.a, v.t);
     let n = meant(s).len();
-    let mut e = vec![label(t, "One click takes"), takes(a, t)];
+    let mut e = vec![label(t, say!("One click takes")), takes(a, t)];
     if n == 0 { return e; }
-    e.push(small_para(t, format!("{} picked.", count(n, "thing", "things"))).margin(6.0, 0.0, 4.0, 0.0));
-    let num = |name: &str, k: &'static str| kv(t, name, a.num(N::Own(k), "right", How::Plain));
-    e.extend([num("To the right", RIGHT), num("Up", UP), num("Turned by", TURN), num("Times as large", SIZE)]);
-    e.push(switch(t, "Leave a copy", m.copy, act(|a| a.moving_do(|m| m.copy = !m.copy))));
+    e.push(small_para(t, say!("{n} thing picked.|{n} things picked.")).margin(6.0, 0.0, 4.0, 0.0));
+    let num = |name: Said, k: &'static str| kv(t, name, a.num(N::Own(k), "right", How::Plain));
+    e.extend([num(say!("To the right"), RIGHT), num(say!("Up"), UP), num(say!("Turned by"), TURN), num(say!("Times as large"), SIZE)]);
+    e.push(switch(t, say!("Leave a copy"), m.copy, act(|a| a.moving_do(|m| m.copy = !m.copy))));
     if let Some(Err(w)) = &m.seen { e.push(note(t, Mood::Bad, w, vec![]).margin(6.0, 0.0, 0.0, 0.0)); }
     e
 }
@@ -286,5 +287,5 @@ pub fn foot(t: T, s: &Session) -> Option<El> {
     let m = s.moving()?;
     if meant(s).is_empty() { return None; }
     let ok = matches!(m.seen, Some(Ok(_)));
-    Some(row().kid(off(btn(t, None, if m.copy { "Copy it" } else { "Move it" }, Look::Main, act(|a| a.tool_enter())).id("move keep").tip("Keep it there", "Enter", ""), !ok).grow(1.0)).kid(btn(t, None, "Cancel", Look::Plain, act(|a| { a.tool_escape(); a.pencil(None); })).id("move leave").tip("Leave it as it was", "Esc", "")))
+    Some(row().kid(off(btn(t, None, if m.copy { say!("Copy it") } else { say!("Move it") }, Look::Main, act(|a| a.tool_enter())).id("move keep").tip(say!("Keep it there"), "Enter", ""), !ok).grow(1.0)).kid(btn(t, None, say!("Cancel"), Look::Plain, act(|a| { a.tool_escape(); a.pencil(None); })).id("move leave").tip(say!("Leave it as it was"), "Esc", "")))
 }

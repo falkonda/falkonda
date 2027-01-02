@@ -1,6 +1,7 @@
 //! Planes that a SolidWorks file does not name in a way that can be read. SolidWorks draws by a fixed rule: the middle of a
 //! sketch is the middle of the part, put down square on the plane, and up is up. So every flat face allows one place for each
 //! of its sides, and the edges of the solid show which of them the drawing was made on.
+use ecad_say::say;
 use super::*;
 use cadmpeg_ir::design::construction::InputReference;
 use cadmpeg_ir::design::ops::sketch::Sketch as Paper;
@@ -76,8 +77,8 @@ impl Maker<'_> {
 
     /// What the report says about a drawing.
     pub(super) fn drawn(s: &Sit) -> How {
-        if !s.drawn.missing.is_empty() { How::Partly(format!("The drawing has {}, which sketches here do not have.", s.drawn.missing.join(" and "))) }
-        else if s.drawn.left > 0 { How::Partly(format!("{} of its {} rules and sizes were left out; the shape is the same.", s.drawn.left, s.drawn.left + s.drawn.kept)) }
+        if !s.drawn.missing.is_empty() { How::Partly(String::from(say!("The drawing has {}, which sketches here do not have.", s.drawn.missing.join(" and ")))) }
+        else if s.drawn.left > 0 { How::Partly(String::from(say!("{} of its {} rules and sizes was left out; the shape is the same.|{} of its {} rules and sizes were left out; the shape is the same.", s.drawn.left, s.drawn.left + s.drawn.kept))) }
         else { How::Same }
     }
 

@@ -3,6 +3,7 @@
 //! A [`Curve`] is exact and stands still. It knows its places, directions and bends, and falls into beads: parts so tame that neither
 //! x nor y turns back in them. Everything that has to find all crossings or the nearest place goes over these.
 
+use ecad_say::{Said, say};
 use kern_math::{Point2, Vec2};
 use std::f64::consts::TAU;
 use std::sync::OnceLock;
@@ -726,23 +727,23 @@ impl Recipe {
         (1..p.len() - usize::from(ring)).any(|i| p[..i].contains(&p[i]))
     }
     /// What is wrong with it for so many points, in words.
-    pub fn wrong(&self, count: usize) -> Option<&'static str> {
+    pub fn wrong(&self, count: usize) -> Option<Said> {
         match self {
-            Self::Ellipse => (count != 3).then_some("An ellipse has three points."),
+            Self::Ellipse => (count != 3).then_some(say!("An ellipse has three points.")),
             Self::Through { n, handle, bend, closed } => {
                 let mut l: Vec<usize> = handle.iter().chain(bend).flatten().copied().collect();
-                if bend.iter().any(Option::is_some) && *closed || (0..2).any(|k| bend[k].is_some() && handle.get(k * (n.max(&1) - 1)).copied().flatten().is_none()) { return Some("The bend of this curve is set where it has no direction."); }
+                if bend.iter().any(Option::is_some) && *closed || (0..2).any(|k| bend[k].is_some() && handle.get(k * (n.max(&1) - 1)).copied().flatten().is_none()) { return Some(say!("The bend of this curve is set where it has no direction.")); }
                 l.sort_unstable();
-                (*n < if *closed { 3 } else { 2 } || handle.len() != *n || l.iter().copied().ne(*n..count)).then_some("The handles of this curve do not belong to its points.")
+                (*n < if *closed { 3 } else { 2 } || handle.len() != *n || l.iter().copied().ne(*n..count)).then_some(say!("The handles of this curve do not belong to its points."))
             }
             Self::Pulled { degree, knots, weights, closed } => {
                 let (d, all) = (*degree, if *closed { count + degree } else { count });
-                if !(1..=DEGREE).contains(&d) || count < 2 || all < d + 1 { return Some("A curve needs at least one more point than its degree, and that is 1 to 25."); }
-                if knots.len() != all + d + 1 || knots.iter().any(|k| !k.is_finite()) || knots.windows(2).any(|w| w[1] < w[0]) || !(knots[all] > knots[d]) { return Some("The knots of this curve do not fit its points."); }
-                if !*closed && (knots[d] > knots[0] || knots[all + d] > knots[all]) { return Some("The knots of this curve do not hold its ends."); }
+                if !(1..=DEGREE).contains(&d) || count < 2 || all < d + 1 { return Some(say!("A curve needs at least one more point than its degree, and that is 1 to 25.")); }
+                if knots.len() != all + d + 1 || knots.iter().any(|k| !k.is_finite()) || knots.windows(2).any(|w| w[1] < w[0]) || !(knots[all] > knots[d]) { return Some(say!("The knots of this curve do not fit its points.")); }
+                if !*closed && (knots[d] > knots[0] || knots[all + d] > knots[all]) { return Some(say!("The knots of this curve do not hold its ends.")); }
                 // a knot too often in the middle would tear it
-                if knots[1..knots.len() - 1].windows(d + 1).any(|w| w[d] <= w[0] && w[0] > knots[d] && w[0] < knots[all]) { return Some("The knots of this curve tear it apart."); }
-                (!weights.is_empty() && (weights.len() != count || weights.iter().any(|w| !(*w > 0.0 && w.is_finite())))).then_some("The weights of a curve have to be more than zero, one for each point.")
+                if knots[1..knots.len() - 1].windows(d + 1).any(|w| w[d] <= w[0] && w[0] > knots[d] && w[0] < knots[all]) { return Some(say!("The knots of this curve tear it apart.")); }
+                (!weights.is_empty() && (weights.len() != count || weights.iter().any(|w| !(*w > 0.0 && w.is_finite())))).then_some(say!("The weights of a curve have to be more than zero, one for each point."))
             }
         }
     }

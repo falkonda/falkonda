@@ -72,7 +72,7 @@ pub fn run(name: &str, m: &Mesh, job: &Job) -> (Plan, Report) {
     for _ in 0..2 { if !crate::check::ease(&mut p, &r) { break; } f = write(&p, name); r = simulate(&p, &f, &all, &w).expect(name); }
     if std::env::var("SAY").is_ok() {
         println!("\n=== {name}: {:?} planned in {t1:.1?}, all in {:.1?}, {:.0} min, off {:.3}", p.hold, t0.elapsed(), p.secs() / 60.0, r.off);
-        for s in &p.sides { for o in &s.ops { println!("  {:24} {:22} {:6} moves {:6.1} min  S{} F{} deep {}", o.id, o.tool.name(), o.moves.len(), o.secs / 60.0, o.run.turns, o.run.feed, o.run.deep); } }
+        for s in &p.sides { for o in &s.ops { println!("  {:24} {:22} {:6} moves {:6.1} min  S{} F{} deep {}", o.id, o.tool.name().english(), o.moves.len(), o.secs / 60.0, o.run.turns, o.run.feed, o.run.deep); } }
         for n in &p.notes { println!("  note {n:?}"); }
         for f in &r.found { println!("  FOUND {f:?}"); }
         for s in r.left.iter().take(6) { println!("  left {s:?}"); }
@@ -274,7 +274,7 @@ fn spoiled() {
     let p = plan(m.shape(), &AS_DRAWN, &job("mach", "alu"), &w).unwrap();
     let t = tools(&p);
     let f = write(&p, "x");
-    let faults = |f: &[crate::gcode::File]| { let r = simulate(&p, f, &t, &w).unwrap(); r.wrong.iter().map(|w| w.1.say.clone()).chain(r.found.iter().map(|f| format!("{:?}", f.fault))).chain(r.lack.iter().map(|_| "lack".into())).chain(r.left.iter().filter(|s| !s.corner).map(|_| "left".into())).collect::<Vec<String>>() };
+    let faults = |f: &[crate::gcode::File]| { let r = simulate(&p, f, &t, &w).unwrap(); r.wrong.iter().map(|w| w.1.say.english().to_owned()).chain(r.found.iter().map(|f| format!("{:?}", f.fault))).chain(r.lack.iter().map(|_| "lack".into())).chain(r.left.iter().filter(|s| !s.corner).map(|_| "left".into())).collect::<Vec<String>>() };
     assert_eq!(faults(&f), Vec::<String>::new());
     let with = |g: &dyn Fn(&str) -> String| { let mut f = f.clone(); f[0].text = g(&f[0].text); f };
     let lines: Vec<&str> = f[0].text.lines().collect();

@@ -2,6 +2,7 @@
 //! tools. A job opens a list of all it can do, in plain words, so that nothing has to be known by its key. The
 //! lines stand by what one wants to do ([`Group`]), and what each is called, says and needs is in `tools.rs`.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::icons::Icon;
@@ -47,15 +48,15 @@ impl Does {
 
     fn title(self, doc: Option<&Document>) -> &'static str {
         match self {
-            Does::PlaceSome => "Place only the selected parts",
+            Does::PlaceSome => word!("Place only the selected parts"),
             _ => self.command().title(doc),
         }
     }
 
     fn says(self, doc: Option<&Document>) -> &'static str {
         match self {
-            Does::PlaceAll => "Finds the best place for each one. Lays no tracks",
-            Does::PlaceSome => "All others stay where they are",
+            Does::PlaceAll => word!("Finds the best place for each one. Lays no tracks"),
+            Does::PlaceSome => word!("All others stay where they are"),
             Does::Run(c) => c.note(doc),
         }
     }
@@ -90,7 +91,7 @@ mod lists {
         Run(Space),
     ];
     pub const SIMULATE: &[Does] = &[
-        Run(Live), Run(Plots), Run(Simulate), Run(Shocks), Run(Conducted), Run(Broken), Run(Ages), Run(Analyzer), Run(Differs),
+        Run(Live), Run(Plots), Run(Measured), Run(Loops), Run(Simulate), Run(Shocks), Run(Conducted), Run(Broken), Run(Battery), Run(Ages), Run(Analyzer), Run(Differs),
     ];
     pub const MAKE: &[Does] = &[
         Run(Make), Run(Buy), Run(Soldering), Run(Drawings), Run(Print), Run(Many), Run(Balance), Run(Backdrill), Run(Probes), Run(ForCase), Run(Turning), Run(FirstOn),
@@ -111,6 +112,8 @@ const COLUMN: f32 = 232.0;
 const WIDEST_COLUMN: f32 = 300.0;
 /// What the line under the pointer is for, below all of them.
 const FOOT: f32 = 30.0;
+/// A line of the menu with all tools in a small window. Lower ones could hardly be hit.
+const LEAST_ROW: f32 = 18.0;
 
 /// A line of the menu with all tools.
 #[derive(Clone, Copy)]
@@ -160,14 +163,14 @@ impl Job {
 
     fn name(self) -> &'static str {
         match self {
-            Job::File => "File",
-            Job::Schematic => "Schematic",
-            Job::Place => "Place",
-            Job::Route => "Route",
-            Job::Check => "Check",
-            Job::Simulate => "Simulate",
-            Job::Make => "Make",
-            Job::Tools => "All tools",
+            Job::File => word!("File"),
+            Job::Schematic => word!("Schematic"),
+            Job::Place => word!("Place"),
+            Job::Route => word!("Route"),
+            Job::Check => word!("Check"),
+            Job::Simulate => word!("Simulate"),
+            Job::Make => word!("Make"),
+            Job::Tools => word!("All tools"),
         }
     }
 
@@ -236,7 +239,7 @@ struct Shown {
     job: Job,
     stage: Option<Stage>,
     state: State,
-    note: String,
+    note: Said,
 }
 
 /// One job in the row, as it is drawn.
@@ -300,14 +303,14 @@ impl App {
     fn how_it_stands(&self, job: Job) -> Option<Shown> {
         let shown = |stage, state, note| Some(Shown { job, stage, state, note });
         let Some(path) = self.guide.path() else {
-            return shown(None, State::Ahead, String::new());
+            return shown(None, State::Ahead, Said::default());
         };
         let own = job.stages().iter().map(|s| path.step(*s));
         let mut there = own.filter(|s| s.state != State::Missing).peekable();
         if job.stages().is_empty() {
             let is_on = job == Job::Simulate
-                && (self.shows_live() || self.shows_power() || self.shows_analyzer() || self.shows_plots());
-            return shown(None, State::Ahead, if is_on { "on".to_owned() } else { String::new() });
+                && (self.shows_live() || self.shows_power() || self.shows_analyzer() || self.shows_plots() || self.shows_measured());
+            return shown(None, State::Ahead, if is_on { say!("on") } else { Said::default() });
         }
         // A project without a file for it has nothing to do there.
         there.peek()?;
@@ -325,10 +328,10 @@ impl App {
                 s if s < making => State::Done,
                 _ => State::Ahead,
             };
-            return shown(Some(step.stage), state, String::new());
+            return shown(Some(step.stage), state, Said::default());
         }
         let is_done = step.state == State::Done && step.tips.is_empty();
-        shown(Some(step.stage), step.state, if is_done { String::new() } else { step.note() })
+        shown(Some(step.stage), step.state, if is_done { Said::default() } else { Said::from(step.note()) })
     }
 
     /// What the jobs need, if there is so much room for them.
@@ -370,7 +373,7 @@ impl App {
                     w += SIGN;
                 }
                 if named {
-                    w += self.ui.width(s.job.name(), name_style().semibold());
+                    w += self.ui.width(ecad_say::Word(s.job.name()), name_style().semibold());
                     w += if is_close { 0.0 } else { 14.0 };
                 }
                 whole += w;
@@ -436,7 +439,7 @@ impl App {
             let style = TextStyle { color, ..name_style() };
             let style = if tab.is_at { style.semibold() } else { style };
             if tab.named {
-                let used = self.ui.text(inner, Side::Left, tab.job.name(), style);
+                let used = self.ui.text(inner, Side::Left, ecad_say::Word(tab.job.name()), style);
                 inner.cut_left(used + 6.0);
             }
             if tab.named && !tab.is_close {
@@ -469,7 +472,7 @@ impl App {
     pub(crate) fn what_lacks(&self, does: Does) -> Option<&'static str> {
         let command = does.command();
         if self.looks_only() && !command.only_looks() {
-            return Some("You only look now. Under File you can allow changes again");
+            return Some(word!("You only look now. Under File you can allow changes again"));
         }
         match does {
             Does::PlaceSome => self.needs(Need::PartOnBoard),
@@ -489,36 +492,39 @@ impl App {
         let picked = |f: &dyn Fn(&Document, &Target) -> bool| doc.is_some_and(|d| d.selection.iter().any(|t| f(d, t)));
         let is_part = |_: &Document, t: &Target| matches!(t, Target::Part(_));
         let in_line = |n: usize| doc.is_some_and(|d| d.selection.len() >= n && d.in_line().len() >= n);
-        let no_pages = "This board has no schematic beside it";
-        let no_board = "There is no board yet. Place the parts first";
+        let no_pages = word!("This board has no schematic beside it");
+        let no_board = word!("There is no board yet. Place the parts first");
         let (is_there, words) = match need {
             Need::Nothing => return None,
-            Need::Design => (doc.is_some(), "Open a design first"),
-            Need::SomeParts => (has_parts || pages.is_some() || waits, "There are no parts yet"),
+            Need::Design => (doc.is_some(), word!("Open a design first")),
+            Need::SomeParts => (has_parts || pages.is_some() || waits, word!("There are no parts yet")),
             Need::Pages => (pages.is_some() || waits, no_pages),
             Need::Symbols if pages.is_none() => (waits, no_pages),
-            Need::Symbols => (pages.is_some_and(|p| !p.design.parts.is_empty()), "Place a part in the schematic first"),
+            Need::Symbols => (pages.is_some_and(|p| !p.design.parts.is_empty()), word!("Place a part in the schematic first")),
             Need::Board => (board.is_some() || waits, no_board),
-            Need::Parts => (has_parts || waits, "Place the parts first"),
+            Need::Parts => (has_parts || waits, word!("Place the parts first")),
             Need::Tracks | Need::Areas if board.is_none() => (waits, no_board),
-            Need::Tracks => (board.is_some_and(|d| !d.board.tracks.is_empty()), "There are no tracks yet"),
-            Need::Areas => (board.is_some_and(|d| !d.board.zones.is_empty()), "There is no copper zone yet"),
-            Need::Selected => (doc.is_some_and(|d| !d.selection.is_empty()), "Select something first"),
-            Need::PartSelected => (picked(&is_part), "Select a part first"),
-            Need::PartOnBoard => (!self.on_schematic() && picked(&is_part), "Select one on the board first"),
-            Need::Two => (in_line(2), "Select two parts or more first"),
-            Need::Three => (in_line(3), "Select three parts or more first"),
+            Need::Tracks => (board.is_some_and(|d| !d.board.tracks.is_empty()), word!("There are no tracks yet")),
+            Need::Areas => (board.is_some_and(|d| !d.board.zones.is_empty()), word!("There is no copper zone yet")),
+            Need::Selected => (doc.is_some_and(|d| !d.selection.is_empty()), word!("Select something first")),
+            Need::PartSelected => (picked(&is_part), word!("Select a part first")),
+            Need::PartOnBoard => (!self.on_schematic() && picked(&is_part), word!("Select one on the board first")),
+            Need::Two => (in_line(2), word!("Select two parts or more first")),
+            Need::Three => (in_line(3), word!("Select three parts or more first")),
             Need::TrackSelected => {
                 let has_width = |d: &Document, t: &Target| d.settings(*t).iter().any(|s| s.1 == Setting::Width);
-                (!self.on_schematic() && picked(&has_width), "Select a track or line on the board first")
+                (!self.on_schematic() && picked(&has_width), word!("Select a track or line on the board first"))
             }
-            Need::AreaSelected => (doc.is_some_and(|d| !d.chosen_areas().is_empty()), "Select a copper zone first. Click its edge"),
-            Need::NetSelected => (picked(&|d, t| d.net_of(*t) != NetId::NONE), "Select something that is connected first"),
-            Need::Sheets => (pages.is_some_and(|p| p.design.sheets.len() > 1), "There is only one sheet"),
-            Need::SheetSelected => (self.on_sheet_symbol().is_some(), "Select a sheet first"),
+            Need::AreaSelected => (doc.is_some_and(|d| !d.chosen_areas().is_empty()), word!("Select a copper zone first. Click its edge")),
+            Need::NetSelected => (picked(&|d, t| d.net_of(*t) != NetId::NONE), word!("Select something that is connected first")),
+            Need::TwoNets => {
+                (self.on_schematic() && self.chosen_nets().len() == 2, word!("Select a wire of each net first, the second one with Shift"))
+            }
+            Need::Sheets => (pages.is_some_and(|p| p.design.sheets.len() > 1), word!("There is only one sheet")),
+            Need::SheetSelected => (self.on_sheet_symbol().is_some(), word!("Select a sheet first")),
             // While something is drawn, it takes back its last step.
-            Need::ToUndo => (doc.is_some_and(Document::can_undo) || self.drawing.is_some(), "There is nothing to take back"),
-            Need::ToRedo => (doc.is_some_and(Document::can_redo), "Nothing was taken back"),
+            Need::ToUndo => (doc.is_some_and(Document::can_undo) || self.drawing.is_some(), word!("There is nothing to take back")),
+            Need::ToRedo => (doc.is_some_and(Document::can_redo), word!("Nothing was taken back")),
         };
         (!is_there).then_some(words)
     }
@@ -699,9 +705,9 @@ impl App {
                     if i > 0 {
                         ui.fill(Area { h: 1.0, ..line }.inset(7.0, 0.0), 0.0, theme::PANEL_EDGE);
                     }
-                    let words = here.map_or(if is_urgent { "To do" } else { "Tips" }, Group::name);
+                    let words = here.map_or(if is_urgent { word!("To do") } else { word!("Tips") }, Group::name);
                     head.cut_top((each - 38.0) / 2.0);
-                    ui.text(head.cut_top(20.0).inset(8.0, 0.0), Side::Left, words, quiet);
+                    ui.text(head.cut_top(20.0).inset(8.0, 0.0), Side::Left, ecad_say::Word(words), quiet);
                     group = here;
                 }
                 inner = inner.inset(8.0, 0.0);
@@ -710,11 +716,11 @@ impl App {
                 let (icon, name, says, key, is_off) = match *own_line {
                     Some(n) => {
                         let (does, name, says, key, lacks) = own[n];
-                        (does.icon(), name, lacks.unwrap_or(says), key, lacks.is_some())
+                        (does.icon(), name, Said::known(lacks.unwrap_or(says)), key, lacks.is_some())
                     }
                     None => {
-                        let name = if is_urgent { "Show what to fix" } else { "Show the tips" };
-                        (Icon::Mistake, name, left.as_ref().map_or("Nothing any more", |l| &l.note), "", false)
+                        let name = if is_urgent { word!("Show what to fix") } else { word!("Show the tips") };
+                        (Icon::Mistake, name, left.as_ref().map_or(say!("Nothing any more"), |l| l.note.clone()), "", false)
                     }
                 };
                 let color = if is_off { theme::FAINT } else { theme::TEXT };
@@ -722,7 +728,7 @@ impl App {
                 let mut first = inner.cut_top(20.0);
                 let used = ui.text(first, Side::Right, key, faint);
                 first.cut_right(used + 8.0);
-                ui.text(first, Side::Left, name, TextStyle { color, ..title });
+                ui.text(first, Side::Left, ecad_say::Word(name), TextStyle { color, ..title });
                 let is_warning = own_line.is_none() && is_urgent;
                 let color = if is_warning { theme::WARNING } else { quiet.color };
                 ui.text(inner.cut_top(17.0), Side::Left, says, TextStyle { color, ..quiet });
@@ -749,7 +755,7 @@ impl App {
         let most = ((wide - 10.0) / COLUMN).floor().clamp(1.0, 6.0) as usize;
         let columns = in_columns(&groups, most.min(job.groups().len()));
         let rows = columns.iter().map(Vec::len).max().unwrap_or(1) as f32;
-        let each = ((room - FOOT - 14.0) / rows).clamp(20.0, theme::ROW);
+        let each = ((room - FOOT - 14.0) / rows).clamp(LEAST_ROW, theme::ROW);
         let tall = rows * each + 4.0;
         let column = ((wide - 10.0) / columns.len() as f32).min(WIDEST_COLUMN);
         let w = column * columns.len() as f32 + 10.0;
@@ -787,7 +793,7 @@ impl App {
                         Cell::Head(group) => {
                             let mut place = line.inset(8.0, 0.0);
                             place.y += 2.0;
-                            ui.text(place, Side::Left, group.name(), quiet.semibold());
+                            ui.text(place, Side::Left, ecad_say::Word(group.name()), quiet.semibold());
                             continue;
                         }
                         Cell::Tool(i) => *i,
@@ -812,7 +818,7 @@ impl App {
                     let used = ui.text(inner, Side::Right, keys, faint);
                     inner.cut_right(used + 6.0);
                     let color = if is_off { theme::FAINT } else { theme::TEXT };
-                    ui.text(inner, Side::Left, name, text(theme::BODY, color));
+                    ui.text(inner, Side::Left, ecad_say::Word(name), text(theme::BODY, color));
                 }
             }
             tall
@@ -821,9 +827,9 @@ impl App {
         let said = pointed.unwrap_or(chosen);
         if let Some((name, _, lacks)) = all.get(said) {
             let mut inner = foot.inset(14.0, 0.0);
-            let used = self.ui.text(inner, Side::Left, name, text(theme::SMALL, theme::TEXT).medium());
+            let used = self.ui.text(inner, Side::Left, ecad_say::Word(name), text(theme::SMALL, theme::TEXT).medium());
             inner.cut_left(used + 10.0);
-            self.ui.text(inner, Side::Left, lacks.unwrap_or(notes[said]), quiet);
+            self.ui.text(inner, Side::Left, ecad_say::Word(lacks.unwrap_or(notes[said])), quiet);
         }
         self.jobs.chosen = chosen;
         Some(area)

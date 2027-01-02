@@ -1,5 +1,6 @@
 //! The page for pictures: the part in real light. The picture on it lives: it follows the hand at once, and gets finer for as
 //! long as nothing changes. What is chosen belongs to the part, so it is saved and undone like everything else.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::going::Phase;
 use crate::num::Info;
@@ -33,7 +34,7 @@ pub const SMALL: u64 = u64::MAX - 8;
 /// All small pictures: every ready look, the views, and the views kept by hand. They fill several sheets, called `SMALL`, `SMALL - 1` and so on.
 pub const VIEW_CELLS: usize = 60;
 /// The one that shows how everything looks in the chosen surface.
-pub const ALL_CELL: usize = VIEW_CELLS + VIEWS.len() + KEPT;
+pub const ALL_CELL: usize = VIEW_CELLS + 4 + KEPT;
 const CELLS: usize = ALL_CELL + 1;
 /// How many lie on one sheet, and where one lies.
 const ON_SHEET: usize = ROW * (PIC.1 / CELL.1);
@@ -51,7 +52,7 @@ pub const KEPT: usize = 7;
 pub enum Hand { /** The logo that is open goes here. */ Label, /** Puts the lamp where its light shines from this place. */ Shine, /** This place is sharp. */ Sharp }
 
 /// From where the part can be seen with one click: name, turned and tilted in degrees.
-pub const VIEWS: [(&str, f64, f64); 4] = [("Three quarter", -58.0, 30.0), ("Low", -52.0, 7.0), ("From above", -90.0, 90.0), ("From the back", 122.0, 30.0)];
+pub const VIEWS: [(Said, f64, f64); 4] = [(say!("Three quarter"), -58.0, 30.0), (say!("Low"), -52.0, 7.0), (say!("From above"), -90.0, 90.0), (say!("From the back"), 122.0, 30.0)];
 
 /// Seconds for one picture of a file: `light` as fast as on the screen, `clean` for its noise. `spared`: empty places get less
 /// work. Measured with one part: a processor of 16 threads, and an RTX 3050 for laptops, which does more at a time when it
@@ -169,7 +170,7 @@ fn framed(points: &[Vec3], yaw: f64, pitch: f64, lens: f64, aspect: f64) -> Cam 
     let fov = app_picture::opening(lens);
     let tan = (fov / 2.0).tan();
     let b = kern_math::Aabb3::from_points(points.iter().copied());
-    let mut c = Cam { yaw, pitch, h: 1.0, t: b.center(), fov };
+    let mut c = Cam { yaw, pitch, h: 1.0, t: b.center(), fov, roll: 0.0 };
     if points.is_empty() { return Cam { h: 50.0, ..c }; }
     let e = c.eye(1.0, 1.0, b);
     // how far everything sticks out, with what is nearer looking larger
@@ -185,7 +186,7 @@ fn framed(points: &[Vec3], yaw: f64, pitch: f64, lens: f64, aspect: f64) -> Cam 
     c
 }
 fn spot(c: &Cam, h: f64) -> Spot { let r = |v: f64| (v * 1e4).round() / 1e4; Spot { yaw: r(c.yaw), pitch: r(c.pitch), h: r(h), t: [r(c.t.x), r(c.t.y), r(c.t.z)] } }
-fn cam(s: &Spot, lens: f64) -> Cam { Cam { yaw: s.yaw, pitch: s.pitch, h: s.h.max(0.01), t: vec(s.t), fov: app_picture::opening(lens) } }
+fn cam(s: &Spot, lens: f64) -> Cam { Cam { yaw: s.yaw, pitch: s.pitch, h: s.h.max(0.01), t: vec(s.t), fov: app_picture::opening(lens), roll: 0.0 } }
 fn stand(c: &Cam) -> Stand { let e = c.eye(1.0, 1.0, kern_math::Aabb3::EMPTY); Stand { at: e.at, target: c.t, up: e.y } }
 
 /// Colours multiplied with alpha, as the window wants them.
@@ -221,12 +222,13 @@ impl App {
 
     pub fn open_picture(&mut self) {
         self.close_howto();
+        self.close_stack();
         if self.page().is_some() { return; }
         self.leave_open();
         if self.tool().is_some() { self.leave_tool(true); }
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
-        if self.work().is_none() { self.tell("Open a part first", None); return; }
+        if self.work().is_none() { self.tell(say!("Open a part first"), None); return; }
         self.asm_settle();
         self.show_table(false);
         self.close_picture();
@@ -236,9 +238,10 @@ impl App {
         self.close_print();
         self.close_mill();
         self.close_nest();
+        self.close_differ();
         let t = self.t;
         let Some(w) = self.work_mut() else { return };
-        if w.models().iter().all(|m| m.hide) { self.tell("There is nothing solid to take a picture of yet", None); return; }
+        if w.models().iter().all(|m| m.hide) { self.tell(say!("There is nothing solid to take a picture of yet"), None); return; }
         w.film = None;
         w.sel.clear();
         w.cut.open = false;
@@ -268,6 +271,8 @@ impl App {
         self.sized();
     }
     pub fn close_picture(&mut self) {
+        // words that were being typed are a step back of their own
+        if self.page.as_ref().is_some_and(|p| Some(p.work) == self.here) && self.work().is_some_and(|w| w.past.is_open()) { self.settle(); }
         let Some(p) = self.page.take() else { return };
         self.pic_card();
         self.dirty = true;
@@ -317,7 +322,7 @@ impl App {
         }
         if r.close { self.pic_close_up(); }
         let n = self.pic_keepers();
-        if r.coat.is_some() && n > 0 && matches!(goes, Goes::All) { self.tell_done(&format!("{} own colour", crate::kit::count(n, "body keeps its", "bodies keep their"))); }
+        if r.coat.is_some() && n > 0 && matches!(goes, Goes::All) { self.tell_done(&say!("{} own colour", say!("{n} body keeps its|{n} bodies keep their"))); }
     }
     pub fn pic_kind_open(&mut self, k: Option<usize>) { if let Some(p) = &mut self.page { p.kind = k; } self.dirty = true; }
     /// From the search: the page opens, with the look on it and its category beside.
@@ -388,7 +393,7 @@ impl App {
     /// Own colours lie under the surface of everything.
     pub fn pic_covers(&self) -> bool { self.pic().is_some_and(|p| p.coat.is_some() && !p.keep) && self.pic_owners() > 0 }
     /// The chosen surface on everything, whatever it had.
-    pub fn pic_replace(&mut self) { self.pic_set(replaced); self.tell_done("All colours are replaced"); }
+    pub fn pic_replace(&mut self) { self.pic_set(replaced); self.tell_done(say!("All colours are replaced")); }
     pub fn pic_give_back(&mut self) { self.pic_set(|p| p.keep = true); }
     /// The face that is picked, and its body.
     pub fn pic_face(&self) -> Option<(Face, Name)> { let w = self.work()?; let Sel::Face(f) = w.one()?.what else { return None }; Some((f, w.shown.get(w.find_face(&f)?.0)?.solid.id)) }
@@ -426,10 +431,10 @@ impl App {
     pub fn pic_keep(&mut self) {
         let (Some(w), Some(k)) = (self.work(), self.here.and_then(|h| self.pic_scale(h))) else { return };
         let (c, full) = (w.flight_end(), w.part.pic.kept.len() >= KEPT);
-        if full { self.tell("Seven views are kept already. Delete one first.", None); return; }
+        if full { self.tell(say!("Seven views are kept already. Delete one first."), None); return; }
         self.pic_set(|p| p.kept.push(spot(&c, c.h / k)));
     }
-    pub fn pic_drop(&mut self, i: usize) { self.pic_set(|p| if i < p.kept.len() { p.kept.remove(i); }); self.tell_done("The view is deleted"); }
+    pub fn pic_drop(&mut self, i: usize) { self.pic_set(|p| if i < p.kept.len() { p.kept.remove(i); }); self.tell_done(say!("The view is deleted")); }
 
     // ---- the pointer ----
     /// Clicks on the picture. True if nothing else may happen with it.
@@ -495,7 +500,7 @@ impl App {
                 let Some(n) = u.n else { return false };
                 let see = (e.at - u.at).normalized().unwrap_or(e.z);
                 let l = n * (2.0 * n.dot(see)) - see;
-                if l.z < 0.06 { self.tell("The lamp would be below the ground. Click a place that looks further up.", None); return false; }
+                if l.z < 0.06 { self.tell(say!("The lamp would be below the ground. Click a place that looks further up."), None); return false; }
                 let (turn, up) = (l.y.atan2(l.x).to_degrees().round(), l.z.clamp(-1.0, 1.0).asin().to_degrees().round().clamp(4.0, 89.0));
                 let i = self.pic_lamp();
                 self.pic_change(|p| { p.light = Light::Own; p.alter_lamp(i, |l| (l.turn, l.up) = (turn, up)); });
@@ -528,9 +533,9 @@ impl App {
                     a.pic_set(|p| p.labels.push(app_doc::pic::Label { wide: nice(size * 0.3), art: Arc::new(art), body, front, ..Default::default() }));
                     let n = a.pic().map_or(0, |p| p.labels.len());
                     if let Some(p) = &mut a.page { (p.label, p.hand) = (n.checked_sub(1), Some(Hand::Label)); }
-                    a.tell("Click the place on the part where it belongs, or drag it there", None);
+                    a.tell(say!("Click the place on the part where it belongs, or drag it there"), None);
                 }
-                Err(e) => a.tell(&format!("This picture cannot be used: {e}"), None),
+                Err(e) => a.tell(&say!("This picture cannot be used: {e}"), None),
             }
         });
     }
@@ -579,29 +584,29 @@ impl App {
     // ---- numbers ----
     pub fn pic_info(&self, k: &str) -> Option<Info> {
         let p = self.pic()?;
-        let i = |value: f64, kind, min, max, name: &str| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        let i = |value: f64, kind, min, max, name: Said| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
         match k {
-            "pic power" => i(p.power, Kind::Count, 5.0, 800.0, "Brightness"),
-            "pic turn" => i(p.lamp(self.pic_lamp()).turn, Kind::Angle, -180.0, 180.0, "Around the part"),
-            "pic up" => i(p.lamp(self.pic_lamp()).up, Kind::Angle, 4.0, 89.0, "Height"),
-            "pic strong" => i(p.lamp(self.pic_lamp()).power, Kind::Count, 1.0, 1000.0, "Strength"),
-            "pic lens" => i(p.lens, Kind::Count, 16.0, 300.0, "Focal length"),
-            "pic deep" => i(p.deep, Kind::Length, 0.1, 10000.0, "Stays sharp"),
-            "pic scene long" => i(self.reel_now()?.long(), Kind::Length, 0.5, 120.0, "Length of the scene"),
-            "pic scene turn" => i(self.reel_now()?.turn, Kind::Angle, -3600.0, 3600.0, "Turns by"),
-            "pic part x" | "pic part y" | "pic part z" => { let q = self.reel_now()?.moves.get(self.reel_part()?)?; let k = usize::from(k.as_bytes()[9] - b'x'); i(q.by[k], Kind::Length, -10000.0, 10000.0, ["Along X", "Along Y", "Along Z"][k]) }
-            "pic clip from" => i(self.reel_now()?.show.as_ref()?.from, Kind::Length, 0.0, 600.0, "Begins at"),
-            "pic clip loud" => i(self.reel_now()?.show.as_ref()?.loud, Kind::Count, 0.0, 200.0, "Its sound"),
-            "pic voice at" => i(self.reel_now()?.voice.as_ref()?.at, Kind::Length, 0.0, 120.0, "Begins after"),
-            "pic voice loud" => i(self.reel_now()?.voice.as_ref()?.loud, Kind::Count, 0.0, 200.0, "Loudness"),
-            "pic part turn" => i(self.reel_now()?.moves.get(self.reel_part()?)?.turn, Kind::Angle, -36000.0, 36000.0, "Turns by"),
-            "pic part from" => i(self.reel_now()?.moves.get(self.reel_part()?)?.from, Kind::Length, 0.0, 120.0, "Begins after"),
-            "pic part to" => { let s = self.reel_now()?; let m = s.moves.get(self.reel_part()?)?; i(if m.to > m.from { m.to } else { s.long() }, Kind::Length, 0.1, 120.0, "Is there after") }
-            "pic loud" => i(p.loud, Kind::Count, 0.0, 100.0, "Loudness"),
-            "pic label wide" => i(p.labels.get(self.pic_label()?)?.wide, Kind::Length, 0.0, 10000.0, "Width"),
-            "pic label turn" => i(p.labels.get(self.pic_label()?)?.turn, Kind::Angle, -360.0, 360.0, "Turned by"),
-            "pic w" => i(f64::from(p.w), Kind::Count, 16.0, 8192.0, "Width"),
-            "pic h" => i(f64::from(p.h), Kind::Count, 16.0, 8192.0, "Height"),
+            "pic power" => i(p.power, Kind::Count, 5.0, 800.0, say!("Brightness")),
+            "pic turn" => i(p.lamp(self.pic_lamp()).turn, Kind::Angle, -180.0, 180.0, say!("Around the part")),
+            "pic up" => i(p.lamp(self.pic_lamp()).up, Kind::Angle, 4.0, 89.0, say!("Height")),
+            "pic strong" => i(p.lamp(self.pic_lamp()).power, Kind::Count, 1.0, 1000.0, say!("Strength")),
+            "pic lens" => i(p.lens, Kind::Count, 16.0, 300.0, say!("Focal length")),
+            "pic deep" => i(p.deep, Kind::Length, 0.1, 10000.0, say!("Stays sharp")),
+            "pic scene long" => i(self.reel_now()?.long(), Kind::Length, 0.5, 120.0, say!("Length of the scene")),
+            "pic scene turn" => i(self.reel_now()?.turn, Kind::Angle, -3600.0, 3600.0, say!("Turns by")),
+            "pic part x" | "pic part y" | "pic part z" => { let q = self.reel_now()?.moves.get(self.reel_part()?)?; let k = usize::from(k.as_bytes()[9] - b'x'); i(q.by[k], Kind::Length, -10000.0, 10000.0, [say!("Along X"), say!("Along Y"), say!("Along Z")][k].clone()) }
+            "pic clip from" => i(self.reel_now()?.show.as_ref()?.from, Kind::Length, 0.0, 600.0, say!("Begins at")),
+            "pic clip loud" => i(self.reel_now()?.show.as_ref()?.loud, Kind::Count, 0.0, 200.0, say!("Its sound")),
+            "pic voice at" => i(self.reel_now()?.voice.as_ref()?.at, Kind::Length, 0.0, 120.0, say!("Begins after")),
+            "pic voice loud" => i(self.reel_now()?.voice.as_ref()?.loud, Kind::Count, 0.0, 200.0, say!("Loudness")),
+            "pic part turn" => i(self.reel_now()?.moves.get(self.reel_part()?)?.turn, Kind::Angle, -36000.0, 36000.0, say!("Turns by")),
+            "pic part from" => i(self.reel_now()?.moves.get(self.reel_part()?)?.from, Kind::Length, 0.0, 120.0, say!("Begins after")),
+            "pic part to" => { let s = self.reel_now()?; let m = s.moves.get(self.reel_part()?)?; i(if m.to > m.from { m.to } else { s.long() }, Kind::Length, 0.1, 120.0, say!("Is there after")) }
+            "pic loud" => i(p.loud, Kind::Count, 0.0, 100.0, say!("Loudness")),
+            "pic label wide" => i(p.labels.get(self.pic_label()?)?.wide, Kind::Length, 0.0, 10000.0, say!("Width")),
+            "pic label turn" => i(p.labels.get(self.pic_label()?)?.turn, Kind::Angle, -360.0, 360.0, say!("Turned by")),
+            "pic w" => i(f64::from(p.w), Kind::Count, 16.0, 8192.0, say!("Width")),
+            "pic h" => i(f64::from(p.h), Kind::Count, 16.0, 8192.0, say!("Height")),
             _ => None,
         }
     }
@@ -762,17 +767,17 @@ impl App {
         let (p, pic) = (self.page()?, self.pic()?);
         let aspect = CELL.0 as f64 / CELL.1 as f64;
         let mut q = Pic { coat: pic.coat, keep: pic.keep, bodies: pic.bodies.clone(), faces: pic.faces.clone(), labels: pic.labels.clone(), bare: pic.bare, ..Pic::default() };
-        let view = |(_, yaw, pitch): (&str, f64, f64)| framed(&p.points, yaw.to_radians(), pitch.to_radians(), 50.0, aspect);
+        let view = |(_, yaw, pitch): &(Said, f64, f64)| framed(&p.points, yaw.to_radians(), pitch.to_radians(), 50.0, aspect);
         let c = if i == ALL_CELL {
             if !self.pic_mixed() { return None; }
             replaced(&mut q);
-            view(VIEWS[0])
+            view(&VIEWS[0])
         } else if let Some((k, n, r)) = Look::all().nth(i) {
             // only what one sees: a picture of each category, or those of the open one
             if p.kind.map_or(n > 0, |o| o != k) { return None; }
             dress(r, &self.pic_goes(), &mut q, p.size, VIEWS[0].1);
-            if r.close { let mut c = framed(&p.points, -46f64.to_radians(), 24f64.to_radians(), r.lens, aspect); c.h *= 0.52; c } else { view(VIEWS[0]) }
-        } else { let i = i.checked_sub(VIEW_CELLS)?; if let Some(v) = VIEWS.get(i) { view(*v) } else { cam(pic.kept.get(i - VIEWS.len())?, pic.lens) } };
+            if r.close { let mut c = framed(&p.points, -46f64.to_radians(), 24f64.to_radians(), r.lens, aspect); c.h *= 0.52; c } else { view(&VIEWS[0]) }
+        } else { let i = i.checked_sub(VIEW_CELLS)?; if let Some(v) = VIEWS.get(i) { view(v) } else { cam(pic.kept.get(i - VIEWS.len())?, pic.lens) } };
         let mut h = std::hash::DefaultHasher::new();
         format!("{q:?} {c:?}").hash(&mut h);
         for t in &p.things { (t.id, format!("{:?} {} {:?}", t.stuff, t.own, t.skins)).hash(&mut h); }
@@ -837,26 +842,26 @@ impl App {
     // ---- a file ----
     /// A photo becomes the light: chosen, or dropped on the window.
     pub fn pic_photo(&mut self, from: PathBuf) {
-        let Some(id) = self.page().map(|p| p.work) else { self.tell("A photo can light a part: open Picture first, then drop it there", None); return };
+        let Some(id) = self.page().map(|p| p.work) else { self.tell(say!("A photo can light a part: open Picture first, then drop it there"), None); return };
         self.worker.later(move |_| {
             let r = app_picture::photo::read(&from);
             move |a: &mut App| match r {
                 Ok(f) if a.page().is_some_and(|p| p.work == id) => a.pic_set(|p| (p.light, p.photo) = (Light::Photo, Some(Arc::new(f)))),
                 Ok(_) => {}
-                Err(e) => a.tell(&format!("This photo cannot be used: {e}"), None),
+                Err(e) => a.tell(&say!("This photo cannot be used: {e}"), None),
             }
         });
     }
     pub fn pic_photo_dialog(&mut self) { crate::dialog::photo(self, |a, p| a.pic_photo(p)); }
     /// An MP3 goes under the video: chosen, or dropped on the window.
     pub fn pic_music(&mut self, from: PathBuf) {
-        let Some(id) = self.page().filter(|_| self.pic().is_some_and(|p| p.film > 0)).map(|p| p.work) else { self.tell("Music belongs to a video: open Picture and choose Video first, then drop it there", None); return };
+        let Some(id) = self.page().filter(|_| self.pic().is_some_and(|p| p.film > 0)).map(|p| p.work) else { self.tell(say!("Music belongs to a video: open Picture and choose Video first, then drop it there"), None); return };
         self.worker.later(move |_| {
             let r = app_picture::sound::read(&from);
             move |a: &mut App| match r {
                 Ok(s) if a.page().is_some_and(|p| p.work == id) => a.pic_set(|p| p.music = Some(Arc::new(s))),
                 Ok(_) => {}
-                Err(e) => a.tell(&format!("This music cannot be used: {e}"), None),
+                Err(e) => a.tell(&say!("This music cannot be used: {e}"), None),
             }
         });
     }
@@ -887,9 +892,9 @@ impl App {
     pub fn pic_save(&mut self) {
         let Some(w) = self.work() else { return };
         if self.saving.is_some() { return; }
-        let (title, kind) = if w.part.pic.film > 0 { ("Save video", ("MP4", "mp4")) } else { ("Save picture", ("PNG", "png")) };
-        let name = format!("{}.{}", crate::files::safe(&w.part.name), kind.1);
-        crate::dialog::save(self, title, &name, kind, |a, p| a.pic_write(p));
+        let (title, kind) = if w.part.pic.film > 0 { (say!("Save video"), ("MP4", "mp4")) } else { (say!("Save picture"), ("PNG", "png")) };
+        let name = format!("{}.{}", crate::files::safe(Said::from(&w.part.called())), kind.1);
+        crate::dialog::save(self, title, Said::from(&name), kind, |a, p| a.pic_write(p));
     }
     pub fn pic_write(&mut self, to: PathBuf) {
         self.pic_tick();
@@ -909,11 +914,11 @@ impl App {
         let set = Settings { width: w, height: h, samples: pic.samples.clamp(1, 4096).min(self.pic_most.max(1)), noise: app_picture::noise(pic.samples), clean: if pic.clean { 1.0 } else { 0.0 }, look: app_picture::studio::look(&pic), ..Settings::default() };
         match app_picture::render_with(p.set.scene(), &set, self.worker.ringer()) {
             Ok(r) => self.saving = Some(Saving { begun, thought, render: Some(r), film: None, to, pic, progress: None, far: None }),
-            Err(e) => self.tell(&format!("That did not work: {e}"), None),
+            Err(e) => self.tell(&say!("That did not work: {e}"), None),
         }
         self.dirty = true;
     }
-    pub fn pic_stop_saving(&mut self) { if let Some(s) = self.saving.take() { if let Some(r) = &s.render { r.cancel(); } let film = s.film.is_some(); drop(s); self.pic_card(); self.tell(if film { "The video was not saved" } else { "The picture was not saved" }, None); } }
+    pub fn pic_stop_saving(&mut self) { if let Some(s) = self.saving.take() { if let Some(r) = &s.render { r.cancel(); } let film = s.film.is_some(); drop(s); self.pic_card(); self.tell(if film { say!("The video was not saved") } else { say!("The picture was not saved") }, None); } }
     fn pic_saves(&mut self) {
         let Some(s) = &mut self.saving else { return };
         if let Some(f) = &s.film {
@@ -922,7 +927,7 @@ impl App {
             if let Some(made) = f.file() {
                 let (to, pic, begun, thought) = (s.to.clone(), s.pic.clone(), s.begun, s.thought);
                 (s.film, self.dirty) = (None, true);
-                self.worker.later(move |_| { let done = made.and_then(|b| app_doc::file::replace(&to, &b)); move |a: &mut App| { a.saving = None; if done.is_ok() { a.pic_took(&pic, begun, thought); } a.pic_card(); a.exported(&to, done); } });
+                self.worker.later(move |_| { let done = made.map_err(Said::from).and_then(|b| app_doc::file::replace(&to, &b).map_err(Said::from)); move |a: &mut App| { a.saving = None; if done.is_ok() { a.pic_took(&pic, begun, thought); } a.pic_card(); a.exported(&to, done); } });
             }
             return;
         }
@@ -933,7 +938,7 @@ impl App {
         let (Some(r), to, pic, begun, thought) = (s.render.take(), s.to.clone(), s.pic.clone(), s.begun, s.thought) else { return };
         let kept = pic.clone();
         self.worker.later(move |_| {
-            let done = r.wait().map_err(|e| e.to_string()).and_then(|p| { let b = written(&p, &pic).ok_or("no picture")?; app_doc::file::replace(&to, &if pic.size == Size::A4 { with_dots(b, 300.0) } else { b }) });
+            let done = r.wait().map_err(|e| Said::name(e.to_string())).and_then(|p| { let b = written(&p, &pic).ok_or(say!("no picture"))?; app_doc::file::replace(&to, &if pic.size == Size::A4 { with_dots(b, 300.0) } else { b }).map_err(Said::from) });
             move |a: &mut App| { a.saving = None; if done.is_ok() { a.pic_took(&kept, begun, thought); } a.pic_card(); a.exported(&to, done); }
         });
     }
@@ -973,7 +978,7 @@ fn frame_in(r: Rect, (w, h): (u32, u32)) -> Rect {
 }
 
 /// How long something takes, as people say it.
-pub fn lasts(d: Duration) -> String { let s = d.as_secs_f64(); if s < 1.5 { "1 s".into() } else if s < 90.0 { format!("{} s", s.round()) } else if s < 5400.0 { format!("{} min", (s / 60.0).round()) } else { format!("{} h", (s / 360.0).round() / 10.0) } }
+pub fn lasts(d: Duration) -> Said { let s = d.as_secs_f64(); if s < 1.5 { say!("{} s", 1) } else if s < 90.0 { say!("{} s", s.round()) } else if s < 5400.0 { say!("{} min", (s / 60.0).round()) } else { say!("{} h", (s / 360.0).round() / 10.0) } }
 
 /// A place on a body that is seen, and which way its skin looks there.
 struct Place { at: Vec3, n: Option<Vec3>, body: Name, /** Where the body stands. */ place: Transform }
@@ -1040,7 +1045,7 @@ mod tests {
             let e = c.eye(aspect * 1000.0, 1000.0, kern_math::Aabb3::from_points(p.iter().copied()));
             let mut far = 0.0f64;
             for q in &p { let (x, y, w) = e.project(*q); assert!(w > 0.0); far = far.max((x / (aspect * 500.0) - 1.0).abs()).max((y / 500.0 - 1.0).abs()); }
-            assert!((0.6..0.97).contains(&far), "{n}, {lens} mm, {aspect}: {far}");
+            assert!((0.6..0.97).contains(&far), "{n:?}, {lens} mm, {aspect}: {far}");
         } } }
     }
     #[test]

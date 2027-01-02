@@ -125,7 +125,7 @@ fn a_hole_told_nowhere_else_is_missing_again_without_the_table() {
     let (s, mut p, v) = sheet(&drilled());
     let (id, _) = p.hole_table(&s, v).unwrap();
     p.remove_table(id);
-    let names: Vec<String> = p.missing(&s).into_iter().map(|l| l.name).collect();
+    let names: Vec<String> = p.missing(&s).into_iter().map(|l| String::from(l.name)).collect();
     assert!(names.iter().any(|n| n == "A hole has no size") && names.iter().any(|n| n == "The place of a hole is missing"), "{names:?}");
 }
 

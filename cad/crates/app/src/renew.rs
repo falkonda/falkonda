@@ -1,5 +1,6 @@
 //! New versions of the program itself. This one only shows them and restarts. Finding and installing them is the work of
 //! whoever built it in, a `Renewal` from the `Maker`. Without one, nothing about new versions shows.
+use ecad_say::{Said, say};
 use crate::app::{App, BAR, Sheet, Want};
 use crate::kit::act;
 use std::path::{Path, PathBuf};
@@ -34,7 +35,7 @@ pub trait Renewal {
     /// Whether it looks and gets things by itself.
     fn alone(&mut self, on: bool);
     /// Puts the version that is ready in place, or the one before. It opens with this file when `end` is called.
-    fn install(&mut self, back: bool, open: Option<&Path>) -> Result<(), String>;
+    fn install(&mut self, back: bool, open: Option<&Path>) -> Result<(), Said>;
     /// The window is about to go.
     fn end(&mut self);
     /// The first picture is on the screen.
@@ -66,7 +67,7 @@ impl App {
         self.renews.from = self.guests.maker.as_mut().and_then(|m| m.renewal(alone, ring));
         let Some(r) = &mut self.renews.from else { return };
         self.renews.now = r.tidings();
-        if let Some(s) = r.greeting() { self.tell(&s, Some(("What is new", act(|a| a.show_new())))); }
+        if let Some(s) = r.greeting() { self.tell(&s, Some((say!("What is new"), act(|a| a.show_new())))); }
     }
     /// The page about new versions.
     pub fn show_new(&mut self) { if self.renews.from.is_some() { self.sheet = Some(Sheet::Settings("new")); self.dirty = true; } }
@@ -78,9 +79,9 @@ impl App {
     pub fn show_ready(&mut self) { if self.renews.sign.is_some() { (self.menu, self.ring, self.sheet) = (None, None, Some(Sheet::Ready)); self.dirty = true; } }
     pub fn restart_later(&mut self) { self.renews.later = self.renews.sign.clone(); self.sheet = None; self.dirty = true; }
     /// What a restart would end, in a sentence.
-    pub fn at_work(&self) -> Option<String> {
-        if self.saving.is_some() || self.longest().is_some() { return Some("Something is still being made. A restart ends that.".into()); }
-        self.guests.seats.iter().find_map(|s| s.guest.at_work())
+    pub fn at_work(&self) -> Option<Said> {
+        if self.saving.is_some() || self.longest().is_some() { return Some(say!("Something is still being made. A restart ends that.")); }
+        self.guests.seats.iter().find_map(|s| s.guest.at_work().map(Said::from))
     }
     /// Looks whether there is something new to show.
     pub fn renews_tick(&mut self) {
@@ -126,4 +127,4 @@ pub fn points(all: &[String]) -> Vec<&str> {
     all[from..].iter().map(|l| l.as_str()).filter(|l| !l.is_empty()).skip_while(|l| !point(l)).take_while(|l| point(l)).take(4).map(|l| l.trim_start_matches('•').trim()).collect()
 }
 /// A time as people say it.
-pub fn ago(s: u64) -> String { let (n, u) = match s / 60 { 0 => return "just now".into(), m if m < 60 => (m, "minute"), m if m < 48 * 60 => (m / 60, "hour"), m => (m / 1440, "day") }; format!("{n} {u}{} ago", if n == 1 { "" } else { "s" }) }
+pub fn ago(s: u64) -> Said { match s / 60 { 0 => say!("just now"), n if n < 60 => say!("{n} minute ago|{n} minutes ago"), n if n < 48 * 60 => say!("{n} hour ago|{n} hours ago", n = n / 60), n => say!("{n} day ago|{n} days ago", n = n / 1440) } }

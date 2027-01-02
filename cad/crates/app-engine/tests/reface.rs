@@ -12,7 +12,7 @@ fn block(p: &mut Part, w: f64, l: f64, h: f64) -> u32 { p.add(Does::Simple(Simpl
 fn faces(b: &Built, body: usize, f: impl Fn(&FaceInfo) -> bool) -> Vec<app_doc::Face> { let s = &b.bodies[body]; s.body.faces().unwrap().iter().zip(s.faces.iter()).filter(|x| f(x.0)).map(|x| *x.1).collect() }
 fn built(p: &Part) -> Built { Engine::default().build(p, &Order::default()).unwrap() }
 fn volume(b: &Built) -> f64 { b.bodies.iter().map(|s| Occt.mass(&s.body).unwrap().volume).sum() }
-fn why(p: &Part) -> String { let b = built(p); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; f.why.clone() }
+fn why(p: &Part) -> String { let b = built(p); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; f.why.english().to_string() }
 fn curved(f: &FaceInfo) -> bool { !matches!(f.kind, FaceKind::Flat { .. }) }
 fn top(f: &FaceInfo) -> bool { matches!(f.kind, FaceKind::Flat { normal } if normal.z > 0.9) }
 #[track_caller]
@@ -41,7 +41,7 @@ fn typed(lines: &[&str]) -> Part {
     for l in lines {
         let e = Engine::default();
         let b = e.build(&p, &Order::default()).unwrap();
-        match read(&e, &p, &b, &write(&e, &p, &b), l) { Ok(Said::Part { part, .. }) => p = *part, Ok(_) => panic!("{l} makes nothing"), Err(e) => panic!("{l}: {e}") }
+        match read(&e, &p, &b, &write(&e, &p, &b), l) { Ok(Said::Part { part, .. }) => p = *part, Ok(_) => panic!("{l} makes nothing"), Err(e) => panic!("{l}: {e:?}") }
     }
     p
 }
@@ -63,7 +63,7 @@ fn a_deleted_hole_and_a_deleted_round() {
     p.add(Does::Erase(Erase { faces: side(app_doc::Side::Seat) }));
     let b = built(&p);
     let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("one face of a hole cannot go alone") };
-    assert_eq!((f.why.as_str(), f.fixes[0].say.as_str()), ("The faces around cannot close the gap", "Take all its 3 faces"));
+    assert_eq!((f.why.english(), f.fixes[0].say.english()), ("The faces around cannot close the gap", "Take all its 3 faces"));
     f.fixes[0].apply(&mut p).unwrap();
     let (b, text) = fine(&p);
     near(volume(&b), 12000.0);
@@ -137,7 +137,7 @@ fn a_face_that_moves_too_far_says_how_far_it_can() {
     p.add(Does::Push(Push { faces: on, d: (-12.0).into() }));
     let b = built(&p);
     let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("there would be nothing left") };
-    println!("{} / {}", f.why, f.fixes[0].say);
+    println!("{:?} / {:?}", f.why, f.fixes[0].say);
     f.fixes[0].apply(&mut p).unwrap();
     assert!(volume(&fine(&p).0) < 1200.0);
 }
@@ -156,7 +156,7 @@ fn typed_in_the_console() {
     let e = Engine::default();
     let b = e.build(&p, &Order::default()).unwrap();
     let no = |l: &str| read(&e, &p, &b, &write(&e, &p, &b), l).err().unwrap();
-    println!("{}\n{}\n{}\n{}", no("b.offset(top)"), no("b.remove()"), no("b.replace()"), no("b.replace(b.faces(Z),top)"));
+    println!("{:?}\n{:?}\n{:?}\n{:?}", no("b.offset(top)"), no("b.remove()"), no("b.replace()"), no("b.replace(b.faces(Z),top)"));
 }
 
 #[test]

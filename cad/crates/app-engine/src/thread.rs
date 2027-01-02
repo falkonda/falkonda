@@ -3,6 +3,7 @@
 //!
 //! The form is that of ISO 68-1: flanks of 60 degrees, and flat crests and roots. Pipe threads have their own, and some of them run together
 //! by 1 in 16. The round crests of those of 55 degrees are cut flat.
+use ecad_say::{say};
 use crate::fault::{Do, Fault, Mend, Stop, no};
 use crate::run::{Made, Run, at, mm};
 use crate::store::Mix;
@@ -194,7 +195,7 @@ pub fn usual(part: &Part, s: &crate::Solid, i: usize) -> Option<&'static str> {
 
 impl Run<'_> {
     pub fn thread(&mut self, s: &Step, q: &Thread) -> Do<()> {
-        if q.on.is_empty() { return no("Pick a bore or a shaft first"); }
+        if q.on.is_empty() { return no(say!("Pick a bore or a shaft first")); }
         let found = self.faces(s.id, &q.on)?;
         let own = |k: &'static str, n: &Option<app_doc::Num>, usual: f64| -> Do<Option<f64>> { n.as_ref().map(|n| self.size(s.id, k, n, usual)).transpose() };
         let (pitch, len) = (own("pitch", &q.pitch, 1.0)?, own("len", &q.len, 10.0)?);
@@ -222,7 +223,7 @@ impl Run<'_> {
         let mut out = vec![];
         for (w, places) in l {
             let hit = places.par_iter().with_max_len(1).find_map_first(|t| { let w = Winding { turn: *t, ..*w }; match self.grooves(f, &now, &[w]) { Ok(m) => Some(Ok((m, w))), Err(Stop::Fault(_)) => None, Err(e) => Some(Err(e)) } });
-            let Some(hit) = hit else { return Err(Fault::new("The grooves of this thread cannot be cut here").at(w.o).fix("Only draw it", Mend::Draw(id)).into()) };
+            let Some(hit) = hit else { return Err(Fault::new(say!("The grooves of this thread cannot be cut here")).at(w.o).fix(say!("Only draw it"), Mend::Draw(id)).into()) };
             let (m, w) = hit?;
             now = m;
             out.push(w);
@@ -232,13 +233,13 @@ impl Run<'_> {
     fn grooves(&self, f: u32, from: &Made, l: &[Winding]) -> Do<Made> {
         let key = l.iter().fold(Mix::new("thread").key(from.key).int(f), |m, w| m.vec(w.o).vec(w.d).nums([w.crest, w.root, w.pitch, w.len, w.turn, w.lean, w.form.flank, w.form.nut]).int(u32::from(w.left)).int(u32::from(w.hollow)).int(u32::from(w.open.0)).int(u32::from(w.open.1))).done();
         let made = self.op(key, f, |cx| {
-            let tools = l.par_iter().map(|w| { let (p, path) = w.groove().ok_or_else(|| KernelError::failed("the thread is too short for its pitch"))?; Occt.sweep(cx, &p, &path) }).collect::<Result<Vec<_>, _>>()?;
+            let tools = l.par_iter().map(|w| { let (p, path) = w.groove().ok_or_else(|| KernelError::failed(ecad_say::word!("The thread is too short for its pitch")))?; Occt.sweep(cx, &p, &path) }).collect::<Result<Vec<_>, _>>()?;
             let left = Occt.boolean(cx, BoolOp::Difference, &[&from.body], &tools.iter().collect::<Vec<_>>())?;
             // nothing half done, but what was wrong before does not count
-            if left.len() != 1 || !Occt.check(&left[0])?.is_empty() && Occt.check(&from.body)?.is_empty() { return Err(KernelError::failed("the thread came out wrong")); }
+            if left.len() != 1 || !Occt.check(&left[0])?.is_empty() && Occt.check(&from.body)?.is_empty() { return Err(KernelError::failed(ecad_say::word!("The thread came out wrong"))); }
             Ok(left)
         })?;
-        made.into_iter().next().ok_or_else(|| Fault::new("Nothing solid comes out of it. Try other numbers").into())
+        made.into_iter().next().ok_or_else(|| Fault::new(say!("Nothing solid comes out of it. Try other numbers")).into())
     }
 
     /// The threads that go into the bores of a step, to be shown.
@@ -259,11 +260,11 @@ impl Run<'_> {
             Sits::Cylinder { o, axis, r } => (o, axis, r, 0.0),
             // away from its tip a cone gets wider
             Sits::Cone { tip, axis, half } => { let up = lie.rim.iter().map(|p| (*p - tip).dot(axis)).sum::<f64>(); (tip, axis, 0.0, half.tan().abs().copysign(up)) }
-            _ => return no("A thread needs a round face, such as a bore or a shaft"),
+            _ => return no(say!("A thread needs a round face, such as a bore or a shaft")),
         };
-        let wanted = if q.size.is_empty() { None } else { Some(Kind::named(&q.size).ok_or_else(|| Fault::new(format!("There is no thread {} in the table, only {} and so on", q.size, SCREWS.iter().chain(&INCHES[8..12]).map(|s| s.name).chain(PIPES[1..4].iter().map(|p| p.name)).collect::<Vec<_>>().join(", "))))?) };
+        let wanted = if q.size.is_empty() { None } else { Some(Kind::named(&q.size).ok_or_else(|| Fault::new(say!("There is no thread {} in the table, only {} and so on", q.size, SCREWS.iter().chain(&INCHES[8..12]).map(|s| s.name).chain(PIPES[1..4].iter().map(|p| p.name)).collect::<Vec<_>>().join(", "))))?) };
         if lean != 0.0 && ((lean.abs() - RUNS / 2.0).abs() > 2e-3 || wanted.is_some_and(|w| !w.tapers())) {
-            return no(if let Some(w) = wanted.filter(|w| !w.tapers()) { format!("{} needs a face that is as wide everywhere, and this one tapers", w.name) } else { format!("Only pipe threads go on a cone, and they need one that tapers by 1 in 16, which is {}° to each side", app_doc::sums::number((RUNS / 2.0).atan().to_degrees())) });
+            return no(if let Some(w) = wanted.filter(|w| !w.tapers()) { say!("{} needs a face that is as wide everywhere, and this one tapers", w.name) } else { say!("Only pipe threads go on a cone, and they need one that tapers by 1 in 16, which is {}° to each side", app_doc::sums::number((RUNS / 2.0).atan().to_degrees())) });
         }
         // how far the face reaches along its axis, and where it is sewn together
         let (mut lo, mut hi, mut seam) = (f64::INFINITY, f64::NEG_INFINITY, None);
@@ -277,13 +278,12 @@ impl Run<'_> {
         let widens = lean > 0.0;
         if lean != 0.0 { r = if widens == hollow { hi } else { lo }.abs() * lean.abs(); }
         let kind = wanted.or_else(|| meant(self.part, body.faces[i].step).filter(|k| if k.tapers() { lean != 0.0 } else { lean == 0.0 && k.fits(2.0 * r, hollow) })).unwrap_or_else(|| if lean == 0.0 { fitting(2.0 * r, hollow).into() } else { piped(2.0 * r, hollow).into() });
-        let what = if hollow { "bore" } else { "shaft" };
-        if lean == 0.0 && let Some(q) = kind.pipe.filter(|p| p.tapers()) {
-            let how = if hollow { "Drill it with Hole, for a pipe thread".to_string() } else { format!("Draw a cone that is ⌀{} at its end and gets wider by 1 in 16", app_doc::sums::number((mouth(q, false) * 1000.0).round() / 1000.0)) };
-            return no(format!("{} runs together, and this {what} is as wide everywhere. {how}", q.name));
+                if lean == 0.0 && let Some(q) = kind.pipe.filter(|p| p.tapers()) {
+            let how = if hollow { say!("Drill it with Hole, for a pipe thread") } else { say!("Draw a cone that is ⌀{} at its end and gets wider by 1 in 16", app_doc::sums::number((mouth(q, false) * 1000.0).round() / 1000.0)) };
+            return no(if hollow { say!("{} runs together, and this bore is as wide everywhere. {how}", q.name) } else { say!("{} runs together, and this shaft is as wide everywhere. {how}", q.name) });
         }
         let p = pitch.unwrap_or(kind.pitch);
-        if p > kind.d * 0.5 { return Err(Fault::new(format!("A pitch of {} is too coarse for {}", mm(p), kind.name)).fix(format!("Use {}", mm(kind.pitch)), Mend::Set(at(s.id, "pitch"), kind.pitch)).into()); }
+        if p > kind.d * 0.5 { return Err(Fault::new(say!("A pitch of {} is too coarse for {}", mm(p), kind.name)).fix(say!("Use {}", mm(kind.pitch)), Mend::Set(at(s.id, "pitch"), kind.pitch)).into()); }
         // the face has to have the size that goes with the thread
         let ((least, most), right) = match kind.pipe.filter(|p| p.tapers()) {
             Some(q) => { let w = mouth(q, hollow); ((w - 0.3 * p, w + 0.45 * p), w) }
@@ -291,14 +291,19 @@ impl Run<'_> {
         };
         if 2.0 * r < least || 2.0 * r > most {
             let round = |v: f64| app_doc::sums::number((v * 1000.0).round() / 1000.0);
-            let end = match (lean != 0.0, hollow) { (true, true) => " at its mouth", (true, false) => " at its end", _ => "" };
-            let mut f = Fault::new(format!("{} {} thread needs a {what} of ⌀{}{end}, and this one has ⌀{}", if kind.name.starts_with(['M', 'R', '8']) { "An" } else { "A" }, kind.name, round(right), round(2.0 * r)));
-            if let Some(k) = self.width_of(&body.faces[i]) { f = f.fix(format!("Make the {what} ⌀{}", round(right)), Mend::Set(k, right)); }
+            let (wants, has) = (round(right), round(2.0 * r));
+            let mut f = Fault::new(match (lean != 0.0, hollow) {
+                (false, true) => say!("{} needs a bore of ⌀{wants}, and this one has ⌀{has}", kind.name),
+                (false, false) => say!("{} needs a shaft of ⌀{wants}, and this one has ⌀{has}", kind.name),
+                (true, true) => say!("{} needs a bore of ⌀{wants} at its mouth, and this one has ⌀{has}", kind.name),
+                (true, false) => say!("{} needs a shaft of ⌀{wants} at its end, and this one has ⌀{has}", kind.name),
+            });
+            if let Some(k) = self.width_of(&body.faces[i]) { f = f.fix(if hollow { say!("Make the bore ⌀{wants}") } else { say!("Make the shaft ⌀{wants}") }, Mend::Set(k, right)); }
             let other: Kind = if lean == 0.0 { fitting(2.0 * r, hollow).into() } else { piped(2.0 * r, hollow).into() };
-            if other.name != kind.name { f = f.fix(format!("Use {}", other.name), Mend::Size(s.id, other.name.into())); }
+            if other.name != kind.name { f = f.fix(say!("Use {}", other.name), Mend::Size(s.id, other.name.into())); }
             return Err(f.into());
         }
-        if !(hi - lo > 0.25 * p) { return no("This face is too short for a thread"); }
+        if !(hi - lo > 0.25 * p) { return no(say!("This face is too short for a thread")); }
         // an end is open where nothing but air follows
         let far = 1.5 * p + 0.7 * r;
         let beside = if hollow { Vec3::ZERO } else { axis.any_perp().unwrap_or(Vec3::X) * (r * 0.5) };
@@ -311,7 +316,7 @@ impl Run<'_> {
         let (start, d, open) = if high { (o + axis * hi, -axis, (z, a)) } else { (o + axis * lo, axis, (a, z)) };
         let whole = hi - lo;
         let long = len.unwrap_or(whole);
-        if long > whole + 1e-6 { return Err(Fault::new(format!("There is room for {} of thread, not {}", mm(whole), mm(long))).fix(format!("Use {}", mm((whole * 100.0).floor() / 100.0)), Mend::Set(at(s.id, "len"), (whole * 100.0).floor() / 100.0)).into()); }
+        if long > whole + 1e-6 { return Err(Fault::new(say!("There is room for {} of thread, not {}", mm(whole), mm(long))).fix(say!("Use {}", mm((whole * 100.0).floor() / 100.0)), Mend::Set(at(s.id, "len"), (whole * 100.0).floor() / 100.0)).into()); }
         // a pipe goes in up to its gauge length, so its end is narrower than that place
         let crest = (kind.d - if hollow || lean == 0.0 { 0.0 } else { kind.pipe.map_or(0.0, |p| p.gauge * RUNS) }) / 2.0;
         let open = (open.0, open.1 && long > whole - 1e-6);

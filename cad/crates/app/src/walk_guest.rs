@@ -11,7 +11,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 #[derive(Default)]
-pub struct Notes { asked: Option<app_case::Order>, came: Vec<Input>, room: Option<(Size, f64)>, dress: Option<Dress>, unsaved: bool, asks: bool, wishes: Vec<Wish>, gone: usize, drawn: usize, found: usize }
+pub struct Notes { asked: Option<app_case::Order>, pub came: Vec<Input>, room: Option<(Size, f64)>, dress: Option<Dress>, unsaved: bool, asks: bool, wishes: Vec<Wish>, gone: usize, drawn: usize, found: usize }
 struct Fake { bye: bool, path: Option<PathBuf>, n: Rc<RefCell<Notes>> }
 impl Drop for Fake { fn drop(&mut self) { self.n.borrow_mut().gone += 1; } }
 impl Guest for Fake {
@@ -55,7 +55,7 @@ impl Maker for Far {
     }
     fn forget(&mut self, _: &Path) {}
 }
-fn with(name: &str) -> (Desk, Rc<RefCell<Notes>>) {
+pub fn with(name: &str) -> (Desk, Rc<RefCell<Notes>>) {
     let mut d = Desk::new(name);
     let n = Rc::new(RefCell::new(Notes::default()));
     let old = |s: &str, when| Old { path: PathBuf::from(format!("/none/{s}.kicad_pcb")), name: s.into(), when, guest: true };

@@ -163,6 +163,13 @@ fn a_course_follows_the_design() {
     all.extend_from_slice(&wires()[1..]);
     assert_eq!(done(&all)[..9], [true, true, true, true, true, true, true, true, false]);
 
+    // A value that would burn the LED or leave it dark, or that is none, does not finish it.
+    for (value, fits) in [("10k", false), ("1k", true), ("R", false), ("1", false), ("100n", false)] {
+        let mut other = all.clone();
+        other[1] = part("Device:R", "R1", value, (60.0, 50.0), "");
+        assert_eq!(done(&other)[6], fits, "{value}");
+    }
+
     // The resistor may just as well be behind the LED.
     let mut other = parts("");
     other.push(wire([(45.08, 50.0), (83.81, 40.0)]));
@@ -417,4 +424,15 @@ fn a_regulator_that_nothing_runs_from_is_told_and_what_it_can_feed() {
     let pins = path(&apart, None).steps.into_iter().flat_map(|s| s.tips);
     let pin = pins.into_iter().find(|t| t.title.contains("(VCC) of U2")).unwrap();
     assert!(pin.says.contains("U2 needs 4.75 to 5.25 V, but U1 makes 3.3 V.") && pin.fix.is_none(), "{pin:?}");
+}
+
+#[test]
+fn values_that_cannot_be_are_told() {
+    let told = |value: &str| {
+        let d = design(&[part("Device:R", "R1", value, (60.0, 50.0), "")]);
+        let tips = path(&d, None).step(Stage::Schematic).tips.clone();
+        tips.iter().any(|t| t.key == "unfit-value")
+    };
+    assert!(told("100n") && told("10u"));
+    assert!(["330", "10k", "0", "R", "4k7", "0R1", "10m", "330R 1%"].iter().all(|v| !told(v)));
 }

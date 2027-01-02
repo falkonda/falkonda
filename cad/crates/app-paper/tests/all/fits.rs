@@ -14,7 +14,7 @@ fn fits_have_the_limits_of_the_standard() {
         (17.0, "k8", 27.0, 0.0), (45.0, "u6", 86.0, 70.0), (28.0, "t6", 54.0, 41.0), (4.0, "u7", 35.0, 23.0), (500.0, "H7", 63.0, 0.0), (10.0, "H01", 0.4, 0.0), (10.0, "h18", 0.0, -2200.0),
     ];
     for (d, c, up, lo) in known {
-        let l = fit(c, d).unwrap_or_else(|e| panic!("{d} {c}: {e}"));
+        let l = fit(c, d).unwrap_or_else(|e| panic!("{d} {c}: {e:?}"));
         near(l.up * 1000.0, up, 1e-9, &format!("{d} {c}, above"));
         near(l.lo * 1000.0, lo, 1e-9, &format!("{d} {c}, below"));
     }
@@ -24,7 +24,7 @@ fn fits_have_the_limits_of_the_standard() {
 fn what_is_no_fit_is_told_in_words() {
     for (c, d, says) in [("7", 5.0, "no fit with the letter"), ("H", 5.0, "is no fit"), ("Q7", 5.0, "no fit with the letter Q"), ("H19", 5.0, "no grade 19"), ("H7", 501.0, "500 mm"), ("t6", 10.0, "There is no t6 at 10 mm"), ("H7", 0.0, "above zero"), ("Hh7", 5.0, "no fit"), ("K9", 20.0, "There is no K9"), ("H7", f64::NAN, "above zero"), ("", 5.0, "is no fit"), ("H07", 5.0, "no grade 07"), ("cd6", 20.0, "There is no cd6")] {
         let e = fit(c, d).unwrap_err();
-        assert!(e.contains(says), "{c}: {e}");
+        assert!(e.contains(says), "{c}: {e:?}");
     }
 }
 

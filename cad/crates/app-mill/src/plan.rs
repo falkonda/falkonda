@@ -7,6 +7,7 @@ use crate::tools::{Control, Kind, Machine, POINT, Run, Stuff, TIP, Tool, drawer,
 use crate::way::{Go, Move, Tab, Trail, far, times};
 use app_print::area::{Area, U, islands, offset, sub, total};
 use app_print::Watch;
+use ecad_say::{Said, say};
 use rayon::prelude::*;
 use std::collections::HashMap;
 
@@ -43,7 +44,7 @@ impl Job {
 pub enum Step { Rough, Rest, Floors, Walls, Surface, Spot, Drill, Edges, Out }
 impl Step {
     pub fn id(self) -> &'static str { match self { Self::Rough => "rough", Self::Rest => "rest", Self::Floors => "floors", Self::Walls => "walls", Self::Surface => "surface", Self::Spot => "spot", Self::Drill => "drill", Self::Edges => "edges", Self::Out => "out" } }
-    pub fn name(self) -> &'static str { match self { Self::Rough => "Clear the material", Self::Rest => "Clear the narrow places", Self::Floors => "Finish the floors", Self::Walls => "Finish the walls", Self::Surface => "Finish the curved faces", Self::Spot => "Mark the holes", Self::Drill => "Drill", Self::Edges => "Chamfer the edges", Self::Out => "Cut it out" } }
+    pub fn name(self) -> Said { match self { Self::Rough => say!("Clear the material"), Self::Rest => say!("Clear the narrow places"), Self::Floors => say!("Finish the floors"), Self::Walls => say!("Finish the walls"), Self::Surface => say!("Finish the curved faces"), Self::Spot => say!("Mark the holes"), Self::Drill => say!("Drill", as "step"), Self::Edges => say!("Chamfer the edges"), Self::Out => say!("Cut it out") } }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Op { /** Never changes while the job stays the same: side, step, size of the tool. */ pub id: String, pub step: Step, pub tool: Tool, pub run: Run, pub moves: Vec<Move>, pub secs: f64, pub on: bool }

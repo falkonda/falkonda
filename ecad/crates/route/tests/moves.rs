@@ -123,6 +123,7 @@ fn number(name: &str, or: usize) -> usize {
 /// `ROUTE_FLIP` puts it on the other side, `ROUTE_AROUND` turns pushing off, `ROUTE_TALK` lists the
 /// faults, `ROUTE_ONLY=n` repeats one move, `ROUTE_SAVE=dir` saves the boards before and after,
 /// `ROUTE_PADS` takes only parts with at least so many joined pads,
+/// `ROUTE_TIME` tells only the time of each move and what stays open, without any checks,
 /// `ROUTE_PATIENCE` is how many milliseconds a move may take, and `ROUTE_AGAIN` joins again what
 /// the areas do not reach any more once they are filled.
 #[test]
@@ -142,6 +143,7 @@ fn parts_take_their_tracks_along() {
         let board = Board::open(std::path::Path::new(file)).unwrap();
         let rules = Rules::load(&board, &Places::new(&board));
         let places = Places::with_rules(&board, &rules);
+        let faults = |b: &Board| if is_set("ROUTE_TIME") { Default::default() } else { faults(b) };
         let before = faults(&board);
         let mut dice = Dice(0x2545_f491_4f6c_dd1d);
         let mut sums = [0usize; 8];
@@ -183,6 +185,9 @@ fn parts_take_their_tracks_along() {
             times.push(time);
             let open = router.open_ends().len();
             open_ends += open;
+            if is_set("ROUTE_TIME") {
+                println!("  {} ({} pads): {time:.1?}, {open} open", f.reference(), f.pads.len());
+            }
             let clashes = router.clashes().len();
             let changes = router.changes();
             router.cancel();

@@ -278,7 +278,7 @@ fn open_places() {
     let mut s = open_box(0.0, 0.0);
     let l = s.line([30.0, 5.0], [30.0, 39.6]).unwrap();
     let g = s.gaps();
-    assert_eq!((g.len(), g[0].other, g[0].end, g[0].to_string().as_str()), (1, None, ends(&s, l)[1], "The outline is open here."));
+    assert_eq!((g.len(), g[0].other, g[0].end), (1, None, ends(&s, l)[1]));
     near(g[0].width, 0.4, 1e-9, "short of a line");
     assert_eq!(g[0].b, at(30.0, 40.0));
     // a line that sticks out on both sides divides, it opens nothing

@@ -68,7 +68,7 @@ impl<M> Tree<M> {
             let inner = match &self.n[id].kind {
                 Kind::Text(t) => widest(t, f),
                 Kind::Icon { size, .. } => *size,
-                Kind::Field(q) => f.line(if q.text.is_empty() { &q.hint } else { &q.text }, q.ty).width + 2.0,
+                Kind::Field(q) => f.line(&if q.text.is_empty() { crate::tongue::shown(&q.hint) } else { q.text.clone() }, q.ty).width + 2.0,
                 _ => 0.0,
             };
             let wide: Vec<f32> = kids.iter().map(|k| self.pref(*k, f) + self.n[*k].s.margin.wide()).collect();

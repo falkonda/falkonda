@@ -3,6 +3,7 @@
 //! A file says for each side of a joint where it takes hold: which copy of which design, and a frame seen from that design. The parts
 //! already stand where the joints have put them, so nothing may move when a joint comes in: what the frames leave between them and the
 //! joint does not let move is put into the second side. A joint that does not fit how the parts stand is left out and named.
+use ecad_say::{say, word};
 use crate::sketch::{point3, vec3};
 use crate::sums::Sums;
 use app_doc::app_joint::{CompId, JointId, Kind};
@@ -41,12 +42,12 @@ impl Join {
 
 pub fn way(p: &OccurrencePath) -> Option<Way> { p.0.iter().map(|s| match &s.occurrence { StepRef::Occurrence(id) => Some(id.clone()), StepRef::Native(_) => None }).collect() }
 fn side(c: &JointConnector) -> Result<Side, &'static str> {
-    let JointConnector::Frame(c) = c else { return Err("It is not known where it takes hold.") };
-    let f = c.resolved.as_ref().ok_or("It is not known where it takes hold.")?;
-    let at = Frame::new(point3(f.origin), vec3(f.z_axis.as_raw()), vec3(f.x_axis.as_raw())).ok_or("It is not known where it takes hold.")?;
+    let JointConnector::Frame(c) = c else { return Err(word!("It is not known where it takes hold.")) };
+    let f = c.resolved.as_ref().ok_or(word!("It is not known where it takes hold."))?;
+    let at = Frame::new(point3(f.origin), vec3(f.z_axis.as_raw()), vec3(f.x_axis.as_raw())).ok_or(word!("It is not known where it takes hold."))?;
     let mut ways = c.inputs.iter().filter_map(|i| i.reference.as_ref()).filter_map(|r| if let InputReference::Picks(s) = r && let Picks::Named(l) = &s.picks { Some(l) } else { None }).flat_map(|l| l.as_slice()).map(|p| match &p.context { Some(PickContext::Occurrence(p)) => way(p), None => Some(vec![]), Some(_) => None });
-    let first = ways.next().flatten().ok_or("It is not known which component it holds.")?;
-    if ways.any(|w| w.as_ref() != Some(&first)) { return Err("One of its sides takes hold of several components."); }
+    let first = ways.next().flatten().ok_or(word!("It is not known which component it holds."))?;
+    if ways.any(|w| w.as_ref() != Some(&first)) { return Err(word!("One of its sides takes hold of several components.")); }
     Ok(Side { way: first, at })
 }
 fn axis(a: &FrameAxis) -> usize { match a { FrameAxis::X => 0, FrameAxis::Y => 1, FrameAxis::Z => 2 } }
@@ -59,13 +60,13 @@ pub fn read(ir: &CadIr) -> Vec<Join> {
         let name = f.name.clone().filter(|n| !n.trim().is_empty());
         match &f.definition.operation {
             Op::RigidGroup(g) => {
-                let name = name.unwrap_or_else(|| "Rigid group".into());
-                Some(match g.members.iter().map(way).collect::<Option<Vec<Way>>>() { Some(ways) if ways.len() > 1 => Join::Held { name, ways }, _ => Join::No { name, why: "It is not known which components it holds." } })
+                let name = name.unwrap_or_else(|| word!("Rigid group").into());
+                Some(match g.members.iter().map(way).collect::<Option<Vec<Way>>>() { Some(ways) if ways.len() > 1 => Join::Held { name, ways }, _ => Join::No { name, why: word!("It is not known which components it holds.") } })
             }
             Op::Joint(j) => {
-                let name = name.unwrap_or_else(|| "Joint".into());
+                let name = name.unwrap_or_else(|| word!("Joint").into());
                 let two = || -> Result<Join, &'static str> {
-                    let JointKind::Motion { motion, axes, limits, .. } = &j.kind else { return Err("There is no such joint here yet.") };
+                    let JointKind::Motion { motion, axes, limits, .. } = &j.kind else { return Err(word!("There is no such joint here yet.")) };
                     // about or along which axis, and which one comes next
                     let round = |a: &FrameAxis| { let z = axis(a); [z, (z + 1) % 3] };
                     let (kind, along) = match motion {
@@ -76,13 +77,13 @@ pub fn read(ir: &CadIr) -> Vec<Join> {
                         JointMotion::Planar { axis } => (Kind::Flat, round(axis)),
                         JointMotion::Ball => (Kind::Ball, [2, 0]),
                         JointMotion::PinSlot { axis: a, slide } => (Kind::Slot, [axis(a), axis(slide)]),
-                        JointMotion::Native(_) => return Err("There is no such joint here yet."),
+                        JointMotion::Native(_) => return Err(word!("There is no such joint here yet.")),
                     };
-                    if axes.is_some() && kind != Kind::Rigid && kind != Kind::Ball { return Err("It moves along an axis of its own, which cannot be read yet."); }
+                    if axes.is_some() && kind != Kind::Rigid && kind != Kind::Ball { return Err(word!("It moves along an axis of its own, which cannot be read yet.")); }
                     let mut sides = [side(&j.connectors[0])?, side(&j.connectors[1])?];
                     // with the axes against each other the second frame is turned round about x first, so that both agree at 0
                     let against = match j.alignment { Some(Alignment::Aligned) => false, Some(Alignment::Opposed) => true, _ => false };
-                    if against { let f = sides[1].at; sides[1].at = Frame::new(f.origin(), -f.z(), f.x()).ok_or("It is not known where it takes hold.")?; }
+                    if against { let f = sides[1].at; sides[1].at = Frame::new(f.origin(), -f.z(), f.x()).ok_or(word!("It is not known where it takes hold."))?; }
                     let mut reach = [[Reach::default(); 3]; 2];
                     for l in limits {
                         fn of<Q: Copy + Into<f64>>(l: Option<&Bounds<Q>>, rest: Option<&Dimension<Q>>, f: impl Fn(&Dimension<Q>) -> Option<f64>) -> Reach { Reach { lo: l.and_then(|l| l.min.as_ref()).and_then(&f), hi: l.and_then(|l| l.max.as_ref()).and_then(&f), rest: rest.and_then(&f) } }
@@ -108,14 +109,18 @@ pub struct Spot { pub comp: CompId, pub at: Frame }
 pub struct Tied { pub taken: usize, /** Those that let something move. */ pub moving: usize, /** By name, each with its reason. */ pub left: Vec<(String, String)>, /** Those that move further than in the file, because their ends could not be taken over. */ pub endless: Vec<String> }
 impl Tied {
     pub fn notes(&self) -> Vec<String> {
-        let s = |n: usize| if n == 1 { "1 joint".to_string() } else { format!("{n} joints") };
         let mut l = vec![];
-        if self.taken > 0 { l.push(format!("{} came along{}.", s(self.taken), if self.moving == 0 { "" } else { ": drag a part to move it" })); }
+        let n = self.taken;
+        if n > 0 { l.push(String::from(if self.moving == 0 { say!("{n} joint came along.|{n} joints came along.") } else { say!("{n} joint came along: drag a part to move it.|{n} joints came along: drag a part to move it.") })); }
         // the same reason is told once
         let mut by: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         for (n, w) in &self.left { by.entry(w).or_default().push(n); }
-        for (w, n) in by { l.push(format!("{} left out: {}. {w}", if n.len() == 1 { "1 joint was".into() } else { format!("{} joints were", n.len()) }, if n.len() > 6 { format!("{} and {} more", n[..6].join(", "), n.len() - 6) } else { n.join(", ") })); }
-        if !self.endless.is_empty() { l.push(format!("{} can turn further than in the file, because the ends of a ball joint are not taken over yet.", self.endless.join(", "))); }
+        for (w, all) in by {
+            let n = all.len();
+            let names = if n > 6 { String::from(say!("{} and {} more", all[..6].join(", "), n - 6)) } else { all.join(", ") };
+            l.push(String::from(say!("{n} joint was left out: {names}. {w}|{n} joints were left out: {names}. {w}")));
+        }
+        if !self.endless.is_empty() { l.push(String::from(say!("{} can turn further than in the file, because the ends of a ball joint are not taken over yet.", self.endless.join(", ")))); }
         l
     }
 }
@@ -125,10 +130,10 @@ fn dir(f: &Frame, i: usize) -> Vec3 { [f.x(), f.y(), f.z()][i] }
 
 /// Puts one joint in, between how both sides stand now.
 fn two(doc: &mut Assembly, name: &str, kind: Kind, along: [usize; 2], (a, b): (CompId, CompId), (fa, fb): (Frame, Frame), reach: &[[Reach; 3]; 2]) -> Result<JointId, String> {
-    let turned = |f: &Frame| Frame::new(f.origin(), dir(f, along[0]), dir(f, along[1])).ok_or("It is not known where it takes hold.");
+    let turned = |f: &Frame| Frame::new(f.origin(), dir(f, along[0]), dir(f, along[1])).ok_or(word!("It is not known where it takes hold."));
     let (f, g) = (turned(&fa)?, turned(&fb)?);
     let (o, z) = (f.to_local(g.origin()), f.dir_to_local(g.z()));
-    if !matches!(kind, Kind::Rigid | Kind::Ball) && z.z < 1.0 - 1e-6 { return Err("Its two sides do not stand in one line.".into()); }
+    if !matches!(kind, Kind::Rigid | Kind::Ball) && z.z < 1.0 - 1e-6 { return Err(word!("Its two sides do not stand in one line.").into()); }
     let at = |x: f64, y: f64, z: f64| f.to_world(Vec3::new(x, y, z));
     // what the joint lets move stays between the two, everything else is the same on both sides
     let to = match kind {
@@ -139,7 +144,7 @@ fn two(doc: &mut Assembly, name: &str, kind: Kind, along: [usize; 2], (a, b): (C
         Kind::Flat => Frame::new(at(o.x, o.y, 0.0), f.z(), g.x()),
         Kind::Ball => Some(g.with_origin(f.origin())),
         Kind::Slot => Frame::new(at(o.x, 0.0, 0.0), f.z(), g.x()),
-    }.ok_or("It is not known where it takes hold.")?;
+    }.ok_or(word!("It is not known where it takes hold."))?;
     let third = 3 - along[0] - along[1];
     let (turn, shift) = (|i: usize| reach[0][i], |i: usize| reach[1][i]);
     let list: Vec<Reach> = match kind {
@@ -156,8 +161,8 @@ fn two(doc: &mut Assembly, name: &str, kind: Kind, along: [usize; 2], (a, b): (C
         ask = ask.limits_of(k, r.lo, r.hi);
         if let Some(v) = r.rest { ask = ask.rest_of(k, v); }
     }
-    let id = doc.mech.tie(ask).map_err(|e| e.why.to_string())?;
-    if let Some(j) = doc.mech.joint(id) && j.values().iter().any(|v| (v.within(v.now) - v.now).abs() > 1e-6) { doc.mech.remove_joint(id); return Err("It stands outside of its own limits.".into()); }
+    let id = doc.mech.tie(ask).map_err(|e| e.why)?;
+    if let Some(j) = doc.mech.joint(id) && j.values().iter().any(|v| (v.within(v.now) - v.now).abs() > 1e-6) { doc.mech.remove_joint(id); return Err(word!("It stands outside of its own limits.").into()); }
     Ok(id)
 }
 
@@ -197,16 +202,16 @@ pub fn tie(doc: &mut Assembly, joins: &[Join], copies: &HashMap<Way, Spot>, star
     for j in joins {
         if let Join::No { name, why } = j { out.left.push((name.clone(), (*why).into())); continue; }
         let from = j.ways().iter().find_map(|w| w.first()).map(starts).unwrap_or_default();
-        if from.is_empty() { out.left.push((j.name().into(), "What it holds is not in this assembly.".into())); }
+        if from.is_empty() { out.left.push((j.name().into(), word!("What it holds is not in this assembly.").into())); }
         all.extend(from.into_iter().map(|w| (j, w)));
     }
     let put = |doc: &mut Assembly, j: &Join, from: &Way| -> Result<Vec<JointId>, String> {
-        let find = |w: &Way| { let w: Way = from.iter().chain(w).cloned().collect(); copies.get(&w).copied().ok_or_else(|| "What it holds is not in this assembly.".to_string()) };
+        let find = |w: &Way| { let w: Way = from.iter().chain(w).cloned().collect(); copies.get(&w).copied().ok_or_else(|| word!("What it holds is not in this assembly.").to_string()) };
         match j {
             Join::Two { name, kind, axes, sides, reach } => {
                 let (a, b) = (find(&sides[0].way)?, find(&sides[1].way)?);
                 let (f, g) = (frame_in(&a.at, &sides[0].at), frame_in(&b.at, &sides[1].at));
-                two(doc, name, *kind, *axes, (a.comp, b.comp), (f.ok_or("It is not known where it takes hold.")?, g.ok_or("It is not known where it takes hold.")?), reach).map(|j| vec![j])
+                two(doc, name, *kind, *axes, (a.comp, b.comp), (f.ok_or(word!("It is not known where it takes hold."))?, g.ok_or(word!("It is not known where it takes hold."))?), reach).map(|j| vec![j])
             }
             Join::Held { name, ways } => {
                 let l: Vec<Spot> = ways.iter().map(find).collect::<Result<_, _>>()?;
@@ -231,7 +236,7 @@ pub fn tie(doc: &mut Assembly, joins: &[Join], copies: &HashMap<Way, Spot>, star
         for (i, _) in was {
             let before = doc.clone();
             let (j, w) = &all[i];
-            match put(doc, j, w) { Ok(l) => { settle(doc); if holds(doc) { there.push((i, l)); } else { *doc = before; wrong.push((j.name().into(), "It does not go together with the others where the parts stand.".into())); } } Err(e) => wrong.push((j.name().into(), e)) }
+            match put(doc, j, w) { Ok(l) => { settle(doc); if holds(doc) { there.push((i, l)); } else { *doc = before; wrong.push((j.name().into(), word!("It does not go together with the others where the parts stand.").into())); } } Err(e) => wrong.push((j.name().into(), e)) }
         }
     }
     out.taken = there.len();

@@ -1,12 +1,13 @@
 //! Gives a case its shape: a tub with posts, a lid with what presses the board down, and printed buttons. Where all of it
 //! stands is worked out by `app-case`. Every piece has its own number, made from the hole or part of the board it
 //! belongs to, so its faces keep their names when the board changes.
+use ecad_say::say;
 use super::{Made, Run, number};
 use crate::fault::{Do, Fault, Mend};
 use crate::knows::{Knows, mark};
 use crate::shape::Shape;
 use crate::store::Mix;
-use app_case::{Fit, Flat, Level, Over, Set};
+use app_case::{FAN, Fit, Flat, Level, Over, Set};
 use app_doc::case::{Case, Look};
 use app_doc::names::Body as Name;
 use app_doc::{At, Step};
@@ -25,6 +26,7 @@ const PLATE: u32 = 2;
 const FOOT: u32 = 3;
 const EDGE: u32 = 4;
 const RAILS: u32 = 1_000_000;
+const SLITS: u32 = 2_000_000;
 /// Pieces that belong to a hole or a part: its number times 64, and one of these.
 const POST: u32 = 0;
 const BORE: u32 = 1;
@@ -38,13 +40,15 @@ const DRIVER: u32 = 8;
 
 fn flat(f: &Flat) -> Shape { let [x, y] = f.mid(); if f.round() { Shape::circle(Point2::new(x, y), f.w()) } else { Shape::rect(Point2::new(x, y), f.w(), f.h(), f.r) } }
 fn disc(x: f64, y: f64, r: f64) -> Shape { Shape::circle(Point2::new(x, y), 2.0 * r) }
+/// The number of a slit: first its side, then its place there.
+fn slit(q: &app_case::Slit) -> u32 { SLITS + q.look as u32 * 100_000 + q.no }
 
 impl Run<'_> {
     pub(super) fn case(&mut self, s: &Step, c: &Case) -> Do<()> {
-        let set = Set::of(c, &self.v).map_err(|w| { let f = Fault::new(w.why); match w.works { Some(v) => f.fix(format!("Use {}", super::mm(v)), Mend::Set(At::Step(s.id, w.key), v)), None => f } })?;
+        let set = Set::of(c, &self.v).map_err(|w| { let f = Fault::new(w.why); match w.works { Some(v) => f.fix(say!("Use {}", super::mm(v)), Mend::Set(At::Step(s.id, w.key), v)), None => f } })?;
         let m = Fit::of(&c.board, &set);
         for q in m.checks.iter().filter(|q| q.level != Level::Ok) {
-            let mut f = Fault::new(format!("{}. {}", q.name, q.say));
+            let mut f = Fault::new(q.name.clone().then(q.say.clone(), ". "));
             if let Some([x, y, z]) = q.at { f = f.at(Vec3::new(x, y, z)); }
             if let Some(x) = &q.fix && let [(k, v)] = x.to[..] { f = f.fix(x.say.clone(), Mend::Set(At::Step(s.id, k), v)); }
             self.remark(f);
@@ -64,14 +68,21 @@ impl Run<'_> {
             add.push(self.bar(s, 64 * p.no + POST, up(set.floor), &q, -set.floor * 0.5, m.under - set.floor)?);
             if p.bore > 0.0 { cut.push(self.bar(s, 64 * p.no + BORE, up(m.under), &disc(p.x, p.y, p.bore / 2.0), 1.0, m.low - m.under)?); }
         }
+        let side = |l: Look| {
+            let (u, n) = l.ways();
+            let far = if matches!(l, Look::Front | Look::Back) { m.yo } else { m.xo };
+            Frame::new(Vec3::new(n[0] * far, n[1] * far, 0.0), Vec3::new(n[0], n[1], 0.0), Vec3::new(u[0], u[1], 0.0))
+        };
         for q in &m.cuts {
-            let (u, n) = q.look.ways();
-            let far = if matches!(q.look, Look::Front | Look::Back) { m.yo } else { m.xo };
-            let Some(f) = Frame::new(Vec3::new(n[0] * far, n[1] * far, 0.0), Vec3::new(n[0], n[1], 0.0), Vec3::new(u[0], u[1], 0.0)) else { continue };
+            let Some(f) = side(q.look) else { continue };
             let (through, no) = (-(set.wall + set.gap), 64 * q.nos[0]);
             cut.push(self.bar(s, no + WIDE, f, &flat(&q.big), 1.0, if q.depth > 0.0 { -q.depth } else { through })?);
             if let Some(n) = &q.nose { cut.push(self.bar(s, no + NOSE, f, &flat(n), 1.0, through)?); }
         }
+        // no deeper than the wall: posts stand behind it
+        let wall = -(set.wall + 0.2);
+        for q in m.slits.iter().filter(|q| q.look != Look::Up) { let Some(f) = side(q.look) else { continue }; cut.push(self.bar(s, slit(q), f, &flat(&q.at), 1.0, wall)?); }
+        if let Some(q) = m.fan.filter(|q| q.look != Look::Up) && let Some(f) = side(q.look) { for (i, k) in std::iter::once(q.hole()).chain(q.screws()).enumerate() { cut.push(self.bar(s, FAN + number(i), f, &flat(&k), 1.0, wall)?); } }
         let tub = self.mixed(s, tub, &add, BoolOp::Union)?;
         let tub = self.mixed(s, tub, &cut, BoolOp::Difference)?;
 
@@ -93,6 +104,8 @@ impl Run<'_> {
             let k = match q.over { Over::Driver(i) => DRIVER + i.min(63 - DRIVER), _ => TOP };
             cut.push(self.bar(s, 64 * q.no + k, up(m.out), &flat(&q.at), 1.0, -set.lid - 0.5)?);
         }
+        for q in m.slits.iter().filter(|q| q.look == Look::Up) { cut.push(self.bar(s, slit(q), up(m.out), &flat(&q.at), 1.0, -set.lid - 0.5)?); }
+        if let Some(q) = m.fan.filter(|q| q.look == Look::Up) { for (i, f) in std::iter::once(q.hole()).chain(q.screws()).enumerate() { cut.push(self.bar(s, FAN + number(i), up(m.out), &flat(&f), 1.0, -set.lid - 0.5)?); } }
         let lid = self.mixed(s, lid, &add, BoolOp::Union)?;
         let lid = self.mixed(s, lid, &cut, BoolOp::Difference)?;
 
@@ -122,7 +135,7 @@ impl Run<'_> {
     /// Turned about an upright line. The row goes round half of its section: how far from the line, and how high.
     fn lathe(&mut self, s: &Step, copy: u32, [x, y, z]: [f64; 3], row: &[(f64, f64)]) -> Do<Made> {
         let o = Vec3::new(x, y, z);
-        let Some(frame) = Frame::new(o, -Vec3::Y, Vec3::X) else { return crate::fault::no("The place is not a number") };
+        let Some(frame) = Frame::new(o, -Vec3::Y, Vec3::X) else { return crate::fault::no(say!("The place is not a number")) };
         let p: Vec<Point2> = row.iter().map(|p| Point2::new(p.0, p.1)).collect();
         // the inside of it has to lie to the left of the way round
         let turn: f64 = (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum();
@@ -144,10 +157,10 @@ impl Run<'_> {
         if out.len() > 1 {
             let mut v = out.into_iter().map(|m| Ok((m.body.mass()?.volume, m))).collect::<Do<Vec<_>>>()?;
             v.sort_by(|a, b| b.0.total_cmp(&a.0));
-            self.remark(Fault::new("A piece of the case would come loose. It is left out."));
+            self.remark(Fault::new(say!("A piece of the case would come loose. It is left out.")));
             out = v.into_iter().map(|m| m.1).collect();
         }
-        out.into_iter().next().ok_or_else(|| Fault::new("Nothing is left of the case").into())
+        out.into_iter().next().ok_or_else(|| Fault::new(say!("Nothing is left of the case")).into())
     }
 
     /// All edges at one height, cut or rounded.

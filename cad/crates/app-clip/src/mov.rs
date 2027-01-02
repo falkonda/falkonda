@@ -1,4 +1,5 @@
 //! What lies where in an MP4 or a MOV (ISO/IEC 14496-12, -14 and -15), also in one that was written in pieces.
+use ecad_say::{Said, say};
 use std::ops::Range;
 
 /// How the pictures or the sound are packed.
@@ -58,9 +59,9 @@ fn other(name: &[u8]) -> String {
 }
 /// The tracks of a file, those that can be read. The error names what cannot.
 /// And why the first that is left out cannot be read.
-fn tracks(d: &[u8]) -> Result<(Vec<Raw>, Option<String>), String> {
+fn tracks(d: &[u8]) -> Result<(Vec<Raw>, Option<Said>), Said> {
     let all = 0..d.len();
-    let moov = one(d, &all, b"moov").ok_or("the end of the file is missing, or it was never finished")?;
+    let moov = one(d, &all, b"moov").ok_or(say!("the end of the file is missing, or it was never finished"))?;
     let movie = one(d, &moov, b"mvhd").and_then(|r| four(d, r.start + if d.get(r.start) == Some(&1) { 20 } else { 12 })).filter(|v| *v > 0).unwrap_or(1000);
     let (mut l, mut why) = (vec![], None);
     for (_, r) in boxes(d, moov.clone()).into_iter().filter(|b| b.0 == *b"trak") { match track(d, &r, f64::from(movie)) { Ok(Some(t)) => l.push(t), Ok(None) => {} Err(e) => { why.get_or_insert(e); } } }
@@ -81,11 +82,11 @@ fn tracks(d: &[u8]) -> Result<(Vec<Raw>, Option<String>), String> {
 /// Where the pieces of such a file begin, and what is in them.
 fn moofs(d: &[u8]) -> Vec<(usize, Range<usize>)> { boxes(d, 0..d.len()).into_iter().filter(|b| b.0 == *b"moof").map(|b| (b.1.start - 8, b.1)).collect() }
 
-fn track(d: &[u8], r: &Range<usize>, movie: f64) -> Result<Option<Raw>, String> {
+fn track(d: &[u8], r: &Range<usize>, movie: f64) -> Result<Option<Raw>, Said> {
     let Some(mdia) = one(d, r, b"mdia") else { return Ok(None) };
     let handler: [u8; 4] = one(d, &mdia, b"hdlr").and_then(|h| d.get(h.start + 8..h.start + 12)?.try_into().ok()).unwrap_or_default();
     if handler != *b"vide" && handler != *b"soun" { return Ok(None); }
-    let bad = || "the file is damaged".to_string();
+    let bad = || say!("the file is damaged");
     let mdhd = one(d, &mdia, b"mdhd").ok_or_else(bad)?;
     let scale = f64::from(four(d, mdhd.start + if d.get(mdhd.start) == Some(&1) { 20 } else { 12 }).filter(|v| *v > 0).ok_or_else(bad)?);
     let stbl = deep(d, &mdia, &[b"minf", b"stbl"]).ok_or_else(bad)?;
@@ -102,7 +103,7 @@ fn track(d: &[u8], r: &Range<usize>, movie: f64) -> Result<Option<Raw>, String> 
     if handler == *b"vide" {
         t.size = (usize::from(two(d, e.start + 24).ok_or_else(bad)?), usize::from(two(d, e.start + 26).ok_or_else(bad)?));
         let inside = e.start + 78..e.end;
-        let (codec, what) = match &name { b"avc1" | b"avc3" => (Codec::H264, b"avcC"), b"hvc1" | b"hev1" | b"dvh1" | b"dvhe" => (Codec::H265, b"hvcC"), n => return Err(format!("its pictures are packed as {}, which cannot be read here. Save it as an MP4 with H.264", other(n))) };
+        let (codec, what) = match &name { b"avc1" | b"avc3" => (Codec::H264, b"avcC"), b"hvc1" | b"hev1" | b"dvh1" | b"dvhe" => (Codec::H265, b"hvcC"), n => return Err(say!("its pictures are packed as {}, which cannot be read here. Save it as an MP4 with H.264", other(n))) };
         t.codec = codec;
         t.config = one(d, &inside, what).and_then(|r| d.get(r)).ok_or_else(bad)?.to_vec();
         t.colour = one(d, &inside, b"colr").filter(|r| matches!(d.get(r.start..r.start + 4), Some(b"nclx" | b"nclc"))).and_then(|r| Some(Colour { curve: two(d, r.start + 6)?, matrix: two(d, r.start + 8)?, full: d.get(r.start..r.start + 4)? == b"nclx" && d.get(r.start + 10)? & 0x80 != 0 }));
@@ -241,27 +242,27 @@ fn fragment(d: &[u8], moof: usize, r: &Range<usize>, l: &mut [Raw]) {
 }
 
 impl Movie {
-    pub fn read(d: &[u8]) -> Result<Self, String> {
-        if d.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) { return Err("WebM and MKV cannot be read here. Save it as an MP4 with H.264".into()); }
-        if d.get(..4) == Some(b"RIFF") && d.get(8..12) == Some(b"AVI ") { return Err("AVI cannot be read here. Save it as an MP4 with H.264".into()); }
-        if !is(d) { return Err("it is not an MP4 or a MOV".into()); }
+    pub fn read(d: &[u8]) -> Result<Self, Said> {
+        if d.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) { return Err(say!("WebM and MKV cannot be read here. Save it as an MP4 with H.264")); }
+        if d.get(..4) == Some(b"RIFF") && d.get(8..12) == Some(b"AVI ") { return Err(say!("AVI cannot be read here. Save it as an MP4 with H.264")); }
+        if !is(d) { return Err(say!("it is not an MP4 or a MOV")); }
         let (mut seen, mut heard) = (None, None);
         let (l, why) = tracks(d)?;
         for t in l { if t.handler == *b"vide" { if seen.is_none() { seen = Some(t.track); } } else if heard.is_none() { heard = Some(t.track); } }
-        let mut seen = seen.ok_or_else(|| why.unwrap_or("there are no pictures in it".into()))?;
+        let mut seen = seen.ok_or_else(|| why.unwrap_or(say!("there are no pictures in it")))?;
         seen.pieces.retain(|p| p.at.checked_add(p.len).is_some_and(|e| e <= d.len()) && p.len > 0);
-        if !seen.pieces.first().is_some_and(|p| p.time.is_finite()) { return Err("there are no pictures in it".into()); }
+        if !seen.pieces.first().is_some_and(|p| p.time.is_finite()) { return Err(say!("there are no pictures in it")); }
         if let Some(p) = seen.pieces.first_mut() { p.whole = true; }
         let long = seen.end;
-        if !(long > 0.0 && long < 1e6) { return Err("the file is damaged".into()); }
+        if !(long > 0.0 && long < 1e6) { return Err(say!("the file is damaged")); }
         let heard = heard.map(|mut t| { t.pieces.retain(|p| p.at.checked_add(p.len).is_some_and(|e| e <= d.len())); t }).filter(|t| !t.pieces.is_empty());
         Ok(Self { seen, heard, long })
     }
     /// Only the sound of a file, such as an M4A.
-    pub fn sound(d: &[u8]) -> Result<Track, String> {
-        let mut t = tracks(d)?.0.into_iter().find(|t| t.handler == *b"soun").ok_or("there is no sound in it that can be read")?.track;
+    pub fn sound(d: &[u8]) -> Result<Track, Said> {
+        let mut t = tracks(d)?.0.into_iter().find(|t| t.handler == *b"soun").ok_or(say!("there is no sound in it that can be read"))?.track;
         t.pieces.retain(|p| p.at.checked_add(p.len).is_some_and(|e| e <= d.len()));
-        if t.pieces.is_empty() { Err("there is no sound in it".into()) } else { Ok(t) }
+        if t.pieces.is_empty() { Err(say!("there is no sound in it")) } else { Ok(t) }
     }
     /// Width and height as it is held upright.
     pub fn size(&self) -> (usize, usize) { let (w, h) = self.seen.size; if self.seen.turns % 2 == 1 { (h, w) } else { (w, h) } }

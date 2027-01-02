@@ -1,5 +1,6 @@
 //! Sends a print to a printer in the same network. Which program answers there is found out by asking: PrusaLink, Moonraker (Klipper) and
 //! OctoPrint all take a file this way. Nothing leaves the network, and nothing goes anywhere without a click.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::act;
 use app_print::Watch;
@@ -11,34 +12,34 @@ use std::time::Duration;
 /// Who takes the file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind { Prusa, Klipper, Octo }
-impl Kind { pub fn name(self) -> &'static str { match self { Kind::Prusa => "PrusaLink", Kind::Klipper => "Klipper", Kind::Octo => "OctoPrint" } } }
+impl Kind { pub fn name(self) -> Said { match self { Kind::Prusa => say!("PrusaLink"), Kind::Klipper => say!("Klipper"), Kind::Octo => say!("OctoPrint") } } }
 
 /// What went wrong, in words, and whether the key was the reason.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Fail { pub say: String, pub key: bool }
-fn fail(s: impl Into<String>) -> Fail { Fail { say: s.into(), key: false } }
+pub struct Fail { pub say: Said, pub key: bool }
+fn fail(s: impl Into<String>) -> Fail { Fail { say: Said::from(s.into()), key: false } }
 
 /// An address as somebody types it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Place { host: String, port: Option<u16>, base: String }
 fn place(s: &str) -> Result<Place, Fail> {
     let s = s.trim();
-    if s.to_lowercase().starts_with("https://") { return Err(fail("Printers in the house answer without https. Leave it out")); }
+    if s.to_lowercase().starts_with("https://") { return Err(fail(say!("Printers in the house answer without https. Leave it out"))); }
     let s = if s.to_lowercase().starts_with("http://") { &s[7..] } else { s };
     let s = s.split(['?', '#']).next().unwrap_or("");
     let (at, base) = s.split_once('/').map_or((s, ""), |(a, b)| (a, b.trim_end_matches('/')));
-    let (host, port) = match at.rsplit_once(':') { Some((h, p)) if !h.contains(':') || h.ends_with(']') => (h, Some(p.parse().map_err(|_| fail(format!("\"{p}\" is no port")))?)), _ => (at, None) };
+    let (host, port) = match at.rsplit_once(':') { Some((h, p)) if !h.contains(':') || h.ends_with(']') => (h, Some(p.parse().map_err(|_| fail(say!("\"{p}\" is no port")))?)), _ => (at, None) };
     // nothing that could end the line in the request
-    if host.is_empty() || s.contains(|c: char| c.is_whitespace() || c.is_control() || c == '@') { return Err(fail("Type the address of the printer, like 192.168.1.40")); }
+    if host.is_empty() || s.contains(|c: char| c.is_whitespace() || c.is_control() || c == '@') { return Err(fail(say!("Type the address of the printer, like 192.168.1.40"))); }
     Ok(Place { host: host.into(), port, base: if base.is_empty() { String::new() } else { format!("/{base}") } })
 }
 
 struct Answer { code: u16, body: String }
 /// One question to the printer. `watch` gets how much of the body is over.
 fn ask(p: &Place, port: u16, what: &str, path: &str, key: &str, heads: &[(&str, &str)], body: &[u8], watch: Option<&Watch>) -> Result<Answer, Fail> {
-    let lost = |e: std::io::Error| fail(match e.kind() { std::io::ErrorKind::ConnectionRefused => format!("Nothing answers at {}", p.host), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => format!("{} does not answer. Is it switched on, and in the same network?", p.host), _ => format!("The connection to {} broke off: {e}", p.host) });
-    let all: Vec<_> = (p.host.trim_matches(['[', ']']), port).to_socket_addrs().map_err(|_| fail(format!("There is no \"{}\" in this network", p.host)))?.collect();
-    let mut s = Err(fail(format!("There is no \"{}\" in this network", p.host)));
+    let lost = |e: std::io::Error| fail(match e.kind() { std::io::ErrorKind::ConnectionRefused => say!("Nothing answers at {}", p.host), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => say!("{} does not answer. Is it switched on, and in the same network?", p.host), _ => say!("The connection to {} broke off: {e}", p.host) });
+    let all: Vec<_> = (p.host.trim_matches(['[', ']']), port).to_socket_addrs().map_err(|_| fail(say!("There is no \"{}\" in this network", p.host)))?.collect();
+    let mut s = Err(fail(say!("There is no \"{}\" in this network", p.host)));
     for a in all { s = TcpStream::connect_timeout(&a, Duration::from_secs(4)).map_err(lost); if s.is_ok() { break; } }
     let mut s = s?;
     // a printer that is busy writing to its stick can take a while
@@ -51,7 +52,7 @@ fn ask(p: &Place, port: u16, what: &str, path: &str, key: &str, heads: &[(&str, 
     s.write_all(h.as_bytes()).map_err(lost)?;
     let mut broke = None;
     for (i, b) in body.chunks(32 << 10).enumerate() {
-        if watch.is_some_and(Watch::stopped) { return Err(fail("Stopped")); }
+        if watch.is_some_and(Watch::stopped) { return Err(fail(say!("Stopped"))); }
         // who says no does not wait for the rest: what it said is read below
         if let Err(e) = s.write_all(b) { broke = Some(e); break; }
         if let Some(w) = watch { w.at((i * (32 << 10) + b.len()) as f64 / body.len() as f64); }
@@ -65,7 +66,7 @@ fn ask(p: &Place, port: u16, what: &str, path: &str, key: &str, heads: &[(&str, 
             Err(e) => { if got.is_empty() { return Err(lost(broke.unwrap_or(e))); } break; }
         }
     }
-    read(&got).ok_or_else(|| broke.map_or_else(|| fail(format!("{} answers, but not like a printer", p.host)), lost))
+    read(&got).ok_or_else(|| broke.map_or_else(|| fail(say!("{} answers, but not like a printer", p.host)), lost))
 }
 /// The head has come, and as much after it as it says.
 fn whole(b: &[u8]) -> bool {
@@ -90,16 +91,16 @@ fn after<'a>(s: &'a str, name: &str) -> Option<&'a str> {
 /// A printer that answered.
 #[derive(Clone, Debug)]
 pub struct Found { pub kind: Kind, place: Place, port: u16 }
-const NO_KEY: &str = "It wants its key";
-fn wants_key(k: &str) -> Fail { Fail { say: if k.is_empty() { NO_KEY.into() } else { "This key is not right".into() }, key: true } }
+const NO_KEY: Said = say!("It wants its key");
+fn wants_key(k: &str) -> Fail { Fail { say: if k.is_empty() { NO_KEY } else { say!("This key is not right") }, key: true } }
 
 /// Asks who is there.
 pub fn find(at: &str, key: &str) -> Result<Found, Fail> {
     let key = key.trim();
-    if key.contains(|c: char| c.is_control() || !c.is_ascii()) { return Err(Fail { say: "This key has letters that no key has".into(), key: true }); }
+    if key.contains(|c: char| c.is_control() || !c.is_ascii()) { return Err(Fail { say: say!("This key has letters that no key has"), key: true }); }
     let p = place(at)?;
     let mut shut = None;
-    let mut last = fail(format!("Something answers at {}, but it takes no prints", p.host));
+    let mut last = fail(say!("Something answers at {}, but it takes no prints", p.host));
     // Klipper without a page of its own listens elsewhere, and so does PrusaLink on a small computer
     for port in p.port.map_or(vec![80, 7125, 5000, 8080], |q| vec![q]) {
         let found = |kind| Found { kind, place: p.clone(), port };
@@ -132,14 +133,14 @@ impl Found {
     }
     /// Hands the file over. True: it has begun to print.
     fn give(&self, key: &str, name: &str, data: &[u8], start: bool, watch: &Watch) -> Result<bool, Fail> {
-        if start && self.prints(key)? { return Err(fail("It is printing something else. Send the file only, and start it there later")); }
-        let bad = |a: &Answer| match a.code { 401 | 403 => wants_key(key), 409 => fail("It is busy with a file of this name"), 413 | 507 => fail("The file is too large for it"), c => fail(format!("{} did not take it (it said {c})", self.kind.name())) };
+        if start && self.prints(key)? { return Err(fail(say!("It is printing something else. Send the file only, and start it there later"))); }
+        let bad = |a: &Answer| match a.code { 401 | 403 => wants_key(key), 409 => fail(say!("It is busy with a file of this name")), 413 | 507 => fail(say!("The file is too large for it")), c => fail(say!("{} did not take it (it said {c})", self.kind.name())) };
         if self.kind == Kind::Prusa {
             let s = self.get("/api/v1/storage", key)?;
             if matches!(s.code, 401 | 403) { return Err(wants_key(key)); }
             // its own places, the first that can be written to
             let to = s.body.split('{').filter(|q| after(q, "read_only") != Some("true") && after(q, "available") != Some("false")).find_map(|q| after(q, "path").filter(|p| p.starts_with('/')));
-            let Some(to) = to.or(if s.code == 200 { None } else { Some("/usb") }) else { return Err(fail("There is no USB stick in the printer")) };
+            let Some(to) = to.or(if s.code == 200 { None } else { Some("/usb") }) else { return Err(fail(say!("There is no USB stick in the printer"))) };
             let mut h = vec![("Content-Type", "text/x.gcode"), ("Overwrite", "?1")];
             if start { h.push(("Print-After-Upload", "?1")); }
             let a = ask(&self.place, self.port, "PUT", &format!("/api/v1/files{to}/{}", percent(name)), key, &h, data, Some(watch))?;
@@ -155,7 +156,7 @@ impl Found {
         b.extend(data);
         b.extend(format!("\r\n--{edge}--\r\n").as_bytes());
         let path = if self.kind == Kind::Klipper { "/server/files/upload" } else { "/api/files/local" };
-        let a = ask(&self.place, self.port, "POST", path, key, &[("Content-Type", &format!("multipart/form-data; boundary={edge}"))], &b, Some(watch))?;
+        let a = ask(&self.place, self.port, "POST", path, key, &[("Content-Type", &"multipart/form-data; boundary={edge}")], &b, Some(watch))?;
         if !(200..300).contains(&a.code) { return Err(bad(&a)); }
         Ok(start && after(&a.body, if self.kind == Kind::Klipper { "print_started" } else { "effectivePrint" }) != Some("false"))
     }
@@ -169,7 +170,7 @@ pub fn send(at: &str, key: &str, name: &str, data: &[u8], start: bool, watch: &W
 }
 
 /// The card with the address.
-pub struct Sending { pub at: String, pub key: String, pub busy: Option<(Watch, f64)>, pub said: Option<Result<String, Fail>> }
+pub struct Sending { pub at: String, pub key: String, pub busy: Option<(Watch, f64)>, pub said: Option<Result<Said, Fail>> }
 
 impl App {
     /// Where this printer was reached the last time.
@@ -185,7 +186,7 @@ impl App {
     pub fn send_words(&mut self, f: impl FnOnce(&mut Sending)) { if let Some(s) = self.print.as_mut().and_then(|p| p.send.as_mut()) { f(s); s.said = None; } self.dirty = true; }
     /// Sends the file. `start`: and prints it at once.
     pub fn send_now(&mut self, start: bool) {
-        if !self.prints().is_some_and(|p| p.exact()) { self.tell("Wait until it is sliced", None); return; }
+        if !self.prints().is_some_and(|p| p.exact()) { self.tell(say!("Wait until it is sliced"), None); return; }
         let (Some(make), name, id, clock) = (self.print_bytes(true), self.print_name("gcode"), self.printer().id, self.clock) else { return };
         let Some(s) = self.print.as_mut().and_then(|p| p.send.as_mut()).filter(|s| s.busy.is_none()) else { return };
         let (watch, at, key) = (Watch::default(), s.at.trim().to_string(), s.key.trim().to_string());
@@ -198,20 +199,20 @@ impl App {
                 a.dirty = true;
                 let Some(s) = a.print.as_mut().and_then(|p| p.send.as_mut()).filter(|s| s.busy.as_ref().is_some_and(|b| std::sync::Arc::ptr_eq(&b.0.stop, &watch.stop))) else { return };
                 s.busy = None;
-                s.said = Some(r.map(|(k, on)| if on { format!("{} has it and begins to print", k.name()) } else if start { format!("{} has the file, but did not begin. Start it there", k.name()) } else { format!("{} has the file. Start it there", k.name()) }));
+                s.said = Some(r.map(|(k, on)| if on { say!("{} has it and begins to print", k.name()) } else if start { say!("{} has the file, but did not begin. Start it there", k.name()) } else { say!("{} has the file. Start it there", k.name()) }));
             }
         });
     }
     /// Opens the part as it lies here in the program that belongs to the printer.
     pub fn print_studio(&mut self) {
         let Some(app) = studio() else { self.print_save(false); return };
-        if !self.prints().is_some_and(|p| p.exact()) { self.tell("Wait until it is sliced", None); return; }
+        if !self.prints().is_some_and(|p| p.exact()) { self.tell(say!("Wait until it is sliced"), None); return; }
         let Some(make) = self.print_bytes(false) else { return };
         let to = self.homes.data.join("printing").join(self.print_name("3mf"));
-        let hold = self.long("Opening Bambu Studio".into());
+        let hold = self.long(say!("Opening Bambu Studio"));
         self.worker.later(move |_| {
-            let r = std::fs::create_dir_all(to.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string()).and_then(|()| app_doc::file::replace(&to, &make())).and_then(|()| app.open(&to));
-            move |a: &mut App| { drop(hold); match r { Ok(()) => a.tell_done("Bambu Studio opens. Slice and send it there"), Err(e) => a.tell(&format!("Bambu Studio could not be opened: {e}"), Some(("Save the file", act(|a| a.print_save(false))))) } }
+            let r = std::fs::create_dir_all(to.parent().unwrap_or(Path::new("."))).map_err(|e| Said::name(e.to_string())).and_then(|()| app_doc::file::replace(&to, &make())).and_then(|()| app.open(&to).map_err(Said::from));
+            move |a: &mut App| { drop(hold); match r { Ok(()) => a.tell_done(say!("Bambu Studio opens. Slice and send it there")), Err(e) => a.tell(&say!("Bambu Studio could not be opened: {e}"), Some((say!("Save the file"), act(|a| a.print_save(false))))) } }
         });
     }
 }
@@ -270,7 +271,7 @@ mod tests {
     #[test]
     fn prusa() {
         let (at, seen) = printer(|l, h| if !h.contains("X-Api-Key: abc") { (401, String::new()) } else if l.contains("/server/info") { (404, String::new()) } else if l.contains("/api/version") { (200, r#"{"api":"2.0.0","text":"PrusaLink"}"#.into()) } else if l.contains("/status") { (200, r#"{"printer":{"state":"IDLE"}}"#.into()) } else if l.contains("/storage") { (200, r#"{"storage_list":[{"path":"/local","read_only":true,"available":true},{"name":"usb","path":"/usb","read_only":false,"available":true}]}"#.into()) } else { (201, "{}".into()) });
-        assert_eq!(send(&at, "", "a b.gcode", DATA, true, &Watch::default()), Err(Fail { say: NO_KEY.into(), key: true }));
+        assert_eq!(send(&at, "", "a b.gcode", DATA, true, &Watch::default()), Err(Fail { say: NO_KEY, key: true }));
         assert_eq!(send(&at, "wrong", "a b.gcode", DATA, true, &Watch::default()).unwrap_err().say, "This key is not right");
         assert_eq!(send(&at, " abc ", "a b.gcode", DATA, true, &Watch::default()), Ok((Kind::Prusa, true)));
         let l = seen.lock().unwrap();

@@ -1,6 +1,8 @@
 //! What only a Mac has: the menu at the top of the screen, files that are opened with the program while it runs, the three buttons
 //! of the window, and what was chosen in the system's settings.
 #![allow(unsafe_code)]
+use app_ui::tongue::shown;
+use ecad_say::{Said, say};
 use crate::desktop::Asks;
 use crate::window::News;
 use objc2::ffi::class_addMethod;
@@ -57,18 +59,18 @@ pub fn menu() {
     let Some(m) = MainThreadMarker::new() else { return };
     let app = NSApplication::sharedApplication(m);
     let me = crate::who().name;
-    let (about, hide, quit) = (format!("About {me}"), format!("Hide {me}"), format!("Quit {me}"));
+    let (about, hide, quit) = (say!("About {me}"), say!("Hide {me}"), say!("Quit {me}"));
     let bar = NSMenu::new(m);
-    let all: [(&str, &[(&str, Does)]); 6] = [
-        (me, &[(&about, System(sel!(orderFrontStandardAboutPanel:), "")), ("", Line), ("Settings…", Press("Ctrl ,")), ("", Line), (&hide, System(sel!(hide:), "Ctrl H")), ("Hide Others", System(sel!(hideOtherApplications:), "Ctrl Alt H")), ("Show All", System(sel!(unhideAllApplications:), "")), ("", Line), (&quit, System(sel!(terminate:), "Ctrl Q"))]),
-        ("File", &[("New", Press("Ctrl N")), ("Open…", Press("Ctrl O")), ("", Line), ("Save", Press("Ctrl S")), ("Save As…", Press("Ctrl Shift S")), ("Export…", Press("Ctrl E")), ("", Line), ("Close Tab", Press("Ctrl W"))]),
-        ("Edit", &[("Undo", Edit(0)), ("Redo", Edit(1)), ("", Line), ("Cut", Edit(2)), ("Copy", Edit(3)), ("Paste", Edit(4)), ("Select All", Edit(5)), ("", Line), ("Find or Do Anything", Press("Ctrl K"))]),
-        ("View", &[("Enter Full Screen", System(sel!(toggleFullScreen:), "Control Ctrl F"))]),
-        ("Window", &[("Minimize", System(sel!(performMiniaturize:), "Ctrl M")), ("Zoom", System(sel!(performZoom:), ""))]),
-        ("Help", &[("Guides", Press("F1"))]),
+    let all: [(Said, &[(Said, Does)]); 6] = [
+        (Said::same(me), &[(about, System(sel!(orderFrontStandardAboutPanel:), "")), (Said::same(""), Line), (say!("Settings…"), Press("Ctrl ,")), (Said::same(""), Line), (hide, System(sel!(hide:), "Ctrl H")), (say!("Hide Others"), System(sel!(hideOtherApplications:), "Ctrl Alt H")), (say!("Show All"), System(sel!(unhideAllApplications:), "")), (Said::same(""), Line), (quit, System(sel!(terminate:), "Ctrl Q"))]),
+        (say!("File"), &[(say!("New"), Press("Ctrl N")), (say!("Open…"), Press("Ctrl O")), (Said::same(""), Line), (say!("Save"), Press("Ctrl S")), (say!("Save As…"), Press("Ctrl Shift S")), (say!("Export…"), Press("Ctrl E")), (Said::same(""), Line), (say!("Close Tab"), Press("Ctrl W"))]),
+        (say!("Edit"), &[(say!("Undo"), Edit(0)), (say!("Redo"), Edit(1)), (Said::same(""), Line), (say!("Cut"), Edit(2)), (say!("Copy"), Edit(3)), (say!("Paste"), Edit(4)), (say!("Select All"), Edit(5)), (Said::same(""), Line), (say!("Find or Do Anything"), Press("Ctrl K"))]),
+        (say!("View"), &[(say!("Enter Full Screen"), System(sel!(toggleFullScreen:), "Control Ctrl F"))]),
+        (say!("Window"), &[(say!("Minimize"), System(sel!(performMiniaturize:), "Ctrl M")), (say!("Zoom"), System(sel!(performZoom:), ""))]),
+        (say!("Help"), &[(say!("Guides"), Press("F1"))]),
     ];
     for (name, lines) in all {
-        let sub = NSMenu::initWithTitle(NSMenu::alloc(m), &NSString::from_str(name));
+        let sub = NSMenu::initWithTitle(NSMenu::alloc(m), &NSString::from_str(&shown(&name)));
         for (name, does) in lines {
             let line: Retained<NSMenuItem> = match does {
                 Line => NSMenuItem::separatorItem(m),
@@ -86,11 +88,11 @@ pub fn menu() {
         let top = NSMenuItem::new(m);
         top.setSubmenu(Some(&sub));
         bar.addItem(&top);
-        match name { "Window" => app.setWindowsMenu(Some(&sub)), "Help" => app.setHelpMenu(Some(&sub)), _ => {} }
+        match name.english() { "Window" => app.setWindowsMenu(Some(&sub)), "Help" => app.setHelpMenu(Some(&sub)), _ => {} }
     }
     app.setMainMenu(Some(&bar));
 }
-fn item(m: MainThreadMarker, name: &str, does: Sel, key: &str) -> Retained<NSMenuItem> {
+fn item(m: MainThreadMarker, name: &Said, does: Sel, key: &str) -> Retained<NSMenuItem> {
     let (mut held, mut key) = (NSEventModifierFlags::empty(), key);
     for (word, flag) in [("Control ", NSEventModifierFlags::Control), ("Ctrl ", NSEventModifierFlags::Command), ("Alt ", NSEventModifierFlags::Option), ("Shift ", NSEventModifierFlags::Shift)] {
         if let Some(k) = key.strip_prefix(word) { (held, key) = (held | flag, k); }
@@ -98,7 +100,7 @@ fn item(m: MainThreadMarker, name: &str, does: Sel, key: &str) -> Retained<NSMen
     // F1 is the first of the letters that Apple gives to its keys
     let sign = if key == "F1" { "\u{F704}".to_string() } else { key.to_lowercase() };
     // SAFETY: who hears the selector takes one argument, the line of the menu.
-    let i = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(m), &NSString::from_str(name), Some(does), &NSString::from_str(&sign)) };
+    let i = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(m), &NSString::from_str(&shown(name)), Some(does), &NSString::from_str(&sign)) };
     i.setKeyEquivalentModifierMask(held);
     i
 }

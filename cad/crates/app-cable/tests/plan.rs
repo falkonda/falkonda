@@ -37,7 +37,7 @@ fn cable(c: &Case) -> Cable { Cable { stops: vec![stop(1, c.base, [60.0, 33.0, 1
 fn run(c: &Case, l: &[(u32, Cable)]) -> BTreeMap<u32, std::sync::Arc<Run>> {
     let t = Instant::now();
     let r = plan(&c.mech, &l.iter().cloned().collect(), &c.all, &BTreeSet::new(), &BTreeMap::new(), &AtomicBool::new(false)).unwrap();
-    for (k, r) in &r { println!("{k}: long {} least {:.1} bend {:.2} of {} gap {:.2} spots {} in {:?} {:?}", r.length, r.least, r.bend, r.allowed, r.gap, r.travel.moves.spots.len(), t.elapsed(), r.travel.ways); for w in &r.wrong { println!("   {w:?} {}", r.travel.say(w.spot)); } }
+    for (k, r) in &r { println!("{k}: long {} least {:.1} bend {:.2} of {} gap {:.2} spots {} in {:?} {:?}", r.length, r.least, r.bend, r.allowed, r.gap, r.travel.moves.spots.len(), t.elapsed(), r.travel.ways); for w in &r.wrong { println!("   {w:?} {}", r.travel.say(w.spot).english()); } }
     r
 }
 
@@ -54,7 +54,7 @@ fn it_follows_the_hinge() {
     // one that is given too short says how much is missing, and where
     let short = run(&c, &[(1, Cable { long: Some(70.0), ..cable(&c) })]);
     let w = short[&1].wrong.iter().find(|w| matches!(w.what, Trouble::Short(_))).expect("too short");
-    assert!(short[&1].travel.say(w.spot).starts_with("Hinge at "), "{}", short[&1].travel.say(w.spot));
+    assert!(short[&1].travel.say(w.spot).starts_with("Hinge at "), "{}", short[&1].travel.say(w.spot).english());
     let long = run(&c, &[(1, Cable { long: Some(100.0), ..cable(&c) })]);
     assert_eq!(long[&1].length, 100.0);
 }

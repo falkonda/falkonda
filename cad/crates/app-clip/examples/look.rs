@@ -13,12 +13,12 @@ fn main() -> Result<(), String> {
                 std::fs::write(out, o).map_err(|e| e.to_string())?;
             } else {
                 let t = std::time::Instant::now();
-                for i in 0..r.count() { r.picture(i).map_err(|e| format!("picture {i}: {e}"))?; }
+                for i in 0..r.count() { r.picture(i).map_err(|e| format!("picture {i}: {}", e.english()))?; }
                 println!("all in {:.2} s, {:.0} a second", t.elapsed().as_secs_f64(), r.count() as f64 / t.elapsed().as_secs_f64());
             }
             if let Some(p) = app_clip::Pcm::of_film(&d, &m) { let p = p?; println!("sound {} Hz, {:.3} s", p.rate, p.secs()); }
         }
-        Err(e) => { println!("no film: {e}"); let p = app_clip::Pcm::read(&d)?; println!("sound {} Hz, {:.3} s", p.rate, p.secs()); }
+        Err(e) => { println!("no film: {}", e.english()); let p = app_clip::Pcm::read(&d)?; println!("sound {} Hz, {:.3} s", p.rate, p.secs()); }
     }
     Ok(())
 }

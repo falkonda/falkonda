@@ -70,8 +70,8 @@ impl<'a> Picker<'a> {
     }
 
     fn model(&self, p: &Part) -> Option<[Vec3; 2]> {
-        let solid = self.shelf.get(p.source.as_ref()?)??;
-        Some(turned(&p.place, solid.bounds()?))
+        let ends = self.shelf.around(p.source.as_ref()?)??;
+        Some(turned(&p.place, ends))
     }
 
     /// `left_out` also finds parts that are not to be fitted.
@@ -84,9 +84,8 @@ impl<'a> Picker<'a> {
         // closer look then.
         let mut boxes: Vec<(f32, &Part, Vec3, Vec3)> = Vec::new();
         for p in self.parts().iter().filter(|p| parts && (left_out || !p.is_left_out)) {
-            let solid = p.source.as_ref().and_then(|s| self.shelf.get(s)).flatten();
-            let (place, ends) = match solid {
-                Some(solid) => (&p.place, solid.bounds()),
+            let (place, ends) = match p.source.as_ref().and_then(|s| self.shelf.around(s)) {
+                Some(ends) => (&p.place, ends),
                 None => (&p.room.place, Some([p.room.min, p.room.max])),
             };
             let Some(((from, way), [min, max])) = inside(place, ray).zip(ends) else { continue };

@@ -5,6 +5,7 @@
 //! Many files name the faces only by numbers that nothing explains. But the parts stand where the mates have put them: holes that
 //! have the same line now, and faces that lie in the same plane, are the ones that are meant. Where several would fit and they lead
 //! to different joints, the mates are left out and named.
+use ecad_say::word;
 use crate::joints::{Join, Side, Way, way};
 use crate::parts::{Design, Stood};
 use crate::sketch::{point3, vec3};
@@ -139,8 +140,8 @@ fn alike(a: &Left, b: &Left) -> bool {
     a.kind == b.kind && match a.kind { Kind::Rigid => true, Kind::Sliding | Kind::Flat => along(a.z, b.z), _ => one_line(&(a.o, a.z), &(b.o, b.z)) }
 }
 
-const SEVERAL: &str = "Several places on the two parts fit, and the file does not say which is meant.";
-const NOWHERE: &str = "What it holds could not be found on the two parts.";
+const SEVERAL: &str = word!("Several places on the two parts fit, and the file does not say which is meant.");
+const NOWHERE: &str = word!("What it holds could not be found on the two parts.");
 /// The joint that a few mates make together: whatever is meant by each, it has to come out the same.
 fn joined(mates: &[&Mate]) -> Result<Left, &'static str> {
     if mates.iter().any(|m| m.at.is_empty()) { return Err(NOWHERE); }
@@ -159,7 +160,7 @@ fn joined(mates: &[&Mate]) -> Result<Left, &'static str> {
         pick[i] += 1;
         pick[..i].fill(0);
     }
-    match found { Some(l) if !free => Ok(l), Some(_) => Err(SEVERAL), None => Err("There is no joint here yet that leaves what it leaves.") }
+    match found { Some(l) if !free => Ok(l), Some(_) => Err(SEVERAL), None => Err(word!("There is no joint here yet that leaves what it leaves.")) }
 }
 
 /// All mates of an assembly, as far as they make joints.
@@ -171,17 +172,17 @@ pub fn read(ir: &CadIr, designs: &[Design], stood: &[Stood]) -> Vec<Join> {
     for f in &ir.design.features {
         let Op::Joint(j) = &f.definition.operation else { continue };
         if matches!(j.kind, JointKind::Motion { .. }) || f.suppressed.as_ref().is_some_and(|s| sums.is(s)) { continue; }
-        let name = f.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "Mate".into());
+        let name = f.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| word!("Mate").into());
         let mut no = |why| out.push(Join::No { name: name.clone(), why });
-        let Some(wish) = wish(&name, &j.kind) else { no("There is no such joint here yet."); continue };
-        let (Some(a), Some(b)) = (side(&j.connectors[0]), side(&j.connectors[1])) else { no("It is not known which component it holds."); continue };
+        let Some(wish) = wish(&name, &j.kind) else { no(word!("There is no such joint here yet.")); continue };
+        let (Some(a), Some(b)) = (side(&j.connectors[0]), side(&j.connectors[1])) else { no(word!("It is not known which component it holds.")); continue };
         let spot = |w: &Way| if w.is_empty() { Frame::new(Vec3::ZERO, Vec3::Z, Vec3::X) } else { stood.iter().find(|s| s.way == *w).and_then(place) };
-        let (Some(pa), Some(pb)) = (spot(&a.0), spot(&b.0)) else { no("What it holds is not in this assembly."); continue };
+        let (Some(pa), Some(pb)) = (spot(&a.0), spot(&b.0)) else { no(word!("What it holds is not in this assembly.")); continue };
         if a.0 == b.0 { continue; }
         let world = |f: &Frame, p: Option<Place3>| p.map(|p| (f.to_world(p.0), f.dir_to_world(p.1)));
         let (sa, sb) = (world(&pa, a.1), world(&pb, b.1));
         for w in [&a.0, &b.0] { if !w.is_empty() && !faces.contains_key(w) { faces.insert(w.clone(), Faces::of(w, designs, stood)); } }
-        if [&a.0, &b.0].iter().any(|w| faces.get(*w).is_some_and(|f| f.lines.is_empty() && f.planes.is_empty())) { no("A part that it holds is missing."); continue; }
+        if [&a.0, &b.0].iter().any(|w| faces.get(*w).is_some_and(|f| f.lines.is_empty() && f.planes.is_empty())) { no(word!("A part that it holds is missing.")); continue; }
         let none = Faces::default();
         let (fa, fb) = (faces.get(&a.0).unwrap_or(&none), faces.get(&b.0).unwrap_or(&none));
         let at = found(wish, j, &sums, (sa, sb), (fa, fb), pa.origin());

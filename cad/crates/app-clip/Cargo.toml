@@ -10,6 +10,7 @@ description = "Films, pictures and sound of others: what is in their files, pict
 workspace = true
 
 [dependencies]
+ecad-say.workspace = true
 rayon = "1"
 # Rust only. Young crates, so their versions are pinned, and tests hold them against what went in
 rust_h265 = "=0.5.0"

@@ -22,7 +22,7 @@ fn each_variant_has_its_own_lists() {
     let mut board = Board::parse(text).unwrap();
     let stamp = Stamp::at(0);
     let of = |board: &Board| {
-        let all = assembly(&Job { board, name: "p", stamp: &stamp }, Default::default());
+        let all = assembly(&Job { board, name: "p", stamp: &stamp }, Default::default(), &[]);
         all.into_iter().map(|a| (a.places.name, a.places.text, a.parts.text)).collect::<Vec<_>>()
     };
     let both = of(&board);
@@ -33,4 +33,10 @@ fn each_variant_has_its_own_lists() {
     assert!(!parts_b.contains("R1") && parts_b.contains("\"R2\",\"2k\""));
     assert!(board.choose_variant("A/B"));
     assert_eq!(of(&board), both[1..]);
+    // A field that a part has not is an empty place, so that the columns stay in line.
+    let job = Job { board: &board, name: "p", stamp: &stamp };
+    let text = assembly(&job, Default::default(), &["Value".into(), "Tol, %".into()]).remove(0).places.text;
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[0], "Ref,Val,Package,PosX,PosY,Rot,Side,\"Value\",\"Tol, %\"");
+    assert!(lines[1].starts_with("\"R2\",\"2k\"") && lines[1].ends_with(",\"2k\",\"\""), "{text}");
 }

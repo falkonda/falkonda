@@ -20,7 +20,7 @@ fn main() {
         let first = t.elapsed().as_millis();
         let line = match r {
             Err(_) => "PANIC".into(),
-            Ok(Err(e)) => format!("no: {e}"),
+            Ok(Err(e)) => format!("no: {}", e.english()),
             Ok(Ok(d)) => {
                 let w = Way::new(&d);
                 let t = Instant::now();
@@ -30,7 +30,7 @@ fn main() {
                 let t = Instant::now();
                 let n = if s.entities().len() < 6000 { s.regions().list.len() } else { 0 };
                 let size = d.bounds(&w.on).map(|(a, b)| (b - a) * w.scale).unwrap_or_default();
-                match p { Err(_) => "PANIC put".into(), Ok(Err(e)) => format!("refused: {e} {size:?}"), Ok(Ok(p)) => format!("{}{} lines, {} layers, {:.1}x{:.1}, {} put, {} double, {} tiny, {} lost, {} rules, {n} areas; ms {first} {put} {} {}", if p.lost > 0 { "LOST " } else { "ok " }, d.lines.len(), d.layers.len(), size.x, size.y, p.ents.len(), p.doubles, p.tiny, p.lost, p.rules, t.elapsed().as_millis(), d.notes.join(" ")) }
+                match p { Err(_) => "PANIC put".into(), Ok(Err(e)) => format!("refused: {} {size:?}", e.english()), Ok(Ok(p)) => format!("{}{} lines, {} layers, {:.1}x{:.1}, {} put, {} double, {} tiny, {} lost, {} rules, {n} areas; ms {first} {put} {} {}", if p.lost > 0 { "LOST " } else { "ok " }, d.lines.len(), d.layers.len(), size.x, size.y, p.ents.len(), p.doubles, p.tiny, p.lost, p.rules, t.elapsed().as_millis(), d.notes.iter().map(|n| n.english()).collect::<Vec<_>>().join(" ")) }
             }
         };
         out.lock().unwrap().push((p.clone(), line));

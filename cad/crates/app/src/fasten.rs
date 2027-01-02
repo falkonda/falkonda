@@ -1,5 +1,6 @@
 //! The tool that screws an assembly together. It fills every empty hole at once, drills where two parts only lie on each other, and keeps
 //! what is in fitting when a part changes. The looking is done in `asm::fasten`.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::asm::fasten::{Ask, Bore, Empty, Found, Hold, Look as Looks, Norms, Stack, Style};
 use crate::asm::fitting::{Aim, Axis, Plan};
@@ -32,23 +33,24 @@ const DRAWN: usize = 60;
 pub struct Fasten {
     work: u32,
     /// Lines of the list that were switched, on or off.
-    turned: BTreeSet<(String, bool)>,
+    turned: BTreeSet<((Said, Said), bool)>,
     /// Kinds that were chosen for single holes, by where these open.
     own: Vec<(Vec3, &'static str)>,
     hot: Option<Hot>,
 }
 #[derive(Clone)]
-enum Hot { Hole(Aim, Result<Plan, String>), Place(Result<Vec<Bore>, String>) }
+enum Hot { Hole(Aim, Result<Plan, Said>), Place(Result<Vec<Bore>, Said>) }
 /// What the next sheet begins with.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Last { pub style: Style, pub ask: Ask }
 
 /// One line of the list: holes that get the same.
-struct Line { say: String, of: &'static str, sure: bool, on: bool, holes: Vec<usize> }
+struct Line { main: Said, with: Said, of: &'static str, sure: bool, on: bool, holes: Vec<usize> }
 
 impl App {
     pub fn open_fasten(&mut self) {
         self.close_howto();
+        self.close_stack();
         if self.asm().is_none() { return; }
         self.close_norms();
         (self.menu, self.ring, self.find, self.sheet) = (None, None, None, None);
@@ -60,7 +62,7 @@ impl App {
         self.close_stock();
         self.asm_halt();
         self.asm_pick(None, false);
-        if let Some(a) = self.asm_mut() { (a.joining, a.list, a.apart, a.apart_to, a.explode) = (None, false, 0.0, 0.0, false); a.fast.again(); }
+        if let Some(a) = self.asm_mut() { (a.want, a.cables.making) = (None, None); (a.joining, a.list, a.apart, a.apart_to, a.explode) = (None, false, 0.0, 0.0, false); a.fast.again(); }
         if let Some(w) = self.work_mut() { w.stand(); }
         self.note_used("fasten");
         let Some(work) = self.here else { return };
@@ -108,9 +110,9 @@ impl App {
     /// Every screw of these gets what its hole asks for now.
     fn refit(&mut self, l: &[Stack], by_itself: bool) {
         type Put = (app_doc::app_joint::Place, Connector, Grip, f64);
-        enum Do { Swap(Vec<(CompId, u32, [String; 2], Put)>, Plan, Vec<CompId>), New(Vec<CompId>, Vec<crate::norms::Ready>) }
+        enum Do { Swap(Vec<(CompId, u32, [Said; 2], Put)>, Plan, Vec<CompId>), New(Vec<CompId>, Vec<crate::norms::Ready>) }
         let mut todo = vec![];
-        let mut told: Vec<(String, String)> = vec![];
+        let mut told: Vec<(Said, Said)> = vec![];
         for s in l {
             let Some(plan) = s.plan.clone() else { continue };
             let Some(a) = self.asm() else { return };
@@ -140,7 +142,7 @@ impl App {
                             let own = Connector::new(c, Vec3::new(0.0, 0.0, -lift), Vec3::Z, Vec3::X);
                             if let Some(q) = d.comps.get_mut(&c.number()) { q.of = Of::Part(id); }
                             // a name that somebody gave it stays
-                            if was != name && d.mech.component(c).is_some_and(|q| q.name == was || plain_name(&q.name) == was) { let to = d.free_name(&name); d.mech.rename(c, to).ok(); }
+                            if was != name && d.mech.component(c).is_some_and(|q| q.name == was || was == plain_name(&q.name)) { let to = d.free_name(name.english()); d.mech.rename(c, to).ok(); }
                             let Some(j) = d.mech.joints_of(c).find(|j| j.b.on == c && j.kind == Kind::Rigid).map(|j| j.id) else { continue };
                             d.mech.edit(j, |q| { (q.a, q.b) = (hold, own); }).map_err(|e| e.why)?;
                             d.grips.insert(j.number(), [grip, Grip::default()]);
@@ -153,8 +155,8 @@ impl App {
         });
         if ok.is_none() { return; }
         let (was, is) = &told[0];
-        let say = if n == 1 { if was == is { format!("{is} sits where its hole is now") } else { format!("{was} is now {is}, so that it fits") } } else if by_itself { format!("The parts changed, and {n} screws were fitted again") } else { format!("{n} screws fit again") };
-        self.tell_done(&say);
+        let say = if n == 1 { if was == is { say!("{is} sits where its hole is now") } else { say!("{was} is now {is}, so that it fits") } } else if by_itself { say!("The parts changed, and {n} screws were fitted again") } else { say!("{n} screws fit again") };
+        self.tell_done(say);
     }
     /// All screws that do not fit their holes any more.
     pub fn refit_all(&mut self) { let l: Vec<Stack> = self.asm().map_or(vec![], |a| a.fast.stacks.iter().filter(|s| s.wrong.is_some() && s.plan.is_some()).cloned().collect()); self.refit(&l, false); }
@@ -166,11 +168,11 @@ impl App {
         let mut l: Vec<Line> = vec![];
         for (i, e) in a.fast.empty.iter().enumerate() {
             let Ok(p) = &e.plan else { continue };
-            match l.iter_mut().find(|l| l.say == p.say && l.sure == e.sure) { Some(l) => l.holes.push(i), None => l.push(Line { say: p.say.clone(), of: p.of, sure: e.sure, on: false, holes: vec![i] }) }
+            match l.iter_mut().find(|l| l.main == p.main && l.with == p.with && l.sure == e.sure) { Some(l) => l.holes.push(i), None => l.push(Line { main: p.main.clone(), with: p.with.clone(), of: p.of, sure: e.sure, on: false, holes: vec![i] }) }
         }
         // where nothing lies on anything yet, all of them are meant
         let none = a.fast.stacks.is_empty() && !l.iter().any(|l| l.sure);
-        for q in &mut l { q.on = (q.sure || none) != f.turned.contains(&(q.say.clone(), q.sure)); }
+        for q in &mut l { q.on = (q.sure || none) != f.turned.contains(&((q.main.clone(), q.with.clone()), q.sure)); }
         l.sort_by(|a, b| b.sure.cmp(&a.sure).then(b.holes.len().cmp(&a.holes.len())));
         l
     }
@@ -180,7 +182,7 @@ impl App {
         let plans: Vec<Plan> = on.iter().filter_map(|i| a.fast.empty.get(*i)?.plan.clone().ok()).collect();
         if plans.is_empty() { return; }
         let n = plans.len();
-        if self.norms_place(plans).is_some() { self.tell_done(&format!("{} filled", count(n, "hole is", "holes are"))); }
+        if self.norms_place(plans).is_some() { self.tell_done(say!("{n} hole is filled|{n} holes are filled")); }
     }
     /// Another kind for these holes.
     fn fasten_kind(&mut self, holes: &[usize], to: &'static str) {
@@ -217,14 +219,14 @@ impl App {
         let ((x, y), eye) = (w.local(p), w.eye());
         let h = w.scene.face(&eye, x, y)?;
         let q = a.pieces.get(h.item)?;
-        if !matches!(q.is().shown.seen.faces.get(h.face as usize)?.sits, Sits::Plane { .. }) { return Some(Hot::Place(Err("Point at a flat face or a hole".into()))); }
+        if !matches!(q.is().shown.seen.faces.get(h.face as usize)?.sits, Sits::Plane { .. }) { return Some(Hot::Place(Err(say!("Point at a flat face or a hole")))); }
         let ask = Ask { free, ..self.last.fasten.ask };
         let known = self.known();
-        let no = |i: usize| -> Option<String> {
+        let no = |i: usize| -> Option<Said> {
             let p = &a.pieces[i];
             let part = &self.works.iter().find(|w| w.id == p.which.0)?.part;
-            if part.is_norm().is_some() { return Some("That is a standard part, it is not drilled".into()); }
-            if part.circuit(p.is().shown.solid.id).is_some() { return Some("The holes of a circuit board are made where the board is made".into()); }
+            if part.is_norm().is_some() { return Some(say!("That is a standard part, it is not drilled")); }
+            if part.circuit(p.is().shown.solid.id).is_some() { return Some(say!("The holes of a circuit board are made where the board is made")); }
             None
         };
         Some(Hot::Place(a.field(&known).bores(h.p, h.item, h.face as usize, style, &ask, &no)))
@@ -239,11 +241,11 @@ impl App {
     pub fn fasten_leave(&mut self) { if let Some(f) = &mut self.fasten { f.hot = None; } }
     pub fn fasten_click(&mut self, p: Pt, free: bool) -> bool {
         if self.fasten.is_none() { return false; }
-        if !self.shapes_ready() { self.tell("The parts are still being built", None); return true; }
+        if !self.shapes_ready() { self.tell(say!("The parts are still being built"), None); return true; }
         match self.fasten_look(p, free) {
-            None => self.tell("Click a hole, or a place where two parts touch", None),
+            None => self.tell(say!("Click a hole, or a place where two parts touch"), None),
             Some(Hot::Hole(_, Err(e)) | Hot::Place(Err(e))) => self.tell(&e, None),
-            Some(Hot::Hole(_, Ok(plan))) => { let say = plan.say.clone(); if self.norms_place(vec![plan]).is_some() { self.tell_done(&format!("In: {say}")); } }
+            Some(Hot::Hole(_, Ok(plan))) => { let say = plan.say(); if self.norms_place(vec![plan]).is_some() { self.tell_done(say!("In: {say}")); } }
             Some(Hot::Place(Ok(l))) => self.fasten_drill(&l),
         }
         if let Some(f) = &mut self.fasten { f.hot = None; }
@@ -286,7 +288,7 @@ impl App {
         self.file.touch(clock);
         if let Some(w) = self.work_mut() { w.with = with; }
         if let Some(a) = self.asm_mut() { a.fast.then = then; }
-        self.tell(&if most > 1 { format!("Drilled. One of the parts is in here {most} times, and each has the holes.") } else { "Drilled, now the screws".into() }, None);
+        self.tell(if most > 1 { say!("Drilled. One of the parts is in here {most} times, and each has the holes.") } else { say!("Drilled, now the screws") }, None);
     }
     /// The parts with their new holes are built: the screws go in, as one step with the holes.
     fn fasten_drilled(&mut self) {
@@ -297,27 +299,28 @@ impl App {
         let known = self.known();
         let Some(a) = self.asm() else { return };
         let f = a.field(&known);
-        let plans: Vec<Result<Plan, String>> = then.iter().map(|x| {
+        let plans: Vec<Result<Plan, Said>> = then.iter().map(|x| {
             let r = f.rounds.iter().filter(|r| r.hollow && r.z.cross(x.z).norm() < 1e-3 && { let d = r.o - x.o; (d - x.z * d.dot(x.z)).norm() < 0.02 }).filter_map(|r| { let aim = Aim { piece: r.piece, face: r.face, axis: *x }; Some((aim, a.mouth(&aim)?.dist(x.o))) }).min_by(|a, b| a.1.total_cmp(&b.1));
-            r.map_or_else(|| Err("The hole did not work out".into()), |r| f.choose(&r.0, &style, None, None).0)
+            r.map_or_else(|| Err(say!("The hole did not work out")), |r| f.choose(&r.0, &style, None, None).0)
         }).collect();
         let n = plans.len();
         let with = self.work_mut().map(|w| std::mem::take(&mut w.with)).unwrap_or_default();
         let (ok, no): (Vec<_>, Vec<_>) = plans.into_iter().partition(Result::is_ok);
         let ok: Vec<Plan> = ok.into_iter().flatten().collect();
-        let say = ok.first().map(|p| p.say.clone());
+        let say = ok.first().map(Plan::say).unwrap_or_default();
         if ok.is_empty() || self.norms_place(ok).is_none() {
             // without its screw a hole is of no use to anybody
             self.links_back(&with, true);
-            let why: String = no.into_iter().find_map(Result::err).unwrap_or_else(|| "The screw does not hold there".into());
-            self.tell(&why, None);
+            let why = no.into_iter().find_map(Result::err).unwrap_or_else(|| say!("The screw does not hold there"));
+            self.tell(why, None);
             return;
         }
         if let Some(w) = self.work_mut() { let d = w.past.depth(); w.links.insert(d, with); }
-        self.tell_done(&format!("In: {}{}", if n > 1 { format!("{n} × ") } else { String::new() }, say.unwrap_or_default()));
+        self.tell_done(if n > 1 { say!("In: {n} × {say}") } else { say!("In: {say}") });
     }
     /// One step back or forward in other parts that were changed together with the open assembly, unless they went on since then.
     pub fn links_back(&mut self, l: &[(u32, usize)], back: bool) {
+        let l: Vec<_> = if back { l.iter().rev().collect() } else { l.iter().collect() };
         for (id, depth) in l {
             let Some(w) = self.works.iter_mut().find(|w| w.id == *id) else { continue };
             if w.past.depth() != if back { *depth } else { depth - 1 } { continue; }
@@ -350,12 +353,12 @@ pub fn overlay(v: &mut V<'_>, w: &Work, q: &Asm, plate: &mut Plate) {
     let by = a.at.unwrap_or(plate.room.mid()) + pt(20.0, 24.0);
     match &f.hot {
         None => {}
-        Some(Hot::Hole(_, Ok(p))) => { crate::norms::ghosts(w, q, p, plate, t.orange, 2.0); crate::view::stage::tag(v, plate, by, &p.say); }
+        Some(Hot::Hole(_, Ok(p))) => { crate::norms::ghosts(w, q, p, plate, t.orange, 2.0); crate::view::stage::tag(v, plate, by, p.say()); }
         Some(Hot::Place(Ok(l))) => {
             for (n, o, z) in l.iter().flat_map(|b| &b.show) { crate::norms::cylinders(w, *o, *z, n, plate, t.orange, 2.0); }
-            crate::view::stage::tag(v, plate, by, &format!("{}{}", if l.len() > 1 { format!("{} × ", l.len()) } else { String::new() }, l[0].say));
+            crate::view::stage::tag(v, plate, by, if l.len() > 1 { say!("{} × {}", l.len(), l[0].say) } else { l[0].say.clone() });
         }
-        Some(Hot::Hole(_, Err(e)) | Hot::Place(Err(e))) => crate::view::stage::tag(v, plate, by, e),
+        Some(Hot::Hole(_, Err(e)) | Hot::Place(Err(e))) => crate::view::stage::tag(v, plate, by, e.clone()),
     }
 }
 
@@ -365,60 +368,58 @@ pub fn sheet(v: &V<'_>) -> Option<El> {
     if a.here != Some(f.work) { return None; }
     let q = a.asm()?;
     let lines = a.fasten_lines();
-    let mut l = vec![title(t, Some("fasten"), "Fasten", Some(para("Screws the parts together, also where there is no hole yet", body(), t.ink2)))];
+    let mut l = vec![title(t, Some("fasten"), say!("Fasten"), Some(para(say!("Screws the parts together, also where there is no hole yet"), body(), t.ink2)))];
 
-    let mut e = section(t, true).kid(head(t, "Empty holes"));
-    if !q.fast.done && lines.is_empty() { e = e.kid(check(t, Mood::Plain, if a.shapes_busy() > 0 { "The parts are being built" } else { "Looking for holes" }, None)); }
+    let mut e = section(t, true).kid(head(t, say!("Empty holes")));
+    if !q.fast.done && lines.is_empty() { e = e.kid(check(t, Mood::Plain, if a.shapes_busy() > 0 { say!("The parts are being built") } else { say!("Looking for holes") }, None)); }
     else if lines.is_empty() && q.fast.empty.iter().any(|e| e.plan.is_err()) {}
-    else if lines.is_empty() { e = e.kid(check(t, Mood::Good, if q.fast.stacks.is_empty() { "There is no hole for a screw yet" } else { "Every hole is filled" }, None)); }
+    else if lines.is_empty() { e = e.kid(check(t, Mood::Good, if q.fast.stacks.is_empty() { say!("There is no hole for a screw yet") } else { say!("Every hole is filled") }, None)); }
     let mut told = true;
     for (i, l) in lines.iter().enumerate() {
-        if !l.sure && told && i > 0 { e = e.kid(label(t, "Through one part only")); }
+        if !l.sure && told && i > 0 { e = e.kid(label(t, say!("Through one part only"))); }
         told = l.sure;
-        let (name, with) = l.say.split_once(", ").unwrap_or((&l.say, ""));
-        let (key, holes, of) = ((l.say.clone(), l.sure), l.holes.clone(), l.of);
-        let under = format!("{}{}{with}", count(l.holes.len(), "hole", "holes"), if with.is_empty() { "" } else { ", " });
+        let (key, holes, of) = (((l.main.clone(), l.with.clone()), l.sure), l.holes.clone(), l.of);
+        let under = if l.with.is_empty() { say!("{n} hole|{n} holes", n = l.holes.len()) } else { say!("{n} hole, with {}|{n} holes, with {}", l.with, n = l.holes.len()) };
         let to = app_ui::el::key(("fasten kind", i));
-        let menu = act(move |a: &mut App| { let l = if family(of).is_some_and(app_doc::norms::Family::is_inch) { &KINDS_IN[..] } else { &KINDS[..] }.iter().filter_map(|k| { let (f, holes) = (family(k)?, holes.clone()); let k = *k; Some(entry(Some(crate::norms::sign(f)), f.name, act(move |a| a.fasten_kind(&holes, k))).on(k == of)) }).collect(); a.open_menu(To::Key(to), Side::BelowEnd, l); });
+        let menu = act(move |a: &mut App| { let l = if family(of).is_some_and(app_doc::norms::Family::is_inch) { &KINDS_IN[..] } else { &KINDS[..] }.iter().filter_map(|k| { let (f, holes) = (family(k)?, holes.clone()); let k = *k; Some(entry(Some(crate::norms::sign(f)), Said::known(f.name), act(move |a| a.fasten_kind(&holes, k))).on(k == of)) }).collect(); a.open_menu(To::Key(to), Side::BelowEnd, l); });
         e = e.kid(row().id(("fasten", i)).min_h(44.0).pad(9.0, 5.0).margin(0.0, -9.0, 0.0, -9.0).gap(9.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| { if let Some(f) = &mut a.fasten && !f.turned.remove(&key) { f.turned.insert(key.clone()); } a.dirty = true; }))
-            .kid(icon(family(l.of).map_or("norm", crate::norms::sign), 24.0).ink(if l.on { t.ink2 } else { t.ink3 })).kid(col().grow(1.0).shrink(1.0).kid(para(name, body(), if l.on { t.ink } else { t.ink3 })).kid(para(under, small(), t.ink3)))
-            .kid(ib_small(t, "down", false, menu).id(("fasten kind", i)).tip("Another kind", "", "")).kid(knob(t, l.on)));
+            .kid(icon(family(l.of).map_or("norm", crate::norms::sign), 24.0).ink(if l.on { t.ink2 } else { t.ink3 })).kid(col().grow(1.0).shrink(1.0).kid(para(&l.main, body(), if l.on { t.ink } else { t.ink3 })).kid(para(under, small(), t.ink3)))
+            .kid(ib_small(t, "down", false, menu).id(("fasten kind", i)).tip(say!("Another kind"), "", "")).kid(knob(t, l.on)));
     }
     // what does not work is said, once for each reason
-    let mut bad: Vec<(&str, usize, Vec3)> = vec![];
-    for (w, p) in q.fast.empty.iter().filter_map(|e| Some((e.plan.as_ref().err()?.as_str(), e.mouth))) { match bad.iter_mut().find(|b| b.0 == w) { Some(b) => b.1 += 1, None => bad.push((w, 1, p)) } }
-    for (why, n, _) in bad { e = e.kid(check(t, Mood::Warn, if n > 1 { format!("{n} holes stay empty: {}", lower(why)) } else { why.to_string() }, None)); }
+    let mut bad: Vec<(&Said, usize, Vec3)> = vec![];
+    for (w, p) in q.fast.empty.iter().filter_map(|e| Some((e.plan.as_ref().err()?, e.mouth))) { match bad.iter_mut().find(|b| b.0 == w) { Some(b) => b.1 += 1, None => bad.push((w, 1, p)) } }
+    for (why, n, _) in bad { e = e.kid(check(t, Mood::Warn, if n > 1 { say!("{n} holes stay empty: {why}") } else { why.clone() }, None)); }
     l.push(e);
 
     let s = a.last.fasten;
-    let head_is = |name: &str, id: &'static str| (Some(crate::norms::sign(family(id).unwrap_or(&app_doc::norms::FAMILIES[0]))), name.to_string(), s.style.head == id, act(move |a: &mut App| a.fasten_style(|l| l.style.head = id)));
-    let nut_is = |name: &str, id: &'static str| (None, name.to_string(), s.style.nut == id, act(move |a: &mut App| a.fasten_style(|l| l.style.nut = id)));
-    l.push(section(t, false).kid(label(t, "Heads")).kid(seg(t, "fasten head", true, vec![head_is("Cap", "iso4762"), head_is("Button", "iso7380"), head_is("Hex", "iso4017")]))
-        .kid(label(t, "Nuts")).kid(seg(t, "fasten nut", true, vec![nut_is("Hex", "iso4032"), nut_is("Lock", "din985")]))
-        .kid(switch(t, "Washers", s.style.washer, act(|a| a.fasten_style(|l| l.style.washer = !l.style.washer))).margin(8.0, 0.0, 0.0, 0.0)));
+    let head_is = |name: Said, id: &'static str| (Some(crate::norms::sign(family(id).unwrap_or(&app_doc::norms::FAMILIES[0]))), name, s.style.head == id, act(move |a: &mut App| a.fasten_style(|l| l.style.head = id)));
+    let nut_is = |name: Said, id: &'static str| (None, name, s.style.nut == id, act(move |a: &mut App| a.fasten_style(|l| l.style.nut = id)));
+    l.push(section(t, false).kid(label(t, say!("Heads"))).kid(seg(t, "fasten head", true, vec![head_is(say!("Cap"), "iso4762"), head_is(say!("Button"), "iso7380"), head_is(say!("Hex"), "iso4017")]))
+        .kid(label(t, say!("Nuts"))).kid(seg(t, "fasten nut", true, vec![nut_is(say!("Hex"), "iso4032"), nut_is(say!("Lock"), "din985")]))
+        .kid(switch(t, say!("Washers"), s.style.washer, act(|a| a.fasten_style(|l| l.style.washer = !l.style.washer))).margin(8.0, 0.0, 0.0, 0.0)));
 
     let to = app_ui::el::key("fasten size");
-    let size = act(move |a: &mut App| { let now = a.last.fasten.ask.size; let mut l = vec![entry(None, "Auto, by the plate", act(|a| a.fasten_style(|l| l.ask.size = None))).on(now.is_none()), divider()]; l.extend(SIZES.iter().map(|s| { let s = *s; entry(None, s, act(move |a| a.fasten_style(|l| l.ask.size = Some(s)))).on(now == Some(s)) })); a.open_menu(To::Key(to), Side::BelowEnd, l); });
-    let hold = |name: &str, h: Hold| (None, name.to_string(), s.ask.hold == h, act(move |a: &mut App| a.fasten_style(|l| l.ask.hold = h)));
-    let many = |name: &str, n: u8| (None, name.to_string(), s.ask.many == n, act(move |a: &mut App| a.fasten_style(|l| l.ask.many = n)));
-    l.push(section(t, false).kid(head(t, "Where there is no hole")).kid(para("Click where two parts touch. Both are drilled, and the screw goes in.", body(), t.ink2).margin(0.0, 0.0, 6.0, 0.0))
-        .kid(row().min_h(38.0).gap(8.0).justify(Put::Between).kid(line("Size", body(), t.ink2)).kid(select(t, "fasten size", None, s.ask.size.unwrap_or("Auto"), 30.0, move |a, _| (size.0)(a)).max_w(170.0)))
-        .kid(label(t, "It holds in")).kid(seg_words(t, "fasten hold", vec![hold("Auto", Hold::Auto), hold("Thread", Hold::Thread), hold("Insert", Hold::Insert), hold("Nut", Hold::Nut)]))
-        .kid(label(t, "How many")).kid(seg(t, "fasten many", true, vec![many("1", 1), many("2", 2), many("4", 4)]))
-        .kid(switch(t, "Sink the heads", s.ask.sunk, act(|a| a.fasten_style(|l| l.ask.sunk = !l.ask.sunk))).margin(8.0, 0.0, 0.0, 0.0)));
+    let size = act(move |a: &mut App| { let now = a.last.fasten.ask.size; let mut l = vec![entry(None, say!("Auto, by the plate"), act(|a| a.fasten_style(|l| l.ask.size = None))).on(now.is_none()), divider()]; l.extend(SIZES.iter().map(|s| { let s = *s; entry(None, Said::same(s), act(move |a| a.fasten_style(|l| l.ask.size = Some(s)))).on(now == Some(s)) })); a.open_menu(To::Key(to), Side::BelowEnd, l); });
+    let hold = |name: Said, h: Hold| (None, name, s.ask.hold == h, act(move |a: &mut App| a.fasten_style(|l| l.ask.hold = h)));
+    let many = |name: &'static str, n: u8| (None, Said::same(name), s.ask.many == n, act(move |a: &mut App| a.fasten_style(|l| l.ask.many = n)));
+    l.push(section(t, false).kid(head(t, say!("Where there is no hole"))).kid(para(say!("Click where two parts touch. Both are drilled, and the screw goes in."), body(), t.ink2).margin(0.0, 0.0, 6.0, 0.0))
+        .kid(row().min_h(38.0).gap(8.0).justify(Put::Between).kid(line(say!("Size"), body(), t.ink2)).kid(select(t, "fasten size", None, s.ask.size.map_or(say!("Auto"), Said::same), 30.0, move |a, _| (size.0)(a)).max_w(170.0)))
+        .kid(label(t, say!("It holds in"))).kid(seg_words(t, "fasten hold", vec![hold(say!("Auto"), Hold::Auto), hold(say!("Thread"), Hold::Thread), hold(say!("Insert"), Hold::Insert), hold(say!("Nut"), Hold::Nut)]))
+        .kid(label(t, say!("How many"))).kid(seg(t, "fasten many", true, vec![many("1", 1), many("2", 2), many("4", 4)]))
+        .kid(switch(t, say!("Sink the heads"), s.ask.sunk, act(|a| a.fasten_style(|l| l.ask.sunk = !l.ask.sunk))).margin(8.0, 0.0, 0.0, 0.0)));
 
     let n: usize = lines.iter().filter(|l| l.on).map(|l| l.holes.len()).sum();
-    let done = btn(t, None, "Done", if n > 0 { Look::Plain } else { Look::Main }, act(|a| { a.close_fasten(); }));
-    let foot = if n > 0 { row().kid(off(btn(t, None, &format!("Fill {}", count(n, "hole", "holes")), Look::Main, act(App::fasten_all)), !q.fast.done).grow(1.0)).kid(done) } else { row().kid(done.grow(1.0)) };
+    let done = btn(t, None, say!("Done"), if n > 0 { Look::Plain } else { Look::Main }, act(|a| { a.close_fasten(); }));
+    let foot = if n > 0 { row().kid(off(btn(t, None, say!("Fill {n} hole|Fill {n} holes"), Look::Main, act(App::fasten_all)), !q.fast.done).grow(1.0)).kid(done) } else { row().kid(done.grow(1.0)) };
     Some(frame(t, ("fasten", true), l, Some(foot)))
 }
-fn named(n: &app_doc::norms::Norm) -> String { n.short(n.len.0.parse().ok()) }
-fn lower(s: &str) -> String { let mut c = s.chars(); c.next().map_or(String::new(), |f| f.to_lowercase().collect::<String>() + c.as_str()) }
+fn named(n: &app_doc::norms::Norm) -> Said { n.short(n.len.0.parse().ok()) }
 
 /// The same for the panel of one screw: nothing where nothing is wrong.
 pub fn trouble(t: T, a: &Asm, c: CompId) -> Option<El> {
-    let s = a.fast.stacks.iter().find(|s| s.screw == c && s.wrong.is_some())?;
-    Some(section(t, false).kid(head(t, "In its hole")).kid(check(t, Mood::Warn, format!("It {}", s.wrong.as_deref().unwrap_or_default()), None)).maybe(s.plan.is_some().then(|| row().margin(0.0, 0.0, 6.0, 27.0).kid(link(t, "Fit it", act(move |a| a.refit_one(c)))))))
+    let (s, wrong) = a.fast.stacks.iter().filter(|s| s.screw == c).find_map(|s| Some((s, s.wrong?)))?;
+    Some(section(t, false).kid(head(t, say!("In its hole"))).kid(check(t, Mood::Warn, wrong.say(), None)).maybe(s.plan.is_some().then(|| row().margin(0.0, 0.0, 6.0, 27.0).kid(link(t, say!("Fit it"), act(move |a| a.refit_one(c)))))))
 }
 /// What the panel of the assembly says about its fasteners.
 pub fn checks(v: &V<'_>, a: &Asm, mut e: El) -> El {
@@ -427,10 +428,10 @@ pub fn checks(v: &V<'_>, a: &Asm, mut e: El) -> El {
     let bad: Vec<&Stack> = a.fast.stacks.iter().filter(|s| s.wrong.is_some()).collect();
     for s in bad.iter().take(4) {
         let c = s.screw;
-        e = e.kid(check(t, Mood::Warn, format!("{} {}", a.name(c), s.wrong.as_deref().unwrap_or_default()), None)).kid(row().gap(10.0).kid(link(t, "Show", act(move |a| a.asm_pick(Some(On::Comp(c)), false)))).maybe(s.plan.is_some().then(|| link(t, "Fit it", act(move |a| a.refit_one(c))))).margin(0.0, 0.0, 6.0, 27.0));
+        e = e.kid(check(t, Mood::Warn, s.wrong.map_or(Said::default(), |w| w.say_of(a.name(c))), None)).kid(row().gap(10.0).kid(link(t, say!("Show"), act(move |a| a.asm_pick(Some(On::Comp(c)), false)))).maybe(s.plan.is_some().then(|| link(t, say!("Fit it"), act(move |a| a.refit_one(c))))).margin(0.0, 0.0, 6.0, 27.0));
     }
-    if bad.len() > 1 { e = e.kid(row().margin(0.0, 0.0, 6.0, 27.0).kid(link(t, &format!("Fit all {}", bad.len()), act(App::refit_all)))); }
+    if bad.len() > 1 { e = e.kid(row().margin(0.0, 0.0, 6.0, 27.0).kid(link(t, say!("Fit all {}", bad.len()), act(App::refit_all)))); }
     let n = a.fast.empty.iter().filter(|e| e.sure && e.plan.is_ok()).count();
-    if n > 0 { e = e.kid(check(t, Mood::Plain, if n == 1 { "One screw hole is empty".into() } else { format!("{n} screw holes are empty") }, Some(link(t, "Fill", act(App::open_fasten))))); }
+    if n > 0 { e = e.kid(check(t, Mood::Plain, if n == 1 { say!("One screw hole is empty") } else { say!("{n} screw holes are empty") }, Some(link(t, say!("Fill"), act(App::open_fasten))))); }
     e
 }

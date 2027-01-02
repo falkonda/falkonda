@@ -15,7 +15,7 @@ thread_local! { static ALL: Rc<Letters> = Rc::new(Letters::parse(include_str!(".
 
 pub fn all() -> Rc<Letters> { ALL.with(|l| l.clone()) }
 /// Width of a number with the space beside it.
-pub fn wide(s: &str) -> f32 { ALL.with(|l| l.width(s) * HIGH / 10.0 + 2.0 * SIDE).ceil() }
+pub fn wide(s: impl ecad_say::Say) -> f32 { let s = &app_ui::tongue::shown(&s); ALL.with(|l| l.width(s) * HIGH / 10.0 + 2.0 * SIDE).ceil() }
 /// The lines of a text of any height. It begins at a point that is in the middle of its height, or ends there.
 pub fn trace(s: &str, at: Pt, high: f32, ends: bool) -> Vec<Vec<Pt>> {
     let k = high / 10.0;
@@ -39,7 +39,7 @@ mod tests {
     #[test]
     fn every_sign_of_a_number_is_there() {
         let l = super::all();
-        for c in "0123456789.,-−+±×⌀°/()=RMABCxyz".chars() { assert!(l.has(c), "{c}"); }
+        for c in "0123456789.,-−+±×⌀°/()=RMABCxyz²³".chars() { assert!(l.has(c), "{c}"); }
         assert!(super::wide("⌀72") > super::wide("72"));
     }
 }

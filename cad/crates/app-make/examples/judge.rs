@@ -22,13 +22,13 @@ fn main() {
         let t = Instant::now();
         let mut l = match Look::new(b, &[], &AtomicBool::new(false)) { Ok(Some(l)) => l, Ok(None) => continue, Err(e) => { println!("{e}"); continue } };
         println!("{:.1} x {:.1} x {:.1} mm, {} faces, {} triangles, {} bores, {} inner fillets, thinnest wall {:?}; looked in {:.2} s", size.x, size.y, size.z, l.faces.len(), l.mid.len(), l.bores.len(), l.nooks.len(), l.thin.map(|t| (t.t * 1e4).round() / 1e4), t.elapsed().as_secs_f64());
-        let mut tell = |w: &str, l: &mut Look, f: &dyn Fn(&mut Look) -> Option<app_make::Verdict>| {
+        let tell = |w: &str, l: &mut Look, f: &dyn Fn(&mut Look) -> Option<app_make::Verdict>| {
             if !on(w) { return; }
             let t = Instant::now();
             let Some(v) = f(l) else { return };
-            println!("== {}: {} ({:.2} s)", v.way.name(), v.sum(), t.elapsed().as_secs_f64());
-            for (a, b) in &v.facts { println!("     {a}: {b}"); }
-            for p in &v.points { println!("   {} {}{}{}", match p.grade { Grade::Bad => "✗", Grade::Warn => "!", Grade::Good => "✓" }, if p.about == app_make::About::Kind { format!("{} ({})", p.say, p.why) } else { p.say.clone() }, p.at.map_or(String::new(), |p| format!("  @ {:.1} {:.1} {:.1}", p.x, p.y, p.z)), p.fix.as_ref().map_or(String::new(), |f| { let s = format!("{f:?}"); format!("  -> {}", if s.len() > 90 { format!("{}…", s.chars().take(90).collect::<String>()) } else { s }) })); }
+            println!("== {}: {} ({:.2} s)", v.way.name(), v.sum().english(), t.elapsed().as_secs_f64());
+            for (a, b) in &v.facts { println!("     {}: {}", a.english(), b.english()); }
+            for p in &v.points { println!("   {} {}{}{}", match p.grade { Grade::Bad => "✗", Grade::Warn => "!", Grade::Good => "✓" }, if p.about == app_make::About::Kind { format!("{} ({})", p.say.english(), p.why.english()) } else { p.say.english().to_owned() }, p.at.map_or(String::new(), |p| format!("  @ {:.1} {:.1} {:.1}", p.x, p.y, p.z)), p.fix.as_ref().map_or(String::new(), |f| { let s = format!("{f:?}"); format!("  -> {}", if s.len() > 90 { format!("{}…", s.chars().take(90).collect::<String>()) } else { s }) })); }
         };
         tell("--mill", &mut l, &|l| Some(mill(l, Stuff::Metal)));
         tell("--mould", &mut l, &|l| Some(mould(l, &RESINS[0], None)));

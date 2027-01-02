@@ -1,0 +1,7 @@
+(cad-project 10 "bracket")
+
+(part 1 "Bracket" material "al6061" now 3 last 3)
+  (step (id 1 name "Box" does (simple (w 120 l 60 h 8))))
+  (step (id 2 name "Hole" does (hole (on (face (1 (end 1) 0 (0 0 8))) spots ((x -50 y 20) (x -50 y -20)) fit plain head none))))
+  (step (id 3 name "Hole 2" does (hole (on (face (1 (end 1) 0 (0 0 8))) spots ((x 50)) fit plain head none d 10))))
+  (trial (holds ((id 1 faces ((2 bore 0 (-50 24 4)) (2 bore 1 (-50 -16 4))))) cases ((id 3 name "Pull" loads ((id 2 faces ((3 bore 0 (50 5 4))) size 1500 way (to (-90 0))))))))

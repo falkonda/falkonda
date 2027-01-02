@@ -1,0 +1,15 @@
+# How air and water flow around and through bodies: speed, pressure, drag, and what they cool. Knows no kernel, no document and no
+# screen, only closed surfaces made of triangles, a fluid, and where it comes in, goes out or is blown.
+[package]
+name = "app-flow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+app-solve = { path = "../app-solve" }
+rayon = "1"

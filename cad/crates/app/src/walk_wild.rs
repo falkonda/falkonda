@@ -66,6 +66,9 @@ fn sound(d: &Desk) -> Result<(), String> {
     if let Some(e) = d.s.f.ui.tree.n.iter().find(|e| ![e.r.x, e.r.y, e.r.w, e.r.h].iter().all(|v| v.is_finite())) { return Err(format!("a box has no place: {:?}", e.r)); }
     if d.told().contains("Something went wrong inside") { return Err("it stumbled".into()); }
     if let Some(w) = d.app().work() && { let c = &w.scene.cam; !(c.yaw + c.pitch + c.h + c.fov + c.t.x + c.t.y + c.t.z).is_finite() } { return Err("the camera is nowhere".into()); }
+    // what is not one step back by now takes everything that follows into it
+    let a = d.app();
+    if !d.s.f.ui.pressed() && a.grab.is_none() && a.typing.is_none() && a.live.is_none() && a.session().is_none() && a.page().is_none() && let Some(w) = a.work() && w.past.is_open() && !w.holds() && w.asm.as_ref().is_none_or(|q| q.play.is_none() && q.pull.is_none()) { return Err("a change was begun and never ended".into()); }
     Ok(())
 }
 
@@ -75,10 +78,10 @@ fn whole(d: &mut Desk) -> Result<(), String> {
     for _ in 0..12 { d.s.run("key Esc")?; }
     let p = d.app().project();
     let text = p.write();
-    let q = Project::read(&text).map_err(|e| format!("what was saved cannot be opened: {e}"))?;
+    let q = Project::read(&text).map_err(|e| format!("what was saved cannot be opened: {}", e.english()))?;
     if q.write() != text { return Err("what was saved comes back different".into()); }
     let Some(w) = d.app().work() else { return Ok(()) };
-    if w.holds() || d.app().session().is_some() || w.asm.is_some() { return Ok(()); }
+    if w.holds() || d.app().session().is_some() { return Ok(()); }
     let id = w.id;
     let mut n = 0;
     while n < 200 && d.app().work().is_some_and(|w| w.past.can_undo()) { d.s.f.app.go_back(true); n += 1; }
@@ -87,7 +90,12 @@ fn whole(d: &mut Desk) -> Result<(), String> {
     d.s.rest()?;
     sound(d)?;
     if !d.app().works.iter().any(|w| w.id == id) { return Err("undo closed the part".into()) }
-    if d.app().project().write() != text { return Err(format!("{n} times back and forward again is not where it was")); }
+    let now = d.app().project().write();
+    if now != text {
+        let i = now.chars().zip(text.chars()).take_while(|(a, b)| a == b).count();
+        let near = |t: &str| t.chars().skip(i.saturating_sub(60)).take(120).collect::<String>().replace('\n', " ");
+        return Err(format!("{n} times back and forward again is not where it was | {} instead of {}", near(&now), near(&text)));
+    }
     Ok(())
 }
 
@@ -106,7 +114,7 @@ fn begins(i: usize) -> (&'static str, fn(&mut Desk)) { if let Some(c) = CARDS.ge
 fn places() -> usize { CARDS.len() + PLACES.len() }
 /// A rack of sheets, or the gearbox, in place of the empty desk.
 fn on(d: &mut Desk, page: &str) { *d = Desk::rack(&format!("at-{page}"), 1); if !page.is_empty() { d.go(&format!("key Ctrl K; type {page}; wait 100; key Enter; wait 800")); } }
-fn of_part(d: &mut Desk, page: &str) { d.go(&format!("click New project; key Enter; key Ctrl K; type Box; wait 100; key Enter; wait 200; key Enter; wait 300; key Esc; key Ctrl K; type {page}; wait 100; key Enter; wait 800")); }
+fn of_part(d: &mut Desk, page: &str) { d.go("click New project; key Enter; key Ctrl K; type Box; wait 100; key Enter; wait 200; key Enter; wait 300; key Esc"); if !page.is_empty() { d.go(&format!("key Ctrl K; type {page}; wait 100; key Enter; wait 800")); } }
 const PLACES: &[(&str, fn(&mut Desk))] = &[
     ("at home", |d| { d.go("wait 300"); }),
     ("at an assembly", |d| on(d, "")),
@@ -118,6 +126,17 @@ const PLACES: &[(&str, fn(&mut Desk))] = &[
     ("at mill", |d| of_part(d, "Mill")),
     ("at strength", |d| of_part(d, "Strength")),
     ("at drawing of a part", |d| of_part(d, "Drawing")),
+    ("at form", |d| { d.go("click New project; key Enter"); d.tool("form").go("wait 300"); }),
+    ("at form on a part", |d| { of_part(d, ""); d.tool("form").hit(0.0, 0.0, 20.0).go("wait 300"); }),
+    ("at form on a face", |d| { of_part(d, ""); d.hit(0.0, 0.0, 20.0).go("wait 100"); d.tool("form").go("wait 300"); }),
+    ("at picture", |d| { *d = Desk::at_page("at-picture"); }),
+    ("at video", |d| { *d = Desk::at_video("at-video"); }),
+    ("at speaking", |d| { *d = Desk::at_video("at-speaking"); d.s.f.app.voice_speak(); d.go("wait 100"); }),
+    ("at settings", |d| { of_part(d, ""); d.go("key Ctrl ,; wait 100"); }),
+    ("at instructions", |d| { *d = crate::walk_linking::gearbox("at-instructions"); d.go("key Ctrl K; type Assembly instructions; wait 100; key Enter; wait 1500"); }),
+    ("at instructions with a cable", |d| { d.bring_case(); d.bring_cable(); d.go("key Esc; key Esc; key Esc; key Ctrl K; type Assembly instructions; wait 100; key Enter; wait 1500"); }),
+    ("at stack-up", |d| { *d = crate::walk_stack::watched("at-stack-up"); }),
+    ("at stack-up of a crank", |d| { *d = crate::walk_stack::crank("at-stack-crank").0; }),
 ];
 
 /// Plays a list of steps, or makes one up. Gives the steps and what went wrong.
@@ -125,9 +144,11 @@ fn play(card: usize, name: &str, given: Option<&[String]>, mut dice: Dice, steps
     WHERE.lock().unwrap().clear();
     let mut done: Vec<String> = vec![];
     let mut d = Desk::new(name);
+    // a click may well open the page with the picture, and nobody looks at that here
+    (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (1, true);
     let r = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
         // the cards have a test of their own
-        if catch_unwind(AssertUnwindSafe(|| begins(card).1(&mut d))).is_err() { return Ok(()); }
+        if catch_unwind(AssertUnwindSafe(|| begins(card).1(&mut d))).is_err() { return if card < CARDS.len() { Ok(()) } else { Err("this place is not there".into()) }; }
         for i in 0..given.map_or(steps, <[String]>::len) {
             let line = given.map_or_else(|| next(&d, &mut dice), |g| g[i].clone());
             done.push(line.clone());
@@ -179,7 +200,7 @@ fn wild(seeds: impl Iterator<Item = u64>, steps: usize, short: bool) -> Vec<Stri
     for seed in seeds {
         let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 77);
         // one after another, so that a few hundred seeds see all of them
-        let card = cards[seed as usize * 7 % cards.len()];
+        let card = cards[(seed as usize * 7 + seed as usize / cards.len()) % cards.len()];
         dice.any(2);
         let name = format!("wild-{seed}");
         let (l, b) = play(card, &name, None, dice, steps);

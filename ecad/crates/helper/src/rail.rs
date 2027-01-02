@@ -3,7 +3,7 @@
 use crate::place::{At, Drawer, Thing, Tip, UP, power_name, steps, symbol, tip_box};
 use crate::room::{Room, STEP, Shape, on};
 use crate::view::{Kind, Pin};
-use ecad_geom::Pt;
+use ecad_geom::{Pt, Rect};
 use ecad_roles::NetKind;
 use ecad_roles::supply::{Rail, Source, rails, source};
 use ecad_schematic::{Item, LabelKind, PinKind, Power, Turn};
@@ -169,7 +169,7 @@ impl Drawer<'_> {
     }
 
     /// Puts a name at each of these pins, or a symbol that they share.
-    fn reach(&mut self, places: &[At], tip: &Tip) -> bool {
+    pub(crate) fn reach(&mut self, places: &[At], tip: &Tip) -> bool {
         if let Tip::Label(..) = tip {
             self.name_pins(places, tip);
             return true;
@@ -233,7 +233,7 @@ impl Drawer<'_> {
     }
 
     /// Puts a symbol on the wires that lead away from a pin, close to it, or on a short wire of its own.
-    fn stand(&mut self, pin: At, tip: &Tip) -> bool {
+    pub(crate) fn stand(&mut self, pin: At, tip: &Tip) -> bool {
         let wires = self.wires(pin);
         if wires.is_empty() {
             return match tip {
@@ -270,11 +270,17 @@ impl Drawer<'_> {
     }
 
     /// Whether something else than chips that take, and their capacitors and resistors, is on a net.
-    fn is_fed(&self, net: usize) -> bool {
+    pub(crate) fn is_fed(&self, net: usize) -> bool {
         let gives = |n: &ecad_schematic::Node| n.kind == PinKind::PowerOut;
         let helps = |s: &crate::view::Support| matches!(s.kind, Kind::Capacitor | Kind::Resistor);
+        // A plug with named pins, or a mark that power comes in here.
+        let is_plug = |(_, item): &(usize, Item)| {
+            let Item::Pin { part, .. } = *item else { return false };
+            let part = &self.design.parts[part as usize];
+            part.value == "PWR_FLAG" || self.design.symbol(part).lib_id.starts_with("Connector")
+        };
         self.view.others[net] > 0
-            || self.nets.all.get(net).is_some_and(|n| n.nodes.iter().any(gives))
+            || self.nets.all.get(net).is_some_and(|n| n.nodes.iter().any(gives) || n.items.iter().any(is_plug))
             || self.view.supports.iter().any(|s| s.nets.contains(&net) && !helps(s))
     }
 
@@ -302,7 +308,8 @@ impl Drawer<'_> {
     /// a mistake. Only what this crate has drawn is taken away: a symbol, or a label with the name of the chip.
     fn rename(&mut self, net: usize, tip: &Tip, out: At, rail: &Rail) -> bool {
         let Tip::Power(_) = tip else { return false };
-        let sheet = self.design.parts[out.part].sheet;
+        // The output may be inside of a block; its symbol holds on every page.
+        let Some(&(sheet, _)) = self.nets.all[net].items.first() else { return false };
         let page = self.design.page(sheet);
         let chips: Vec<String> =
             self.view.chips.iter().filter(|c| c.pins.iter().any(|p| p.net == Some(net))).map(|c| format!("{}_", c.reference)).collect();
@@ -350,11 +357,18 @@ impl Drawer<'_> {
         }
         self.things.extend(nodes.into_iter().map(Thing::Erase));
         for (_, at, pin) in gone {
-            let shape = Shape { boxes: vec![tip_box(tip, at, UP)], anchors: vec![at], ..Shape::default() };
-            let room = self.rooms.get_mut(&sheet).filter(|r| r.cost(&shape).is_some());
+            // The symbol before stood there. A name that is a little wider, and touches a text beside it, is better
+            // than a chip without its supply.
+            let own = tip_box(tip, at, UP);
+            let slim = Rect { min: Pt { x: at.x - STEP, ..own.min }, max: Pt { x: at.x + STEP, ..own.max } };
+            let shape = |b: Rect| Shape { boxes: vec![b], anchors: vec![at], ..Shape::default() };
+            let room = self.rooms.get_mut(&sheet).and_then(|r| {
+                let shape = [own, slim].map(shape).into_iter().find(|s| r.cost(s).is_some())?;
+                Some((r, shape))
+            });
             let is_done = match (pin, room) {
                 (Some(pin), _) if pin.out != UP => !self.beside(vec![pin], tip, UP).is_empty(),
-                (_, Some(room)) => {
+                (_, Some((room, shape))) => {
                     room.take(&shape);
                     self.things.push(Thing::Tip { tip: tip.clone(), at, out: UP, ground: false });
                     true

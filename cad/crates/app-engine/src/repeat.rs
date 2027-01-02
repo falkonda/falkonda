@@ -1,5 +1,6 @@
 //! Patterns in a sketch: things repeated in rows or in a ring. The copies become lines of the drawing that is worked out, with numbers that
 //! say what they are a copy of. The drawing in the document does not hold them.
+use ecad_say::{Said, say};
 use app_doc::Values;
 use app_doc::steps::{Num, Repeat};
 use app_sketch::{Entity, EntityId, Piece, Point2, Shift, Sketch};
@@ -35,36 +36,36 @@ pub struct Copies { pub of: Repeat, pub many: usize, pub rows: usize, pub apart:
 pub struct Copy { pub no: u32, pub at: (u32, u32), pub to: Shift }
 
 impl Copies {
-    pub fn new(v: &Values, r: &Repeat) -> Result<Self, String> {
+    pub fn new(v: &Values, r: &Repeat) -> Result<Self, Said> {
         let n = |n: &Num| v.num(n);
-        let count = |x: &Num, one: &str| { let k = v.num(x)?; if k < 1.0 - 1e-9 || (k - k.round()).abs() > 1e-6 { Err(format!("{one} have to be a whole number, 1 or more")) } else { Ok(k.round().min(1e6) as usize) } };
-        let q = Self { many: count(&r.many, "The copies in a row")?, rows: if r.ring { 1 } else { count(&r.rows, "The rows")? }, apart: n(&r.apart)?, toward: n(&r.toward)?, gap: n(&r.gap)?, across: n(&r.across)?, over: n(&r.over)?, of: r.clone() };
-        if q.many * q.rows > COPIES { return Err(format!("A pattern has {COPIES} copies at most")); }
-        if r.id >= PATTERNS { return Err("There are too many patterns in this sketch".into()); }
-        if r.of.len() > THINGS { return Err(format!("A pattern repeats {THINGS} things at most")); }
-        if !r.ring && (q.many > 1 && q.apart == 0.0 || q.rows > 1 && q.gap == 0.0) { return Err("The copies need a distance".into()); }
-        if r.ring && q.over == 0.0 && q.many > 1 { return Err("The copies need an angle".into()); }
+        let count = |x: &Num, no: Said| { let k = v.num(x)?; if k < 1.0 - 1e-9 || (k - k.round()).abs() > 1e-6 { Err(no) } else { Ok(k.round().min(1e6) as usize) } };
+        let q = Self { many: count(&r.many, say!("The copies in a row have to be a whole number, 1 or more"))?, rows: if r.ring { 1 } else { count(&r.rows, say!("The rows have to be a whole number, 1 or more"))? }, apart: n(&r.apart)?, toward: n(&r.toward)?, gap: n(&r.gap)?, across: n(&r.across)?, over: n(&r.over)?, of: r.clone() };
+        if q.many * q.rows > COPIES { return Err(say!("A pattern has {COPIES} copies at most")); }
+        if r.id >= PATTERNS { return Err(say!("There are too many patterns in this sketch")); }
+        if r.of.len() > THINGS { return Err(say!("A pattern repeats {THINGS} things at most")); }
+        if !r.ring && (q.many > 1 && q.apart == 0.0 || q.rows > 1 && q.gap == 0.0) { return Err(say!("The copies need a distance")); }
+        if r.ring && q.over == 0.0 && q.many > 1 { return Err(say!("The copies need an angle")); }
         Ok(q)
     }
     /// All that makes it what it is, for the store.
     pub fn key(&self) -> String { format!("{self:?}") }
     /// The directions of the row and of the rows beside it.
-    pub fn ways(&self, sk: &Sketch) -> Result<[Vec2; 2], String> {
-        let base = match self.of.along { 0 => Vec2::new(1.0, 0.0), n => match sk.piece(EntityId::new(n)) { Some(Piece::Line { a, b }) if a.dist(b) > 1e-9 => (b - a) / a.dist(b), _ => return Err("The line that gives the direction is gone".into()) } };
+    pub fn ways(&self, sk: &Sketch) -> Result<[Vec2; 2], Said> {
+        let base = match self.of.along { 0 => Vec2::new(1.0, 0.0), n => match sk.piece(EntityId::new(n)) { Some(Piece::Line { a, b }) if a.dist(b) > 1e-9 => (b - a) / a.dist(b), _ => return Err(say!("The line that gives the direction is gone")) } };
         // quarters are exact
         let turn = |d: Vec2, w: f64| Shift { turn: w, ..Shift::default() }.at(d);
         let u = turn(base, self.toward);
         Ok([u, turn(u, self.across)])
     }
     /// The middle of the ring.
-    pub fn middle(&self, sk: &Sketch) -> Result<Point2, String> {
+    pub fn middle(&self, sk: &Sketch) -> Result<Point2, Said> {
         if self.of.on == 0 { return Ok(Point2::ZERO); }
-        match sk.entity(EntityId::new(self.of.on)) { Some(Entity::Dot { p }) => sk.point(p), Some(e) => e.centre().and_then(|c| sk.point(c)), None => None }.ok_or_else(|| "The middle of the ring is gone".into())
+        match sk.entity(EntityId::new(self.of.on)) { Some(Entity::Dot { p }) => sk.point(p), Some(e) => e.centre().and_then(|c| sk.point(c)), None => None }.ok_or_else(|| say!("The middle of the ring is gone"))
     }
     /// What is left of the things that are repeated.
     pub fn things(&self, sk: &Sketch) -> Vec<EntityId> { self.of.of.iter().filter(|n| **n != 0).map(|n| EntityId::new(*n)).filter(|e| sk.drawn(*e).is_some()).collect() }
     /// All copies, with those that are left out if `every`.
-    pub fn list(&self, sk: &Sketch, every: bool) -> Result<Vec<Copy>, String> {
+    pub fn list(&self, sk: &Sketch, every: bool) -> Result<Vec<Copy>, Said> {
         let mut out = vec![];
         let mut add = |i: usize, j: usize, to: Shift| if i + j > 0 && (every || !self.of.skip.contains(&(i as u32, j as u32))) { out.push(Copy { no: (j * self.many + i) as u32, at: (i as u32, j as u32), to }); };
         if self.of.ring {
@@ -95,7 +96,7 @@ pub fn hub(sk: &Sketch, l: &[EntityId]) -> Point2 {
 }
 
 /// The drawing with all copies in it.
-pub fn full(sk: &Sketch, all: &[Copies]) -> Result<Sketch, String> {
+pub fn full(sk: &Sketch, all: &[Copies]) -> Result<Sketch, Said> {
     let mut t = sk.clone();
     // their numbers have to grow
     let mut l: Vec<&Copies> = all.iter().collect();
@@ -103,7 +104,7 @@ pub fn full(sk: &Sketch, all: &[Copies]) -> Result<Sketch, String> {
     for r in l {
         let slots: Vec<EntityId> = r.of.of.iter().map(|n| EntityId::new(*n)).collect();
         let l = r.list(sk, false)?;
-        if l.len() * slots.len() > LINES { return Err(format!("These are more than {LINES} lines. Repeat the finished body instead")); }
+        if l.len() * slots.len() > LINES { return Err(say!("These are more than {LINES} lines. Repeat the finished body instead")); }
         for c in l { t.stamp(&slots, &c.to, |i| whole(r.of.id) | c.no << 10 | i as u32).map_err(|e| e.why)?; }
     }
     Ok(t)

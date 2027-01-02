@@ -1,0 +1,19 @@
+EXCEPTION FOR SAVED PAGES
+
+An additional permission under section 7 of the GNU General Public License, version 3.
+
+"The page program" is what Falkonda puts into a page for the browser so that it can show a design: the program built from the crates
+app-page, app-stage, app-joint, ecad-say and ecad-say-macro, with its script, its style and its frame. "A saved page" is a file with a
+design that Falkonda wrote with the page program in it, by its window or by its command.
+
+The copyright holders of the page program give you this permission in addition to the GNU General Public License, version 3 or any later
+version: you may copy, show, publish and pass on a saved page, as it was saved or with changes to what it shows and says, under terms of
+your choice. For that you need not add the text of the licence, nor its source, nor an offer of it.
+
+This permission holds only for the page program as a part of a saved page. Whoever takes it out of the page to build another program
+with it does so under the GNU General Public License. Falkonda itself, and the source of the page program, stay under that licence.
+
+A design was never part of the program. It belongs to whoever made it.
+
+If you change the page program, you may extend this exception to your version of it, but you need not. If you do not want to, remove this
+statement from your version.

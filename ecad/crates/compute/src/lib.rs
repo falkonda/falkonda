@@ -54,16 +54,22 @@ pub struct Compute {
 
 impl Compute {
     pub fn new(choice: Choice) -> Compute {
-        Compute::watched(choice, || {})
+        Compute::with(choice, || {}, || {})
     }
 
-    /// Calls `wake` when work has ended with a fault.
+    /// For work beside a window. It gives way to it where both want the same core, and `wake` is called when
+    /// work has ended with a fault.
     pub fn watched(choice: Choice, wake: impl Fn() + Send + Sync + 'static) -> Compute {
+        Compute::with(choice, wake, give_way)
+    }
+
+    fn with(choice: Choice, wake: impl Fn() + Send + Sync + 'static, begin: fn()) -> Compute {
         let faults = Arc::new(AtomicU32::new(0));
         let count = faults.clone();
         let pool = ThreadPoolBuilder::new()
             .num_threads(choice.cores_here())
             .thread_name(|i| format!("work {i}"))
+            .start_handler(move |_| begin())
             // Without one, rayon ends the whole program.
             .panic_handler(move |_| {
                 count.fetch_add(1, Relaxed);
@@ -76,6 +82,14 @@ impl Compute {
     pub fn take_faults(&self) -> u32 {
         self.faults.swap(0, Relaxed)
     }
+}
+
+/// This thread gets a core only if no other thread of the computer needs it more. Only Linux has a way to
+/// say that for one thread without unsafe code.
+fn give_way() {
+    #[cfg(target_os = "linux")]
+    // It works as well without, only less smoothly.
+    let _ = rustix::process::setpriority_process(None, 10);
 }
 
 /// Lets the window follow work that takes long, and stop it. Both sides hold on to the same one.

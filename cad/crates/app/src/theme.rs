@@ -32,12 +32,12 @@ pub static LIGHT: Theme = DAY;
 pub static DARK: Theme = NIGHT;
 static LIGHT_CLEAR: Theme = Theme {
     ink: rgb(0x07090b), ink2: rgb(0x22282e), ink3: rgb(0x384048), line: rgba(18, 24, 30, 0.64), line2: rgba(18, 24, 30, 0.5), hover: rgba(18, 24, 30, 0.1), press: rgba(18, 24, 30, 0.18),
-    blue: rgb(0x1f2ec8), blue_ink: rgb(0x1a27a6), blue_line: rgba(31, 46, 200, 0.9), orange: rgb(0xb83a08), orange_ink: rgb(0x802805), teal: rgb(0x065048), red: rgb(0x8a1919), amber: rgb(0x653d00), green: rgb(0x145129),
+    blue: rgb(0x1f2ec8), blue_ink: rgb(0x1a27a6), blue_line: rgba(31, 46, 200, 0.9), orange: rgb(0xaf3024), orange_ink: rgb(0x802805), teal: rgb(0x054e45), red: rgb(0x8c181a), amber: rgb(0x44250e), green: rgb(0x075127),
     ..DAY
 };
 static DARK_CLEAR: Theme = Theme {
     ink: rgb(0xffffff), ink2: rgb(0xe4e7ea), ink3: rgb(0xc9ced4), line: rgba(255, 255, 255, 0.56), line2: rgba(255, 255, 255, 0.43), hover: rgba(255, 255, 255, 0.13), press: rgba(255, 255, 255, 0.22),
-    blue: rgb(0x93a0ff), blue_ink: rgb(0xc3caff), blue_line: rgba(147, 160, 255, 0.92), orange: rgb(0xff945f), orange_ink: rgb(0xffb897), teal: rgb(0x6ddccd), red: rgb(0xffb7b4), amber: rgb(0xf6c777), green: rgb(0x8fe0aa),
+    blue: rgb(0x93a0ff), blue_ink: rgb(0xc3caff), blue_line: rgba(147, 160, 255, 0.92), orange: rgb(0xfd9561), orange_ink: rgb(0xffb897), teal: rgb(0x66e7d4), red: rgb(0xfeb6b0), amber: rgb(0xf0d282), green: rgb(0xaaf5b2),
     ..NIGHT
 };
 
@@ -46,12 +46,12 @@ const DAY: Theme = Theme {
     case: rgb(0xeaebeb), well: rgb(0xdfe1e2), field: rgb(0xffffff), float: rgb(0xfbfbfa), shelf: rgb(0xdee0e2),
     ink: rgb(0x15191d), ink2: rgb(0x434b53), ink3: rgb(0x5c646d), line: rgba(18, 24, 30, 0.13), line2: rgba(18, 24, 30, 0.075), hover: rgba(18, 24, 30, 0.06), press: rgba(18, 24, 30, 0.11),
     blue: rgb(0x2b3bdb), blue_ink: rgb(0x2433c4), blue_soft: rgb(0xdfe3fc), blue_line: rgba(43, 59, 219, 0.42),
-    orange: rgb(0xd9480f), orange_ink: rgb(0xb23909), orange_soft: rgb(0xfbe5da), teal: rgb(0x0a7066), teal_soft: rgb(0xd5efeb),
-    red: rgb(0xbd2727), red_soft: rgb(0xfae0df), amber: rgb(0x8f5600), amber_soft: rgb(0xf7e9cc), green: rgb(0x1d723b),
+    orange: rgb(0xd3491e), orange_ink: rgb(0xb23909), orange_soft: rgb(0xfbe5da), teal: rgb(0x0c5e51), teal_soft: rgb(0xd5efeb),
+    red: rgb(0x9d092e), red_soft: rgb(0xfae0df), amber: rgb(0x905608), amber_soft: rgb(0xf7e9cc), green: rgb(0x08542d),
     main: rgb(0x1a1f24), main_ink: rgb(0xffffff),
     shade: [rgba(18, 24, 30, 0.16), rgba(18, 24, 30, 0.07), rgba(18, 24, 30, 0.16)],
     halo: rgb(0xf4f4f3), halo_w: 4.0, stage: rgb(0xf4f4f3),
-    axis: [rgb(0xb4423c), rgb(0x3f7f46), rgb(0x3a62a8)],
+    axis: [rgb(0xaa2732), rgb(0x68926b), rgb(0x3d62a7)],
 };
 
 const NIGHT: Theme = Theme {
@@ -59,12 +59,12 @@ const NIGHT: Theme = Theme {
     case: rgb(0x27292c), well: rgb(0x1f2123), field: rgb(0x34373b), float: rgb(0x303337), shelf: rgb(0x36383c),
     ink: rgb(0xf0f1f3), ink2: rgb(0xc0c5cb), ink3: rgb(0xa4aab1), line: rgba(255, 255, 255, 0.14), line2: rgba(255, 255, 255, 0.075), hover: rgba(255, 255, 255, 0.07), press: rgba(255, 255, 255, 0.13),
     blue: rgb(0x6f80ff), blue_ink: rgb(0xa3aeff), blue_soft: rgb(0x353b68), blue_line: rgba(130, 145, 255, 0.5),
-    orange: rgb(0xf0743c), orange_ink: rgb(0xff9d70), orange_soft: rgb(0x54341f), teal: rgb(0x45bdae), teal_soft: rgb(0x1f4641),
-    red: rgb(0xf17f7b), red_soft: rgb(0x552c2b), amber: rgb(0xe3ac4e), amber_soft: rgb(0x4b3c1d), green: rgb(0x69c588),
+    orange: rgb(0xf46a29), orange_ink: rgb(0xff9d70), orange_soft: rgb(0x54341f), teal: rgb(0x3dbdb1), teal_soft: rgb(0x1f4641),
+    red: rgb(0xe9867f), red_soft: rgb(0x552c2b), amber: rgb(0xe0ae50), amber_soft: rgb(0x4b3c1d), green: rgb(0x23e2a5),
     main: rgb(0xeceef0), main_ink: rgb(0x17191c),
     shade: [rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.46)],
     halo: rgb(0x1b1e23), halo_w: 3.0, stage: rgb(0x50545a),
-    axis: [rgb(0xe0746c), rgb(0x76b67d), rgb(0x7da1e6)],
+    axis: [rgb(0xe1736d), rgb(0x78dba1), rgb(0x73a1e3)],
 };
 
 /// Corners: small things, buttons, cards.
@@ -126,6 +126,32 @@ mod tests {
             // whoever asks for clear lines can see every border
             if clear { for (g, low) in [("case", t.case), ("field", t.field), ("float", t.float)] { for (w, c) in [("line", t.line), ("line2", t.line2), ("blue_line", t.blue_line)] { let q = contrast(c, low); if q < 3.0 { bad.push(format!("{look}: {w} on {g} {q:.2}")); } } } }
         }
+        assert!(bad.is_empty(), "{} pairs are too close:\n{}", bad.len(), bad.join("\n"));
+    }
+
+    /// Colours that mean different things differ for people who see red, green or blue another way too. From about 10 on a thin line is told
+    /// without looking twice; where words have to be read on a light ground there is less room, and a sign stands beside the colour.
+    #[test]
+    fn colours_are_told_apart_by_all_eyes() {
+        use ecad_access::colour::least_apart;
+        let mut bad = vec![];
+        let mut all = |what: &str, l: &[(&str, Color)], least: f32| for (i, (a, x)) in l.iter().enumerate() { for (b, y) in &l[..i] { let (d, by) = least_apart(arr(*x), arr(*y)); if d < least { bad.push(format!("{what}: {a} and {b} {d:.1} {by:?}")); } } };
+        for (dark, clear) in [(false, false), (true, false), (false, true), (true, true)] {
+            let t = of(dark, clear);
+            let look = format!("dark {dark}, clear {clear}");
+            let least = if clear { 5.5 } else { 6.9 };
+            all(&look, &[("ink", t.ink), ("blue", t.blue), ("orange", t.orange), ("teal", t.teal), ("red", t.red)], least);
+            all(&look, &[("red", t.red), ("amber", t.amber), ("green", t.green)], least);
+            if clear { continue; }
+            all(&look, &[("x", t.axis[0]), ("y", t.axis[1]), ("z", t.axis[2])], 12.0);
+            let tools: Vec<_> = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"].into_iter().enumerate().map(|(i, n)| (n, crate::view::mill::hue(t, i))).collect();
+            all(&look, &tools, 10.0);
+            let q = crate::plate::inks(dark);
+            let names = crate::plate::Group::ALL.map(|g| g.name().english().to_string());
+            all(&look, &crate::plate::Group::ALL.iter().zip(&names).map(|(g, n)| (&n[..], q.of(*g))).collect::<Vec<_>>(), 9.0);
+        }
+        // a fifth of the scale of strength and heat is seen anywhere on it
+        for i in 20..=100 { for j in 0..=i - 20 { all("scale", &[("here", crate::view::trial::ramp(i as f32 / 100.0)), ("there", crate::view::trial::ramp(j as f32 / 100.0))], 11.0); } }
         assert!(bad.is_empty(), "{} pairs are too close:\n{}", bad.len(), bad.join("\n"));
     }
 }

@@ -1,0 +1,13 @@
+[package]
+name = "app-bear"
+description = "Shafts, rolling bearings, bolted joints and springs from load, speed and life: how big they have to be, and whether they hold."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+ecad-say = { workspace = true }

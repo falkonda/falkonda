@@ -3,10 +3,12 @@
 //! works. The measures and the rules come from the approved concept (`concept/js/boardview.js`).
 //!
 //! The case stands on height 0, its middle is the middle of the board. Millimetres.
+mod airs;
 mod check;
 mod diff;
 mod order;
 
+pub use airs::{Blower, FAN, FANS, Slit};
 pub use check::{Check, Fix, Level};
 pub use diff::{Change, Changes, changes, keep_numbers};
 pub use order::{Move, Order, along_now, order};
@@ -14,6 +16,7 @@ pub use order::{Move, Order, along_now, order};
 use app_doc::case::{Board, Case, Hold, Kind, Look, Mouth, Peg, Thing, Way};
 use app_doc::tables::{SCREWS, Screw};
 use app_doc::{Key, Values};
+use ecad_say::{Said, say};
 
 /// The least material that stays: in front of a plug, and between two openings before they become one.
 const WEB: f64 = 0.8;
@@ -34,13 +37,26 @@ const LONG: [f64; 16] = [4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0,
 const BUTTON: f64 = 4.0;
 const DRIVER: f64 = 3.6;
 /// The numbers with the range they may have.
-pub const RANGE: [(&str, f64, f64); 14] = [("gap", 0.2, 20.0), ("wall", 0.4, 10.0), ("floor", 0.4, 10.0), ("lid", 0.6, 10.0), ("below", 0.0, 50.0), ("above", 0.0, 80.0), ("corner", 0.5, 50.0), ("room", 0.0, 5.0), ("post", 3.0, 20.0), ("light", 0.5, 12.0), ("wide", 5.0, 1000.0), ("deep", 5.0, 1000.0), ("high", 3.0, 500.0), ("along", 0.0, 1000.0)];
-/// As the card of the case calls them, which may be closed when something does not fit.
-fn called(k: &str) -> &'static str {
+pub const RANGE: [(&str, f64, f64); 15] = [("fan", 20.0, 140.0), ("gap", 0.2, 20.0), ("wall", 0.4, 10.0), ("floor", 0.4, 10.0), ("lid", 0.6, 10.0), ("below", 0.0, 50.0), ("above", 0.0, 80.0), ("corner", 0.5, 50.0), ("room", 0.0, 5.0), ("post", 3.0, 20.0), ("light", 0.5, 12.0), ("wide", 5.0, 1000.0), ("deep", 5.0, 1000.0), ("high", 3.0, 500.0), ("along", 0.0, 1000.0)];
+/// A number is out of its range. Each is called as on the card of the case, which may be closed when something does not fit.
+fn outside(k: &str, lo: f64, hi: f64) -> Said {
+    let (lo, hi) = (say(lo), say(hi));
     match k {
-        "gap" => "The room around the board", "wall" => "The walls", "floor" => "The floor", "lid" => "The lid", "below" => "The room below the board", "above" => "The room over the tallest part",
-        "corner" => "The corners", "room" => "The room around the plugs", "post" => "The posts", "light" => "The holes over the lights", "wide" => "The width", "deep" => "The depth", "high" => "The height",
-        _ => "The place along the wall",
+        "gap" => say!("The room around the board can be {lo} to {hi} mm"),
+        "wall" => say!("The walls can be {lo} to {hi} mm"),
+        "floor" => say!("The floor can be {lo} to {hi} mm"),
+        "lid" => say!("The lid can be {lo} to {hi} mm"),
+        "below" => say!("The room below the board can be {lo} to {hi} mm"),
+        "above" => say!("The room over the tallest part can be {lo} to {hi} mm"),
+        "corner" => say!("The corners can be {lo} to {hi} mm"),
+        "room" => say!("The room around the plugs can be {lo} to {hi} mm"),
+        "post" => say!("The posts can be {lo} to {hi} mm"),
+        "light" => say!("The holes over the lights can be {lo} to {hi} mm"),
+        "fan" => say!("A fan can be {lo} to {hi} mm"),
+        "wide" => say!("The width can be {lo} to {hi} mm"),
+        "deep" => say!("The depth can be {lo} to {hi} mm"),
+        "high" => say!("The height can be {lo} to {hi} mm"),
+        _ => say!("The place along the wall can be {lo} to {hi} mm"),
     }
 }
 /// So high the walls stand over the board at least.
@@ -52,22 +68,23 @@ pub(crate) fn say(v: f64) -> String { app_doc::sums::number((v * 100.0).round() 
 
 /// The numbers of a case, worked out.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Set { pub gap: f64, pub wall: f64, pub floor: f64, pub lid: f64, pub below: f64, pub above: f64, pub corner: f64, pub room: f64, pub post: f64, pub light: f64, pub hold: Hold, pub lights: bool, pub pins: bool, pub drive: bool, pub own: Vec<(u32, Way, Option<f64>)>, /** The outside somebody wants: width, depth, height. */ pub size: [Option<f64>; 3], /** Plugs that have to be on another wall, or so far from the left end of theirs. */ pub at: Vec<(u32, Option<Look>, Option<f64>)> }
+pub struct Set { pub gap: f64, pub wall: f64, pub floor: f64, pub lid: f64, pub below: f64, pub above: f64, pub corner: f64, pub room: f64, pub post: f64, pub light: f64, pub hold: Hold, pub lights: bool, pub pins: bool, pub drive: bool, /** Sides with slits for air, and the one with a fan and how large that is. */ pub slits: Vec<Look>, pub fan: Option<(Look, f64)>, pub own: Vec<(u32, Way, Option<f64>)>, /** The outside somebody wants: width, depth, height. */ pub size: [Option<f64>; 3], /** Plugs that have to be on another wall, or so far from the left end of theirs. */ pub at: Vec<(u32, Option<Look>, Option<f64>)> }
 
 /// A number that cannot be used, why, and one that can.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Wrong { pub key: Key, pub why: String, pub works: Option<f64> }
+pub struct Wrong { pub key: Key, pub why: Said, pub works: Option<f64> }
 
 impl Set {
     pub fn of(c: &Case, v: &Values) -> Result<Set, Wrong> {
         let num = |k: &'static str, no: u32, n: &app_doc::Num| {
-            let x = v.num(n).map_err(|why| Wrong { key: Key(k, no), why, works: None })?;
+            let x = v.num(n).map_err(|why| Wrong { key: Key(k, no), why: why.into(), works: None })?;
             let (_, lo, hi) = RANGE.into_iter().find(|r| r.0 == k).unwrap_or((k, 0.0, 100.0));
-            if (lo - 1e-9..=hi + 1e-9).contains(&x) { Ok(x) } else { Err(Wrong { key: Key(k, no), why: format!("{} can be {} to {} mm", called(k), say(lo), say(hi)), works: Some(x.clamp(lo, hi)) }) }
+            if (lo - 1e-9..=hi + 1e-9).contains(&x) { Ok(x) } else { Err(Wrong { key: Key(k, no), why: outside(k, lo, hi), works: Some(x.clamp(lo, hi)) }) }
         };
         Ok(Set {
             gap: num("gap", 0, &c.gap)?, wall: num("wall", 0, &c.wall)?, floor: num("floor", 0, &c.floor)?, lid: num("lid", 0, &c.lid)?, below: num("below", 0, &c.below)?, above: num("above", 0, &c.above)?,
             corner: num("corner", 0, &c.corner)?, room: num("room", 0, &c.room)?, post: num("post", 0, &c.post)?, light: num("light", 0, &c.light)?, hold: c.hold.clone(), lights: c.lights, pins: c.pins, drive: c.drive,
+            slits: c.slits.clone(), fan: c.fan.map(|l| num("fan", 0, &c.fan_size).map(|d| (l, d))).transpose()?,
             own: c.own.iter().map(|o| Ok((o.no, o.way, o.room.as_ref().map(|r| num("room", o.no, r)).transpose()?))).collect::<Result<_, Wrong>>()?,
             size: [("wide", &c.wide), ("deep", &c.deep), ("high", &c.high)].map(|(k, n)| n.as_ref().map(|n| num(k, 0, n)).transpose()).into_iter().collect::<Result<Vec<_>, Wrong>>()?.try_into().unwrap_or([None; 3]),
             at: c.own.iter().filter(|o| o.wall.is_some() || o.along.is_some()).map(|o| Ok((o.no, o.wall, o.along.as_ref().map(|a| num("along", o.no, a)).transpose()?))).collect::<Result<_, Wrong>>()?,
@@ -127,7 +144,7 @@ pub enum Over { Plug, Light, Button, /** The screw with this number of a termina
 pub struct LidCut { pub no: u32, pub over: Over, pub at: Flat }
 /// What the board stands on, and what holds it down from above. Without a bore there is no screw.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Post { pub no: u32, pub id: String, pub x: f64, pub y: f64, pub r: f64, pub bore: f64, /** The one under the lid; none where parts leave no room for it. */ pub over: Option<f64> }
+pub struct Post { pub no: u32, pub id: Said, pub x: f64, pub y: f64, pub r: f64, pub bore: f64, /** The one under the lid; none where parts leave no room for it. */ pub over: Option<f64> }
 /// A printed button that reaches through the lid. The collar keeps it from falling out.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pin { pub no: u32, pub x: f64, pub y: f64, pub r: f64, pub low: f64, pub high: f64, pub collar: Option<(f64, f64, f64)> }
@@ -148,6 +165,7 @@ pub struct Fit {
     /// Where the holes in the posts end.
     pub low: f64,
     pub posts: Vec<Post>, pub screw: Option<Hold1>, pub wants: Vec<Want>, pub cuts: Vec<Cut>, pub lid: Vec<LidCut>, pub rails: Vec<Flat>, pub pins: Vec<Pin>,
+    pub slits: Vec<Slit>, pub fan: Option<Blower>,
     pub checks: Vec<Check>,
 }
 
@@ -189,12 +207,13 @@ impl Fit {
         let tall = b.things.iter().map(Thing::high).fold(0.0, f64::max);
         let rim = r3((top + RISE).max(top + tall + c.above));
         let out = r3(rim + c.lid);
-        let mut m = Fit { off, gaps, xi, yi, xo, yo, ri, ro, under, top, rim, out, low, posts: vec![], screw: None, wants: vec![], cuts: vec![], lid: vec![], rails: vec![], pins: vec![], checks: vec![] };
+        let mut m = Fit { off, gaps, xi, yi, xo, yo, ri, ro, under, top, rim, out, low, posts: vec![], screw: None, wants: vec![], cuts: vec![], lid: vec![], rails: vec![], pins: vec![], slits: vec![], fan: None, checks: vec![] };
         m.hold(b, c);
         for t in b.things.iter().filter(|t| t.kind != Kind::Part && c.opens(t)) { m.open(t, c); }
         m.keep_clear(b, c);
         m.join(c);
         m.rails(b);
+        m.airs(c);
         m.checks = check::all(b, c, &m);
         m
     }
@@ -210,13 +229,13 @@ impl Fit {
         let small = b.pegs.iter().filter(|p| used(p)).map(|p| p.d).fold(f64::INFINITY, f64::min);
         let screw = screw_for(small);
         let hole = screw.map_or((0.0, 0.0), |s| bore(s, &c.hold));
-        let mut at: Vec<(u32, String, f64, f64, bool)> = b.pegs.iter().filter(|p| used(p)).map(|p| (p.no, p.id.clone(), p.x, p.y, screw.is_some())).collect();
+        let mut at: Vec<(u32, Said, f64, f64, bool)> = b.pegs.iter().filter(|p| used(p)).map(|p| (p.no, Said::name(p.id.clone()), p.x, p.y, screw.is_some())).collect();
         // too few holes: the corners rest on something as well
         if at.len() < 3 {
             let (x, y, n) = (b.w / 2.0 - 1.8 - b.r * 0.3, b.d / 2.0 - 1.8 - b.r * 0.3, 0.3 * b.w.min(b.d));
             for (i, (u, v)) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].into_iter().enumerate() {
                 let (x, y) = (x * u + self.off[0], y * v + self.off[1]);
-                if !at.iter().any(|p| (p.2 - x).hypot(p.3 - y) < n) { at.push((9001 + i as u32, format!("corner {}", i + 1), x, y, false)); }
+                if !at.iter().any(|p| (p.2 - x).hypot(p.3 - y) < n) { at.push((9001 + i as u32, say!("corner {}", i + 1), x, y, false)); }
             }
         }
         for (no, id, x, y, screwed) in at {
@@ -402,7 +421,7 @@ pub fn start(board: Board) -> Case {
 pub fn put(c: &mut Case, k: Key, v: f64) {
     let v = app_doc::Num::from(r3(v));
     match k { Key("room", no) if no > 0 => { c.own_mut(no).room = Some(v); return; } Key("along", no) => { c.own_mut(no).along = Some(v); return; } Key("wide", _) => { c.wide = Some(v); return; } Key("deep", _) => { c.deep = Some(v); return; } Key("high", _) => { c.high = Some(v); return; } _ => {} }
-    let n = match k.0 { "gap" => &mut c.gap, "wall" => &mut c.wall, "floor" => &mut c.floor, "lid" => &mut c.lid, "below" => &mut c.below, "above" => &mut c.above, "corner" => &mut c.corner, "room" => &mut c.room, "post" => &mut c.post, "light" => &mut c.light, _ => return };
+    let n = match k.0 { "gap" => &mut c.gap, "wall" => &mut c.wall, "floor" => &mut c.floor, "lid" => &mut c.lid, "below" => &mut c.below, "above" => &mut c.above, "corner" => &mut c.corner, "room" => &mut c.room, "post" => &mut c.post, "light" => &mut c.light, "fan" => &mut c.fan_size, _ => return };
     *n = v;
 }
 

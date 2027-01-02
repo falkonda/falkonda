@@ -16,10 +16,12 @@ use ecad_geom::{Pt, Rect, pt, round};
 use ecad_library::Places;
 use ecad_render3d::glam::{Vec2, Vec3, vec2, vec3};
 use ecad_render3d::{Bent, Camera, Hit, Picker, Renderer, Show};
-use ecad_space::{Finder, Folded, Look, Place, Shelf, Space, usual_masks};
+use ecad_space::{Finder, Folded, Place, Shelf, Space, usual_masks};
 use std::collections::HashMap;
-use std::f32::consts::PI;
+use std::f32::consts::{FRAC_PI_2, PI};
 use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Weak};
 use wgpu::ErrorFilter;
 
 /// How far the view is turned and tilted when it opens.
@@ -75,6 +77,10 @@ pub struct InSpace {
     shelf: Option<Shelf>,
     /// The board has changed since `space` was made.
     stale: bool,
+    /// That of a large board is on its way from the background.
+    building: Option<Building>,
+    /// Somebody wants to see the board in 3D once it is there.
+    enters: bool,
     /// The camera has not seen this board yet.
     is_new: bool,
     board_is_new: bool,
@@ -93,6 +99,27 @@ pub struct InSpace {
     tops: HashMap<u32, Option<[Face; 2]>>,
     /// What the pointer met, and from where it was asked.
     met: Option<(Point, Camera, Option<Hit>)>,
+}
+
+/// What the picture is made of.
+struct Built {
+    space: Space,
+    finder: Finder,
+    folded: Option<Folded>,
+}
+
+impl Built {
+    fn new(board: &Board, mut finder: Finder) -> Built {
+        let space = Space::new(board, &mut finder);
+        let folded = Folded::new(board, &space);
+        Built { space, finder, folded }
+    }
+}
+
+struct Building {
+    /// It counts only for this state of the board.
+    from: Weak<Board>,
+    result: Receiver<Built>,
 }
 
 impl Default for InSpace {
@@ -114,6 +141,8 @@ impl Default for InSpace {
             finder: None,
             shelf: None,
             stale: true,
+            building: None,
+            enters: false,
             is_new: true,
             board_is_new: false,
             parts_are_new: false,
@@ -132,7 +161,7 @@ impl Default for InSpace {
 impl InSpace {
     /// Another board was opened, or files may have changed.
     pub(crate) fn forget(&mut self, is_other: bool) {
-        self.finder = None;
+        (self.finder, self.building) = (None, None);
         self.stale = true;
         self.is_new |= is_other;
     }
@@ -225,6 +254,11 @@ impl InSpace {
         self.motion != Motion::Still || (self.folding.is_some() && self.fold.is_moving())
     }
 
+    /// Whether the board is there, and not a state before the last change.
+    pub(crate) fn has_board(&self) -> bool {
+        self.space.is_some() && !self.stale
+    }
+
     /// Models that are still being read.
     pub fn waiting(&self) -> usize {
         self.shelf.as_ref().map_or(0, Shelf::waiting)
@@ -283,13 +317,19 @@ fn facing(camera: Camera, face: Vec3) -> Camera {
     Camera { turn: to.x.atan2(-to.y).rem_euclid(2.0 * PI), tilt: to.z.clamp(-1.0, 1.0).acos(), roll: 0.0, ..camera }
 }
 
-fn angled(is_behind: bool) -> Camera {
+fn angled(is_behind: bool, turns: u8) -> Camera {
     let camera = Camera { turn: ANGLE[0], tilt: ANGLE[1], ..Camera::default() };
-    if is_behind { camera.flipped() } else { camera }
+    turned(if is_behind { camera.flipped() } else { camera }, turns)
 }
 
-fn straight(is_behind: bool) -> Camera {
-    if is_behind { Camera::default().flipped() } else { Camera::default() }
+fn straight(is_behind: bool, turns: u8) -> Camera {
+    turned(if is_behind { Camera::default().flipped() } else { Camera::default() }, turns)
+}
+
+/// The board lies as in the flat view, by so many quarters to the right.
+fn turned(camera: Camera, turns: u8) -> Camera {
+    let by = f32::from(turns) * FRAC_PI_2;
+    Camera { turn: camera.turn + if camera.is_behind() { -by } else { by }, ..camera }
 }
 
 impl App {
@@ -351,13 +391,31 @@ impl App {
             // Only turned back halfway, or shown again after the schematic.
             return;
         }
+        // The flat board stays until there is something to see.
+        self.depth.enters = !std::mem::take(&mut self.depth.enters);
+        self.enter_when_there();
+    }
+
+    /// Goes to the board in 3D if that is wanted, once it is there.
+    fn enter_when_there(&mut self) {
+        if !self.depth.enters {
+            return;
+        }
+        if self.doc.is_none() || self.on_schematic() {
+            self.depth.enters = false;
+            return;
+        }
+        self.refresh_space();
+        if !self.depth.has_board() {
+            return;
+        }
+        self.depth.enters = false;
         self.depth.is_on = true;
         self.hover(None);
-        self.refresh_space();
         let is_behind = self.camera.flipped();
         let start = self.like_flat();
         self.depth.camera = start;
-        let whole = self.whole(angled(is_behind));
+        let whole = self.whole(angled(is_behind, self.camera.turns()));
         // Who looks at a detail goes on looking at it.
         let is_near = start.distance < 0.5 * whole.distance;
         if is_near {
@@ -370,7 +428,7 @@ impl App {
             let near = Camera { target, distance: start.distance, ..whole };
             self.depth.fly(near);
         } else {
-            self.fly_whole(angled(is_behind));
+            self.fly_whole(angled(is_behind, self.camera.turns()));
         }
     }
 
@@ -396,7 +454,7 @@ impl App {
     /// Where the camera stands to show just what the flat board shows.
     fn like_flat(&self) -> Camera {
         let is_behind = self.camera.flipped();
-        let mut out = straight(is_behind);
+        let mut out = straight(is_behind, self.camera.turns());
         let Some(space) = &self.depth.space else { return out };
         let [w, h] = self.camera.size();
         let [x, y] = self.camera.to_board([w / 2.0, h / 2.0]);
@@ -412,7 +470,7 @@ impl App {
     /// Straight above or below what is seen now.
     fn flat_view(&self) -> Camera {
         let now = self.depth.landed();
-        let usual = Camera { target: now.target, distance: now.distance, ..straight(now.is_behind()) };
+        let usual = Camera { target: now.target, distance: now.distance, ..straight(now.is_behind(), self.camera.turns()) };
         if !self.depth.bends() || self.depth.fold.now() == 0.0 {
             return usual;
         }
@@ -423,7 +481,7 @@ impl App {
         let hit = self.depth.picker().filter(|_| !is_whole);
         let ray = goal.ray((low + high) / 2.0, size);
         let Some(hit) = hit.and_then(|p| p.hit(&ray, self.depth.show.parts, self.depth.show.left_out)) else {
-            return self.whole(straight(now.is_behind()));
+            return self.whole(straight(now.is_behind(), self.camera.turns()));
         };
         let is_back = match hit {
             Hit::Board { is_back, .. } => is_back,
@@ -431,7 +489,7 @@ impl App {
         };
         let half = self.depth.space.as_ref().map_or(0.0, |s| s.body.thickness / 2.0);
         let target = hit.flat().extend(if is_back { -half } else { half });
-        let mut out = Camera { target, distance: hit.at().distance(ray.from).max(0.5), ..straight(is_back) };
+        let mut out = Camera { target, distance: hit.at().distance(ray.from).max(0.5), ..straight(is_back, self.camera.turns()) };
         out.pan((low + high - size) / 2.0, size);
         out
     }
@@ -445,9 +503,9 @@ impl App {
     pub(crate) fn look_from(&mut self, command: Command) {
         let is_behind = self.depth.goal().is_behind();
         let to = match command {
-            Command::Front => straight(false),
-            Command::Back => straight(true),
-            _ => angled(is_behind),
+            Command::Front => straight(false, self.camera.turns()),
+            Command::Back => straight(true, self.camera.turns()),
+            _ => angled(is_behind, self.camera.turns()),
         };
         self.fly_whole(to);
     }
@@ -591,8 +649,8 @@ impl App {
         }
         let level = |turn: f32| Camera { turn: turn.rem_euclid(2.0 * PI), tilt: PI / 2.0, ..Camera::default() };
         self.fly_whole(match side {
-            Seen::All | Seen::Top => straight(false),
-            Seen::Corner => angled(false),
+            Seen::All | Seen::Top => straight(false, self.camera.turns()),
+            Seen::Corner => angled(false, self.camera.turns()),
             Seen::Front => level(0.0),
             Seen::Left => level(-PI / 2.0),
             Seen::Right => level(PI / 2.0),
@@ -613,7 +671,7 @@ impl App {
             self.depth.change();
         }
         if !self.in_space() {
-            return;
+            return self.enter_when_there();
         }
         self.refresh_space();
         let size = self.window_size();
@@ -661,12 +719,36 @@ impl App {
         }
         let Some(shelf) = &mut s.shelf else { return };
         shelf.compute = self.compute.clone();
-        if std::mem::take(&mut s.stale) || s.space.is_none() {
-            let finder = s.finder.get_or_insert_with(|| {
-                let folder = doc.path.parent().map(PathBuf::from).unwrap_or_default();
-                Finder::new(Places::of_user(&folder))
-            });
-            let new = Space::new(&doc.board, finder);
+        let is_same = |b: &Building| std::ptr::eq(b.from.as_ptr(), Arc::as_ptr(&doc.board));
+        let mut built = None;
+        if s.stale || s.space.is_none() {
+            // It reads the lists of libraries, which takes long the first time.
+            let folder = doc.path.parent().map(PathBuf::from).unwrap_or_default();
+            let finder = move |known: Option<Finder>| known.unwrap_or_else(|| Finder::new(Places::of_user(&folder)));
+            match s.building.as_ref().filter(|b| is_same(b)).map(|b| b.result.try_recv()) {
+                Some(Ok(there)) => built = Some(there),
+                Some(Err(TryRecvError::Empty)) => {}
+                None if doc.is_large() => {
+                    let (board, wake, known) = (doc.board.clone(), self.wake.clone(), s.finder.take());
+                    let from = Arc::downgrade(&board);
+                    let (send, result) = channel();
+                    std::thread::spawn(move || {
+                        let there = Built::new(&board, finder(known));
+                        // Whoever changes the board next need not copy it.
+                        drop(board);
+                        if send.send(there).is_ok() {
+                            wake();
+                        }
+                    });
+                    s.building = Some(Building { from, result });
+                }
+                None | Some(Err(TryRecvError::Disconnected)) => {
+                    built = Some(Built::new(&doc.board, finder(s.finder.take())));
+                }
+            }
+        }
+        if let Some(Built { space: new, finder, folded }) = built {
+            (s.finder, s.building, s.stale) = (Some(finder), None, false);
             shelf.fetch(&doc.board, &new);
             if let Some(old) = &s.space {
                 // The middle of the board may be somewhere else now.
@@ -674,16 +756,20 @@ impl App {
                 s.camera.target += vec3(x, y, 0.0);
             }
             s.in_the_way = None;
-            s.folding = Folded::new(&doc.board, &new).map(|f| Folding::new(f, &new, s.fold.now()));
-            s.space = Some(new);
+            s.folding = folded.map(|f| Folding::new(f, &new, s.fold.now()));
+            crate::coming::let_go(s.space.replace(new));
             (s.board_is_new, s.parts_are_new, s.met) = (true, true, None);
+        }
+        // The first one is not there yet.
+        if s.space.is_none() {
+            return;
         }
         let has_come = shelf.update();
         if has_come {
             (s.parts_are_new, s.met, s.in_the_way) = (true, None, None);
         }
         if std::mem::take(&mut s.is_new) {
-            let whole = self.whole(angled(false));
+            let whole = self.whole(angled(false, self.camera.turns()));
             self.depth.framed = Some((whole, self.free_room()));
             self.depth.framed_fold = self.depth.fold.goal();
             (self.depth.camera, self.depth.motion) = (whole, Motion::Still);
@@ -759,7 +845,7 @@ impl App {
             Some(Button::Middle | Button::Right) => self.drag = Some(Drag::Pan { last: p }),
             Some(Button::Left) if self.space => self.drag = Some(Drag::Pan { last: p }),
             Some(Button::Left) => self.drag = Some(Drag::Press { start: p }),
-            None => {}
+            _ => {}
         }
         if let Some(Drag::Press { start }) = self.drag
             && (p[0] - start[0]).hypot(p[1] - start[1]) > steady
@@ -924,7 +1010,7 @@ impl App {
         let [w, h] = self.camera.size().map(|v| v as u32);
         let mut encoder = stage.device().create_command_encoder(&Default::default());
         let more = renderer.draw(&mut encoder, &s.camera, (w, h), &show);
-        stage.queue().submit([encoder.finish()]);
+        stage.give(encoder);
         s.waits = !rests;
         Some((renderer.picture()?.clone(), more || s.is_moving()))
     }
@@ -995,7 +1081,7 @@ impl App {
             self.fold_row(rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0));
             rest.cut_top(8.0);
         }
-        let look = self.doc.as_ref().map(|d| Look::new(&d.board));
+        let look = self.doc.as_ref().map(|d| crate::known::known(&d.board).look);
         let painted =
             look.filter(|l| l.has_mask != [false; 2]).map(|l| l.mask[usize::from(!l.has_mask[0])]);
         let mut paint = None;

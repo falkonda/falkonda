@@ -1,5 +1,6 @@
-//! Puts a drawing from a file into the open sketch: DXF and SVG. It lies there in blue until it is kept, can be pulled to its place, and its
+//! Puts a drawing from a file into the open sketch: DXF, DWG and SVG. It lies there in blue until it is kept, can be pulled to its place, and its
 //! size, turn and layers are chosen beside it. Reading and cleaning is done by the crate `app-bring`.
+use ecad_say::{Said, say};
 use super::Session;
 use super::flat::Flat;
 use super::panel::small_para;
@@ -28,7 +29,7 @@ impl Trace {
     pub fn new(grey: Grey, way: [Vec2; 2], at: Vec2) -> Self { let below = Some(grey.border()); let mut t = Self { grey: Arc::new(grey), how: Dark { below, ..Dark::default() }, spots: false, way, at }; t.sweep(); t }
     /// What is a spot depends on how many points the picture has.
     fn sweep(&mut self) { self.how.least = if self.spots { 6.0 } else { ((self.grey.w * self.grey.h) as f64 * 3e-5).max(20.0) }; }
-    pub fn lines(&self) -> Result<Drawing, String> { outlines(&self.grey, &self.how) }
+    pub fn lines(&self) -> Result<Drawing, Said> { outlines(&self.grey, &self.how).map_err(Said::from) }
     /// Exactly over the picture.
     fn over(&self, d: &Drawing) -> Way {
         let ([x, y], m) = (self.way, Vec2::new(self.grey.w as f64, self.grey.h as f64) * 0.5);
@@ -37,7 +38,7 @@ impl Trace {
 }
 
 #[derive(Default)]
-pub struct Bring { sheet: Option<Sheet>, way: Option<Way>, /** What it looks like in the sketch. */ seen: Option<Sketch>, put: Put, /** Closed shapes in it, if it is not too much to count. */ shapes: Option<usize>, why: Option<String>, /** While it is pulled: what was taken hold of, and how far it went. */ hold: Option<(Point2, bool)>, by: Vec2 }
+pub struct Bring { sheet: Option<Sheet>, way: Option<Way>, /** What it looks like in the sketch. */ seen: Option<Sketch>, put: Put, /** Closed shapes in it, if it is not too much to count. */ shapes: Option<usize>, why: Option<Said>, /** While it is pulled: what was taken hold of, and how far it went. */ hold: Option<(Point2, bool)>, by: Vec2 }
 
 /// The numbers beside it.
 const WIDE: &str = "sk bring wide";
@@ -60,7 +61,7 @@ impl Bring {
     #[cfg(test)]
     pub fn put(&self) -> Option<&Way> { self.way.as_ref() }
     pub fn seen(&self) -> Option<(&Sketch, Vec2)> { Some((self.seen.as_ref()?, self.by)) }
-    pub fn how(&self) -> &'static str { if self.sheet.is_none() { "**Choose** a DXF or SVG file, or drop one on the window" } else if self.seen.is_none() { "**Choose** another unit or another layer" } else { "**Pull** the drawing to its place, **Enter** puts it in" } }
+    pub fn how(&self) -> Said { if self.sheet.is_none() { say!("**Choose** a DXF, DWG or SVG file, or drop one on the window") } else if self.seen.is_none() { say!("**Choose** another unit or another layer") } else { say!("**Pull** the drawing to its place, **Enter** puts it in") } }
     pub fn begin(&mut self, a: &mut App) {
         match a.sheet_in.take() { Some(s) => { self.take(s); a.sketch_wants_fit(); } None => if self.sheet.is_none() { a.drawing_dialog(); } }
     }
@@ -73,7 +74,7 @@ impl Bring {
         // the rules come when it is kept: they change nothing that can be seen
         match s.d.put(&mut t, &Way { rules: false, ..w.clone() }) {
             Ok(p) => { self.shapes = (p.ents.len() <= COUNTED).then(|| t.regions().list.len()); (self.put, self.seen, self.why) = (p, Some(t), None); }
-            Err(e) => (self.seen, self.shapes, self.why) = (None, None, Some(e)),
+            Err(e) => (self.seen, self.shapes, self.why) = (None, None, Some(Said::from(e))),
         }
     }
     fn size(&self) -> Option<Vec2> { let (a, b) = self.sheet.as_ref()?.d.bounds(&self.way.as_ref()?.on)?; Some(b - a) }
@@ -104,7 +105,7 @@ impl Bring {
                 self.seen = None;
                 a.commit(t, true);
                 let n = a.session().map_or(0, |s| s.know.regions.list.len());
-                a.tell(&format!("{} put in. {}", count(p.ents.len(), "line", "lines"), match n { 0 => "Nothing in it is closed yet.".to_string(), 1 => "One closed shape can be pulled up.".into(), n => format!("{n} closed shapes can be pulled up.") }), App::undo_act());
+                a.tell(say!("{n} line put in.|{n} lines put in.", n = p.ents.len()).then(match n { 0 => say!("Nothing in it is closed yet."), 1 => say!("One closed shape can be pulled up."), n => say!("{n} closed shapes can be pulled up.") }, " "), App::undo_act());
                 true
             }
         }
@@ -133,15 +134,15 @@ impl App {
     pub fn bring_info(&self, k: &str) -> Option<Info> {
         let b = self.session()?.bring()?;
         let (w, s) = (b.way.as_ref()?, b.size()?);
-        let i = |value: f64, kind, min, max, name: &str| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        let i = |value: f64, kind, min, max, name: Said| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
         let far = app_doc::app_sketch::FAR;
         match k {
-            WIDE => i(s.x * w.scale, Kind::Length, 1e-3, far, "Width"),
-            HIGH => i(s.y * w.scale, Kind::Length, 1e-3, far, "Height"),
-            TURN => i(w.turn, Kind::Angle, -360.0, 360.0, "Turned by"),
-            LEFT => i(w.off.x + b.by.x, Kind::Length, -far, far, "To the right"),
-            UP => i(w.off.y + b.by.y, Kind::Length, -far, far, "Up"),
-            BORDER => i((f64::from(b.sheet.as_ref()?.trace.as_ref()?.how.below?) / 2.55).round(), Kind::Count, 1.0, 100.0, "Border"),
+            WIDE => i(s.x * w.scale, Kind::Length, 1e-3, far, say!("Width")),
+            HIGH => i(s.y * w.scale, Kind::Length, 1e-3, far, say!("Height")),
+            TURN => i(w.turn, Kind::Angle, -360.0, 360.0, say!("Turned by")),
+            LEFT => i(w.off.x + b.by.x, Kind::Length, -far, far, say!("To the right")),
+            UP => i(w.off.y + b.by.y, Kind::Length, -far, far, say!("Up")),
+            BORDER => i((f64::from(b.sheet.as_ref()?.trace.as_ref()?.how.below?) / 2.55).round(), Kind::Count, 1.0, 100.0, say!("Border")),
             _ => None,
         }
     }
@@ -165,10 +166,10 @@ impl App {
     pub fn bring_drawing(&mut self, p: PathBuf) {
         let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
         let Some(kind) = p.extension().and_then(|e| File::of(&e.to_string_lossy())) else { return };
-        let hold = self.long(format!("Reading {name}"));
+        let hold = self.long(say!("Reading {name}"));
         self.worker.later(move |_| {
-            let r = std::fs::read(&p).map_err(|e| e.to_string()).and_then(|b| app_bring::read(kind, &b));
-            move |a: &mut App| { drop(hold); match r { Ok(d) => a.take_sheet(Sheet { name, d: Arc::new(d), trace: None }), Err(e) => a.tell(&format!("{name} cannot be used: {e}"), None) } }
+            let r = std::fs::read(&p).map_err(|e| Said::from(e.to_string())).and_then(|b| app_bring::read(kind, &b));
+            move |a: &mut App| { drop(hold); match r { Ok(d) => a.take_sheet(Sheet { name, d: Arc::new(d), trace: None }), Err(e) => a.tell(&say!("{name} cannot be used: {e}"), None) } }
         });
     }
     pub fn take_sheet(&mut self, s: Sheet) {
@@ -179,7 +180,7 @@ impl App {
             if self.work().is_some_and(|w| w.part.steps.is_empty() && w.sel.is_empty()) { self.new_sketch(On::Top); }
         }
         self.draw_with("bring");
-        if self.session().is_none() && self.sheet_in.is_some() { self.tell("Click the face or the plane that the drawing should lie on", None); }
+        if self.session().is_none() && self.sheet_in.is_some() { self.tell(say!("Click the face or the plane that the drawing should lie on"), None); }
     }
 }
 
@@ -187,77 +188,77 @@ impl App {
 
 pub fn card(v: &mut V<'_>, b: &Bring) -> Vec<El> {
     let (a, t) = (v.a, v.t);
-    let top = row().min_h(44.0).pads(6.0, 10.0, 4.0, 16.0).kid(line("Import", size(20.0).weight(600), t.ink).grow(1.0)).kid(ib(t, "close", false, act(|a| a.pencil(None))).id("sk close").tip("Leave it out", "Esc", ""));
-    let choose = |name: &str, look| btn(t, Some("import"), name, look, act(|a| a.drawing_dialog())).id("bring choose");
+    let top = row().min_h(44.0).pads(6.0, 10.0, 4.0, 16.0).kid(line(say!("Import"), size(20.0).weight(600), t.ink).grow(1.0)).kid(ib(t, "close", false, act(|a| a.pencil(None))).id("sk close").tip(say!("Leave it out"), "Esc", ""));
+    let choose = |name: Said, look| btn(t, Some("import"), name, look, act(|a| a.drawing_dialog())).id("bring choose");
     let (Some(s), Some(w)) = (&b.sheet, &b.way) else {
         // pictures on this plane can be traced right here
-        let near: Vec<El> = v.a.work().and_then(|w| Some(w.images_on(&w.sketch.as_ref()?.frame).into_iter().filter_map(|(id, _)| Some((id, w.part.step(id)?.name.clone()))).collect::<Vec<_>>())).unwrap_or_default().into_iter().map(|(id, n)| row().kid(btn(t, Some("image"), &format!("Trace {n}"), Look::Plain, act(move |a| a.trace_image(id))).id(("bring trace", id)))).collect();
-        return vec![top, section(t, true).gap(10.0).kid(para("A drawing from a DXF or SVG file becomes part of this sketch, with exact lines, arcs and curves.", body(), t.ink2)).kid(row().kid(choose("Choose a file", Look::Main))).kid(small_para(t, "Or drop the file on the window.")).kids(near)];
+        let near: Vec<El> = v.a.work().and_then(|w| Some(w.images_on(&w.sketch.as_ref()?.frame).into_iter().filter_map(|(id, _)| Some((id, w.part.step(id)?.name.clone()))).collect::<Vec<_>>())).unwrap_or_default().into_iter().map(|(id, n)| row().kid(btn(t, Some("image"), &say!("Trace {n}"), Look::Plain, act(move |a| a.trace_image(id))).id(("bring trace", id)))).collect();
+        return vec![top, section(t, true).gap(10.0).kid(para(say!("A drawing from a DXF, DWG or SVG file becomes part of this sketch, with exact lines, arcs and curves."), body(), t.ink2)).kid(row().kid(choose(say!("Choose a file"), Look::Main))).kid(small_para(t, say!("Or drop the file on the window."))).kids(near)];
     };
     let mut out = vec![top];
-    let mut e = vec![row().gap(8.0).kid(line(s.name.clone(), mid(), t.ink).grow(1.0)).kid(choose("Another", Look::Plain))];
+    let mut e = vec![row().gap(8.0).kid(line(ecad_say::Name(&s.name), mid(), t.ink).grow(1.0)).kid(choose(say!("Another"), Look::Plain))];
     if let Some(y) = &b.why { e.push(note(t, Mood::Bad, y, vec![]).margin(8.0, 0.0, 0.0, 0.0)); }
-    else { let mut l = count(b.put.ents.len(), "line", "lines"); if let Some(n) = b.shapes { l += &format!(", {}", count(n, "closed shape", "closed shapes")); } e.push(small_para(t, l)); }
+    else { let mut l = say!("{n} line|{n} lines", n = b.put.ents.len()); if let Some(n) = b.shapes { l = l.then(say!("{n} closed shape|{n} closed shapes"), ", "); } e.push(small_para(t, l)); }
     if let Some(q) = &s.trace { out.push(section(t, true).kids(e)); out.push(traced(v, q, w)); return out; }
     // how large
     let own = UNITS.iter().position(|u| (u.1 / w.scale - 1.0).abs() < 1e-9);
-    e.push(label(t, "One unit of the file is"));
-    e.push(seg(t, "bring unit", true, UNITS.iter().enumerate().map(|(i, u)| { let k = u.1; (None, u.0.to_string(), own == Some(i), act(move |a: &mut App| a.bring_fit(|w, _| w.scale = k))) }).collect()));
-    let from = match (s.d.unit, own) { (Some(u), _) if (u / w.scale - 1.0).abs() < 1e-9 => "As the file says.", (Some(_), _) => "The file says something else.", (None, _) if s.d.inches => "The file does not say it, but it was probably drawn in inches.", _ => "The file does not say it. Look at the width." };
+    e.push(label(t, say!("One unit of the file is")));
+    e.push(seg(t, "bring unit", true, UNITS.iter().enumerate().map(|(i, u)| { let k = u.1; (None, Said::same(u.0), own == Some(i), act(move |a: &mut App| a.bring_fit(|w, _| w.scale = k))) }).collect()));
+    let from = match (s.d.unit, own) { (Some(u), _) if (u / w.scale - 1.0).abs() < 1e-9 => say!("As the file says."), (Some(_), _) => say!("The file says something else."), (None, _) if s.d.inches => say!("The file does not say it, but it was probably drawn in inches."), _ => say!("The file does not say it. Look at the width.") };
     e.push(small_para(t, from).margin(4.0, 0.0, 4.0, 0.0));
-    let num = |n: &str, k: &'static str| kv(t, n, a.num(N::Own(k), "right", How::Plain));
-    e.push(num("Width", WIDE));
-    e.push(num("Height", HIGH));
+    let num = |n: Said, k: &'static str| kv(t, n, a.num(N::Own(k), "right", How::Plain));
+    e.push(num(say!("Width"), WIDE));
+    e.push(num(say!("Height"), HIGH));
     out.push(section(t, true).kids(e));
     // where
-    let mut e = vec![label(t, "At the origin lies").margin(4.0, 0.0, 5.0, 0.0)];
+    let mut e = vec![label(t, say!("At the origin lies")).margin(4.0, 0.0, 5.0, 0.0)];
     let at = |c: Corner| act(move |a: &mut App| a.bring_fit(|w, _| { w.at = c; w.off = Vec2::ZERO; }));
-    e.push(seg_words(t, "bring at", vec![(None, "Its middle".into(), w.at == Corner::Middle, at(Corner::Middle)), (None, "Its corner".into(), w.at == Corner::Low, at(Corner::Low)), (None, "As in the file".into(), w.at == Corner::File, at(Corner::File))]));
-    e.push(num("To the right", LEFT).margin(6.0, 0.0, 0.0, 0.0));
-    e.push(num("Up", UP));
-    e.push(num("Turned by", TURN));
-    e.push(switch(t, "Mirrored", w.flip, act(|a| a.bring_do(|w, _| w.flip = !w.flip))));
+    e.push(seg_words(t, "bring at", vec![(None, say!("Its middle"), w.at == Corner::Middle, at(Corner::Middle)), (None, say!("Its corner"), w.at == Corner::Low, at(Corner::Low)), (None, say!("As in the file"), w.at == Corner::File, at(Corner::File))]));
+    e.push(num(say!("To the right"), LEFT).margin(6.0, 0.0, 0.0, 0.0));
+    e.push(num(say!("Up"), UP));
+    e.push(num(say!("Turned by"), TURN));
+    e.push(switch(t, say!("Mirrored"), w.flip, act(|a| a.bring_do(|w, _| w.flip = !w.flip))));
     out.push(section(t, false).kids(e));
     // layers
     if s.d.layers.len() > 1 {
         let any = w.on.iter().any(|o| *o);
-        let all = link(t, if any { "None" } else { "All" }, act(move |a| a.bring_do(|w, _| w.on.fill(!any))));
-        out.push(section(t, false).kid(head(t, "Layers").kid(all)).kids(s.d.layers.iter().enumerate().map(|(i, l)| {
+        let all = link(t, if any { say!("None") } else { say!("All") }, act(move |a| a.bring_do(|w, _| w.on.fill(!any))));
+        out.push(section(t, false).kid(head(t, say!("Layers")).kid(all)).kids(s.d.layers.iter().enumerate().map(|(i, l)| {
             let on = w.on.get(i).copied().unwrap_or(true);
             row().id(("bring layer", i)).min_h(30.0).gap(10.0).cursor(app_ui::el::Cursor::Hand).click(act(move |a: &mut App| a.bring_do(|w, _| if let Some(o) = w.on.get_mut(i) { *o = !*o; })))
-                .kid(line(l.name.clone(), body(), if on { t.ink } else { t.ink3 }).grow(1.0)).kid(text_small(t, l.count)).kid(knob(t, on))
+                .kid(line(&l.name, body(), if on { t.ink } else { t.ink3 }).grow(1.0)).kid(text_small(t, l.count)).kid(knob(t, on))
         })));
     }
     // how it is taken over
-    let mut e = vec![switch(t, "Keep level, upright and smooth", w.rules, act(|a| a.bring_do(|w, _| w.rules = !w.rules)))];
-    if s.d.has_rows() { e.push(switch(t, "Curves from short lines", w.smooth, act(|a| a.bring_do(|w, _| w.smooth = !w.smooth)))); }
-    if s.d.lines.iter().any(|l| l.help) { e.push(switch(t, "Dashed lines only guide", w.help, act(|a| a.bring_do(|w, _| w.help = !w.help)))); }
+    let mut e = vec![switch(t, say!("Keep level, upright and smooth"), w.rules, act(|a| a.bring_do(|w, _| w.rules = !w.rules)))];
+    if s.d.has_rows() { e.push(switch(t, say!("Curves from short lines"), w.smooth, act(|a| a.bring_do(|w, _| w.smooth = !w.smooth)))); }
+    if s.d.lines.iter().any(|l| l.help) { e.push(switch(t, say!("Dashed lines only guide"), w.help, act(|a| a.bring_do(|w, _| w.help = !w.help)))); }
     let mut said = vec![];
-    if b.put.doubles > 0 { said.push(if b.put.doubles == 1 { "One line lay there twice and comes once.".to_string() } else { format!("{} lines lay there twice and come once.", b.put.doubles) }); }
-    if b.put.tiny > 0 { said.push(if b.put.tiny == 1 { "One line was too short to see.".to_string() } else { format!("{} lines were too short to see.", b.put.tiny) }); }
-    if b.put.lost > 0 { said.push(format!("{} could not be taken over.", count(b.put.lost, "line", "lines"))); }
+    if b.put.doubles > 0 { said.push(if b.put.doubles == 1 { say!("One line lay there twice and comes once.") } else { say!("{} lines lay there twice and come once.", b.put.doubles) }); }
+    if b.put.tiny > 0 { said.push(if b.put.tiny == 1 { say!("One line was too short to see.") } else { say!("{} lines were too short to see.", b.put.tiny) }); }
+    if b.put.lost > 0 { said.push(say!("{n} line could not be taken over.|{n} lines could not be taken over.", n = b.put.lost)); }
     said.extend(s.d.notes.iter().cloned());
-    if !said.is_empty() { e.push(small_para(t, said.join(" ")).margin(6.0, 0.0, 0.0, 0.0)); }
+    if !said.is_empty() { e.push(small_para(t, Said::join(said, " ")).margin(6.0, 0.0, 0.0, 0.0)); }
     out.push(section(t, false).kids(e));
     out
 }
 /// What is chosen for outlines in a picture. Where they lie is not: that is where the picture lies.
 fn traced(v: &V<'_>, q: &Trace, w: &Way) -> El {
     let t = v.t;
-    let kind = |n: &str, on: bool, f: fn(&mut Trace)| (None, n.to_string(), on, act(move |a: &mut App| a.trace_do(f)));
-    section(t, false).kid(label(t, "The shape is what is"))
-        .kid(seg(t, "trace bright", true, vec![kind("Dark", !q.how.bright, |t| t.how.bright = false), kind("Bright", q.how.bright, |t| t.how.bright = true)]))
-        .kid(kv(t, "Border between them, %", v.a.num(N::Own(BORDER), "right", How::Plain)).margin(6.0, 0.0, 0.0, 0.0))
-        .kid(label(t, "The lines are"))
-        .kid(seg(t, "trace calm", true, vec![kind("Exact", q.how.calm < 0.8, |t| t.how.calm = 0.6), kind("Usual", (0.8..1.5).contains(&q.how.calm), |t| t.how.calm = 1.0), kind("Calm", q.how.calm >= 1.5, |t| t.how.calm = 2.0)]))
-        .kid(switch(t, "Small spots too", q.spots, act(|a| a.trace_do(|t| t.spots = !t.spots))).margin(6.0, 0.0, 0.0, 0.0))
-        .kid(switch(t, "Keep level, upright and smooth", w.rules, act(|a| a.bring_do(|w, _| w.rules = !w.rules))))
-        .kid(small_para(t, "Pictures bend at their edges, so check the sizes that count.").margin(6.0, 0.0, 0.0, 0.0))
+    let kind = |n: Said, on: bool, f: fn(&mut Trace)| (None, n, on, act(move |a: &mut App| a.trace_do(f)));
+    section(t, false).kid(label(t, say!("The shape is what is")))
+        .kid(seg(t, "trace bright", true, vec![kind(say!("Dark"), !q.how.bright, |t| t.how.bright = false), kind(say!("Bright"), q.how.bright, |t| t.how.bright = true)]))
+        .kid(kv(t, say!("Border between them, %"), v.a.num(N::Own(BORDER), "right", How::Plain)).margin(6.0, 0.0, 0.0, 0.0))
+        .kid(label(t, say!("The lines are")))
+        .kid(seg(t, "trace calm", true, vec![kind(say!("Exact"), q.how.calm < 0.8, |t| t.how.calm = 0.6), kind(say!("Usual"), (0.8..1.5).contains(&q.how.calm), |t| t.how.calm = 1.0), kind(say!("Calm"), q.how.calm >= 1.5, |t| t.how.calm = 2.0)]))
+        .kid(switch(t, say!("Small spots too"), q.spots, act(|a| a.trace_do(|t| t.spots = !t.spots))).margin(6.0, 0.0, 0.0, 0.0))
+        .kid(switch(t, say!("Keep level, upright and smooth"), w.rules, act(|a| a.bring_do(|w, _| w.rules = !w.rules))))
+        .kid(small_para(t, say!("Pictures bend at their edges, so check the sizes that count.")).margin(6.0, 0.0, 0.0, 0.0))
 }
 fn text_small(t: T, n: usize) -> El { app_ui::el::text(n.to_string(), small()).ink(t.ink3) }
 
 pub fn foot(t: T, s: &Session) -> Option<El> {
     let b = s.bring()?;
     b.sheet.as_ref()?;
-    Some(row().kid(off(btn(t, None, "Put it in", Look::Main, act(|a| a.tool_enter())).id("bring keep").tip("Put it in", "Enter", ""), b.seen.is_none()).grow(1.0)).kid(btn(t, None, "Cancel", Look::Plain, act(|a| a.pencil(None))).id("bring leave").tip("Leave it out", "Esc", "")))
+    Some(row().kid(off(btn(t, None, say!("Put it in"), Look::Main, act(|a| a.tool_enter())).id("bring keep").tip(say!("Put it in"), "Enter", ""), b.seen.is_none()).grow(1.0)).kid(btn(t, None, say!("Cancel"), Look::Plain, act(|a| a.pencil(None))).id("bring leave").tip(say!("Leave it out"), "Esc", "")))
 }

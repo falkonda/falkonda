@@ -1,5 +1,6 @@
 //! Base pictures: a photo, a scan or a screenshot that lies on a flat place, in its true size, to draw over or to trace.
 //! Two points in it with a known distance say how large it is.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::*;
 use crate::num::{Info, N, place};
@@ -116,12 +117,12 @@ impl App {
     /// Puts a picture on the plane that is picked, on the one of the open sketch, or on the ground. `instead` changes the one of a step.
     pub fn bring_image(&mut self, p: PathBuf, instead: Option<u32>) {
         let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
-        let hold = self.long(format!("Reading {name}"));
+        let hold = self.long(say!("Reading {name}"));
         self.worker.later(move |_| {
-            let r = std::fs::metadata(&p).and_then(|m| if m.len() > 1 << 28 { Err(std::io::Error::other("it is larger than 256 MB")) } else { std::fs::read(&p) }).map_err(|e| e.to_string()).and_then(|b| pack(&b)).map(|(t, p)| (t, (p.w as u32, p.h as u32), print(p)));
+            let r = std::fs::metadata(&p).map_err(|e| Said::from(e.to_string())).and_then(|m| if m.len() > 1 << 28 { Err(say!("it is larger than 256 MB")) } else { std::fs::read(&p).map_err(|e| Said::from(e.to_string())) }).and_then(|b| pack(&b)).map(|(t, p)| (t, (p.w as u32, p.h as u32), print(p)));
             move |a: &mut App| {
                 drop(hold);
-                match r { Ok((data, size, print)) => a.take_image(Image { name, data: Arc::new(data), size, ..Image::default() }, Arc::new(print), instead), Err(e) => a.tell(&format!("{name} cannot be used: {e}"), None) }
+                match r { Ok((data, size, print)) => a.take_image(Image { name, data: Arc::new(data), size, ..Image::default() }, Arc::new(print), instead), Err(e) => a.tell(&say!("{name} cannot be used: {e}"), None) }
             }
         });
     }
@@ -178,7 +179,7 @@ impl App {
                 let r = unpack(&d).map(|p| Arc::new(print(p)));
                 move |a: &mut App| match r {
                     Ok(p) => if let Some(w) = a.works.iter_mut().find(|w| w.id == id) { for q in w.prints.iter_mut().filter(|q| Arc::ptr_eq(&q.0, &d)) { q.1 = Some(p.clone()); } w.moved = true; },
-                    Err(e) => a.tell(&format!("A canvas cannot be shown: {e}"), None),
+                    Err(e) => a.tell(&say!("A canvas cannot be shown: {e}"), None),
                 }
             });
         }
@@ -195,7 +196,7 @@ impl App {
     pub fn image_click(&mut self, p: Pt) {
         let Some((_, h, l)) = self.work().and_then(|w| w.base()) else { return };
         if !h.setting { return; }
-        let Some(q) = self.work().and_then(|w| w.on_flat(p, &l.frame)).map(|q| l.of(q.0)).filter(|q| l.has(*q)) else { self.tell("Click a point in the picture", None); return };
+        let Some(q) = self.work().and_then(|w| w.on_flat(p, &l.frame)).map(|q| l.of(q.0)).filter(|q| l.has(*q)) else { self.tell(say!("Click a point in the picture"), None); return };
         let Some(h) = self.hand() else { return };
         h.pins.push(q);
         let both = h.pins.len() == 2;
@@ -240,7 +241,7 @@ impl App {
     // ---- its numbers ----
     pub fn image_info(&self, k: &str) -> Option<Info> {
         let (_, h, l) = self.work()?.base()?;
-        let (value, name) = match k { DIST => { let [a, b] = h.pins[..] else { return None }; (a.dist(b) * l.w, "Real distance") } _ => (l.h, "Height") };
+        let (value, name) = match k { DIST => { let [a, b] = h.pins[..] else { return None }; (a.dist(b) * l.w, say!("Real distance")) } _ => (l.h, say!("Height")) };
         Some(Info { value: (value * 1e4).round() / 1e4, sign: "", kind: Kind::Length, min: 1e-3, max: FAR, sum: None, drives: None, name: name.into() })
     }
     pub fn image_number(&mut self, k: &str, v: f64) {
@@ -248,9 +249,9 @@ impl App {
         if !(v > 0.0) { return; }
         // the first point stays where it is
         let (now, first) = match k { DIST => { let [a, b] = h.pins[..] else { return }; (a.dist(b) * l.w, a) } _ => (l.h, Vec2::ZERO) };
-        if now < 1e-12 { self.tell("Both points are the same", None); return; }
+        if now < 1e-12 { self.tell(say!("Both points are the same"), None); return; }
         let w = l.w * v / now;
-        if w > FAR { self.tell("That would make it too large", None); return; }
+        if w > FAR { self.tell(say!("That would make it too large"), None); return; }
         let c = l.on(first) - (l.on(first) - l.c) * (w / l.w);
         self.lay(Some(w), c, None);
         self.face_image();
@@ -285,9 +286,9 @@ impl App {
         if self.tool().is_some() && self.session().is_none() { self.image_done(true); }
         let Some(w) = self.work() else { return };
         let (Some(q), Some(l)) = (w.image(id), w.laid(id)) else { return };
-        let Some(print) = w.print_of(q).cloned() else { self.tell("The picture is still being read", None); return };
+        let Some(print) = w.print_of(q).cloned() else { self.tell(say!("The picture is still being read"), None); return };
         let (name, on) = (w.part.step(id).map_or(String::new(), |s| s.name.clone()), q.on.clone());
-        let hold = self.long(format!("Tracing {name}"));
+        let hold = self.long(say!("Tracing {name}"));
         self.worker.later(move |_| {
             let (w, h, px) = &print.levels[0];
             let p = Points { w: *w as usize, h: *h as usize, px: px.clone() };
@@ -320,7 +321,7 @@ pub fn over(v: &mut V<'_>, plate: &mut Plate) {
     if let [a, b] = at[..] { plate.line(vec![a, b], 2.0, t.orange, false); }
     if let (true, [a], Some(p)) = (h.setting, &at[..], v.a.at) { plate.line(vec![*a, p], 1.5, t.orange, true); }
     for p in &at { target(plate, *p, t.orange); }
-    if let [a, b] = at[..] && let Some(i) = v.a.image_info(DIST) { tag(v, plate, (a + b) * 0.5 + pt(12.0, 10.0), &format!("{} mm", fmt(i.value, 2))); }
+    if let [a, b] = at[..] && let Some(i) = v.a.image_info(DIST) { tag(v, plate, (a + b) * 0.5 + pt(12.0, 10.0), say!("{} mm", fmt(i.value, 2))); }
 }
 /// A cross with an open middle, so that the point below it can be seen.
 fn target(plate: &mut Plate, p: Pt, c: Color) { for d in [pt(1.0, 0.0), pt(-1.0, 0.0), pt(0.0, 1.0), pt(0.0, -1.0)] { plate.line(vec![p + d * 4.0, p + d * 12.0], 2.0, c, false); } }
@@ -331,19 +332,19 @@ fn target(plate: &mut Plate, p: Pt, c: Color) { for d in [pt(1.0, 0.0), pt(-1.0,
 pub fn size_card(v: &V<'_>, w: &Work) -> El {
     let (a, t) = (v.a, v.t);
     let Some((_, h, _)) = w.base() else { return row() };
-    let e = section(t, true).kid(head(t, "True size"));
-    let again = |name: &str| chip(t, None, name, act(App::image_points)).id("base points");
+    let e = section(t, true).kid(head(t, say!("True size")));
+    let again = |name: Said| chip(t, None, name, act(App::image_points)).id("base points");
     match (h.setting, h.pins.len()) {
-        (true, 0) => e.kid(note(t, Mood::Plain, "Click two points in the picture whose distance you know. Zoom in to hit them well.", vec![])),
-        (true, _) => e.kid(note(t, Mood::Plain, "Now the second point.", vec![])),
-        (_, 2) => e.kid(row().min_h(40.0).gap(8.0).kid(line("Real distance", mid(), t.ink).grow(1.0)).kid(a.num(N::Own(DIST), "tool", crate::num::How::Big)))
-            .kid(row().wrap().gap(6.0).margin(6.0, 0.0, 0.0, 0.0).align(Put::Start).kid(chip(t, None, "Line them up", act(App::image_level)).tip("Line them up", "", "Turns the picture until the line between both points is level or upright")).kid(chip(t, None, "First to the origin", act(App::image_origin)).tip("First to the origin", "", "Moves the picture until the first point lies at the origin")).kid(again("Other points"))),
-        _ => e.kid(row().kid(again("Set it with two points"))),
+        (true, 0) => e.kid(note(t, Mood::Plain, say!("Click two points in the picture whose distance you know. Zoom in to hit them well."), vec![])),
+        (true, _) => e.kid(note(t, Mood::Plain, say!("Now the second point."), vec![])),
+        (_, 2) => e.kid(row().min_h(40.0).gap(8.0).kid(line(say!("Real distance"), mid(), t.ink).grow(1.0)).kid(a.num(N::Own(DIST), "tool", crate::num::How::Big)))
+            .kid(row().wrap().gap(6.0).margin(6.0, 0.0, 0.0, 0.0).align(Put::Start).kid(chip(t, None, say!("Line them up"), act(App::image_level)).tip(say!("Line them up"), "", say!("Turns the picture until the line between both points is level or upright"))).kid(chip(t, None, say!("First to the origin"), act(App::image_origin)).tip(say!("First to the origin"), "", say!("Moves the picture until the first point lies at the origin"))).kid(again(say!("Other points")))),
+        _ => e.kid(row().kid(again(say!("Set it with two points")))),
     }
 }
 /// How much of what is behind it shows.
 pub fn clear_seg(t: T, now: u32) -> El {
-    let l = [("None", 0u32), ("A little", 30), ("Half", 55), ("Much", 80)];
+    let l = [(say!("None"), 0u32), (say!("A little"), 30), (say!("Half"), 55), (say!("Much"), 80)];
     let on = l.iter().min_by_key(|q| q.1.abs_diff(now)).map(|q| q.1);
-    seg_words(t, "base clear", l.map(|(n, k)| (None, n.to_string(), on == Some(k), crate::view::tool::set(move |d| if let Does::Image(q) = d { q.clear = k; }))).to_vec())
+    seg_words(t, "base clear", l.map(|(n, k)| (None, n.clone(), on == Some(k), crate::view::tool::set(move |d| if let Does::Image(q) = d { q.clear = k; }))).to_vec())
 }

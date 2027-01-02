@@ -2,6 +2,7 @@
 //! the document knows beyond that: which part a component shows, and which faces its joints take hold of.
 //!
 //! A component does not keep a copy of its part. It names the part, so a change of the part is a change of the assembly.
+use ecad_say::word;
 use crate::file::{Item, What};
 use crate::names::Body;
 use crate::pic::{Coat, Wear};
@@ -22,6 +23,12 @@ record! {
         /// Only this one of the bodies of the part, for a part that holds many things.
         pub only: Option<Body> = None,
         pub hide: bool = false,
+        /// Left out of the variant in use: it is not built, weighed or counted, and holds nothing.
+        pub out: bool = false,
+        /// Which variant of an assembly it shows; none for the one that is in use there.
+        pub setup: Option<u32> = None,
+        /// Where the joints of an assembly stand in it, by joint and which of its numbers. Nothing in it: as they stand there.
+        pub stands: BTreeMap<(u32, u32), f64> = BTreeMap::new(),
         /// `#rrggbb`, or nothing for the colours of the part.
         pub color: String = String::new(),
         /// A surface, instead of a colour.
@@ -30,6 +37,8 @@ record! {
         pub keep: bool = false,
         /// Single bodies of it that look different here than in their part.
         pub bodies: BTreeMap<Body, Wear> = BTreeMap::new(),
+        /// The other hand of the part, mirrored at its own middle plane, left to right.
+        pub flip: bool = false,
     }
 }
 impl Comp {
@@ -42,7 +51,7 @@ impl Comp {
 }
 record! {
     /// What one side of a joint was taken from, so that it is found again when the part changes.
-    pub struct Grip { pub body: Option<Body> = None, pub on: Option<Pick> = None, /** Which place of it: 0 the middle, then its ends. */ pub spot: u32 = 0 }
+    pub struct Grip { pub body: Option<Body> = None, pub on: Option<Pick> = None, /** Which place of it: 0 the middle, then its ends. */ pub spot: u32 = 0, /** In an assembly in it: the way down to the part, component after component. */ pub inner: Vec<u32> = vec![] }
 }
 record! {
     /// The two components a motion link was read off, so that their teeth are counted again when one of them changes.
@@ -63,41 +72,54 @@ pub struct Assembly {
     /// By the number of the link.
     pub drives: BTreeMap<u32, Drive>,
     pub poses: Vec<Pose>,
+    /// Its variants, and the number of the one in use. See `setup.rs`.
+    pub setups: Vec<crate::setup::Setup>,
+    pub setup: Option<u32>,
     /// Pairs of components that may overlap, such as a pin pressed into its hole.
     pub meant: BTreeSet<(u32, u32)>,
     /// Its workshop drawing, sheet after sheet.
     pub sheets: Vec<std::sync::Arc<app_paper::Sheet>>,
     /// What ties it to the circuit board in it.
     pub runs: crate::runs::Runs,
+    /// What simulators of robots want to know of it.
+    pub robot: crate::robot::Robot,
     /// How it goes together, where somebody has changed what the program found.
     pub howto: crate::howto::HowTo,
+    /// Gaps that are watched, and how far sizes may be off.
+    pub stacks: crate::stack::Stacks,
+    /// Words that belong to a place of it.
+    pub remarks: Vec<crate::remark::Remark>,
     /// Cables, hoses and pipes, by their numbers.
     pub cables: BTreeMap<u32, crate::cables::Cable>,
+    /// What shafts, bearings, bolts and springs have to do here, by a number of its own.
+    pub duties: BTreeMap<u32, crate::machine::Duty>,
+    /// Sets of gears, by their numbers.
+    pub gears: BTreeMap<u32, crate::sets::GearSet>,
     /// What is chosen for its pictures and its film. A body is called by its component and which one of the part it is.
     pub pic: crate::pic::Pic,
+    /// What it has to stand.
+    pub trial: crate::trial::Trial,
+    /// Rows, circles and mirrored copies of components.
+    pub manys: Vec<crate::many::Many>,
 }
-impl Default for Assembly { fn default() -> Self { Self::new("Assembly") } }
+impl Default for Assembly { fn default() -> Self { Self::new(word!("Assembly")) } }
 
 /// One line of the parts list.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Line { pub of: u32, pub row: Option<usize>, pub only: Option<Body>, pub count: usize }
+pub struct Line { pub of: u32, pub row: Option<usize>, pub only: Option<Body>, /** The mirrored one. */ pub flip: bool, pub count: usize }
 
 impl Assembly {
-    pub fn new(name: &str) -> Self { Self { name: name.into(), mech: app_joint::Assembly::new(), comps: BTreeMap::new(), grips: BTreeMap::new(), drives: BTreeMap::new(), poses: vec![], meant: BTreeSet::new(), sheets: vec![], runs: Default::default(), cables: BTreeMap::new(), howto: Default::default(), pic: Default::default() } }
+    pub fn new(name: &str) -> Self { Self { name: name.into(), mech: app_joint::Assembly::new(), comps: BTreeMap::new(), grips: BTreeMap::new(), drives: BTreeMap::new(), poses: vec![], setups: vec![], setup: None, meant: BTreeSet::new(), sheets: vec![], duties: BTreeMap::new(), runs: Default::default(), robot: Default::default(), cables: BTreeMap::new(), gears: BTreeMap::new(), howto: Default::default(), stacks: Default::default(), remarks: vec![], pic: Default::default(), trial: Default::default(), manys: vec![] } }
 
     pub fn comp(&self, id: CompId) -> Comp { self.comps.get(&id.number()).cloned().unwrap_or_default() }
     pub fn of(&self, id: CompId) -> &Of { self.comps.get(&id.number()).map_or(&Of::Group, |c| &c.of) }
     /// `Arm`, then `Arm 2`.
     pub fn free_name(&self, base: &str) -> String {
-        let taken = |n: &str| self.mech.components().iter().any(|c| c.name == n);
-        if !taken(base) { return base.into(); }
-        (2..).map(|i| format!("{base} {i}")).find(|n| !taken(n)).unwrap_or_default()
+        free(base, self.mech.components().iter().map(|c| &c.name[..]))
     }
     /// A joint is called after its kind until somebody gives it a name.
     pub fn free_joint(&self, base: &str) -> String {
-        let taken = |n: &str| self.mech.joints().iter().any(|j| j.name == n);
-        if !taken(base) { return base.into(); }
-        (2..).map(|i| format!("{base} {i}")).find(|n| !taken(n)).unwrap_or_default()
+        free(base, self.mech.joints().iter().map(|j| &j.name[..]))
     }
 
     /// Puts something in. The very first one stands on the ground, because everything else is told from it.
@@ -130,6 +152,7 @@ impl Assembly {
             if old.id != id { self.mech.set_ground(is, old.ground).ok()?; }
             let c = self.comp(old.id);
             self.comps.insert(is.number(), c);
+            if let Some(l) = self.robot.limbs.get(&old.id.number()).cloned() { self.robot.limbs.insert(is.number(), l); }
             new.insert(old.id, is);
         }
         let joints: Vec<app_joint::Joint> = self.mech.joints().iter().filter(|j| new.contains_key(&j.a.on) && new.contains_key(&j.b.on)).cloned().collect();
@@ -140,7 +163,7 @@ impl Assembly {
             let name = self.free_joint(plain_name(&j.name));
             let mut ask = j.kind.between(a, b).name(name).flip(j.flip).offset(j.offset).start(j.start);
             for (k, v) in j.values().iter().enumerate() { ask.values[k] = *v; }
-            if let Ok(n) = self.mech.tie(ask) { if !j.on { self.mech.set_on(n, false).ok(); } if let Some(g) = self.grips.get(&j.id.number()).cloned() { self.grips.insert(n.number(), g); } came.insert(j.id, n); }
+            if let Ok(n) = self.mech.tie(ask) { if !j.on { self.mech.set_on(n, false).ok(); } if let Some(g) = self.grips.get(&j.id.number()).cloned() { self.grips.insert(n.number(), g); } if let Some(m) = self.robot.muscles.get(&j.id.number()).cloned() { self.robot.muscles.insert(n.number(), m); } came.insert(j.id, n); }
         }
         // and so do the gears between them
         let links: Vec<app_joint::Link> = self.mech.links().iter().filter(|l| l.vals().all(|v| came.contains_key(&v.joint))).cloned().collect();
@@ -154,7 +177,7 @@ impl Assembly {
         new.get(&id).copied()
     }
     /// Takes components away, with the joints that need them. Gives how many joints went.
-    pub fn remove(&mut self, ids: &[CompId]) -> usize { let n = ids.iter().map(|id| self.mech.remove(*id).len()).sum(); self.sweep(); n }
+    pub fn remove(&mut self, ids: &[CompId]) -> usize { self.mark(); let n = ids.iter().map(|id| self.mech.remove(*id).len()).sum(); self.sweep(); n }
     pub fn remove_joint(&mut self, id: JointId) { self.mech.remove_joint(id); self.sweep(); }
     /// Forgets what was known about things that are gone.
     pub fn sweep(&mut self) {
@@ -163,21 +186,29 @@ impl Assembly {
         self.grips.retain(|j, _| mech.joint(JointId::new(*j)).is_some());
         self.drives.retain(|l, _| mech.link_of(LinkId::new(*l)).is_some());
         self.meant.retain(|(a, b)| [a, b].iter().all(|c| mech.component(CompId::new(**c)).is_some()));
+        self.robot.limbs.retain(|c, _| mech.component(CompId::new(*c)).is_some());
+        self.robot.muscles.retain(|j, _| mech.joint(JointId::new(*j)).is_some());
+        self.robot.sweep();
         for p in &mut self.poses { p.at.retain(|(j, k), _| mech.joint(JointId::new(*j)).is_some_and(|j| (*k as usize) < j.values().len())); }
         let here = |a: crate::runs::At| mech.joint(JointId::new(a.0)).is_some_and(|j| (a.1 as usize) < j.values().len());
         self.runs.leads.retain(|l| here(l.joint));
         self.runs.feels.retain(|f| here(f.joint));
         self.runs.loose.retain(|c| mech.component(CompId::new(*c)).is_some());
         self.howto.sweep(|u| mech.component(CompId::new(u.0)).is_some());
+        for d in self.duties.values_mut() { d.on.retain(|c| mech.component(CompId::new(*c)).is_some()); }
+        self.duties.retain(|_, d| !d.on.is_empty());
+        self.stacks.sweep(|c| mech.component(CompId::new(c)).is_some());
+        self.remarks.retain(|r| mech.component(CompId::new(r.on)).is_some());
         self.sweep_cables();
+        self.sweep_gears();
     }
 
     /// The numbers of all parts and assemblies in it, straight ones only.
     pub fn uses(&self) -> BTreeSet<u32> { self.comps.values().filter_map(|c| match c.of { Of::Part(i) | Of::Assembly(i) => Some(i), Of::Group => None }).collect() }
-    /// Hidden itself, or in something hidden.
+    /// Hidden or left out itself, or in something that is.
     pub fn hidden(&self, id: CompId) -> bool {
         let mut at = Some(id);
-        while let Some(c) = at { if self.comps.get(&c.number()).is_some_and(|c| c.hide) { return true; } at = self.mech.component(c).and_then(|c| c.holder); }
+        while let Some(c) = at { if self.comps.get(&c.number()).is_some_and(|c| c.hide || c.out) { return true; } at = self.mech.component(c).and_then(|c| c.holder); }
         false
     }
     /// Where all joints stand now.
@@ -185,22 +216,31 @@ impl Assembly {
 
     /// How often every part is in it. Assemblies in it are counted through.
     pub fn parts(&self, all: &[Item]) -> Vec<Line> {
-        fn go(a: &Assembly, all: &[Item], deep: usize, out: &mut Vec<Line>) {
+        fn go(a: &Assembly, all: &[Item], deep: usize, flip: bool, out: &mut Vec<Line>) {
             if deep > 32 { return; }
-            for c in a.comps.values() {
+            let out_of = a.all_out();
+            for (k, c) in &a.comps {
+                if !out_of.is_empty() && out_of.contains(&CompId::new(*k)) { continue; }
                 match c.of {
-                    Of::Part(of) => match out.iter_mut().find(|l| l.of == of && l.row == c.row && l.only == c.only) { Some(l) => l.count += 1, None => out.push(Line { of, row: c.row, only: c.only, count: 1 }) },
-                    Of::Assembly(id) => if let Some(What::Assembly(b)) = all.iter().find(|i| i.id == id).map(|i| &i.what) { go(b, all, deep + 1, out); },
+                    Of::Part(of) => match out.iter_mut().find(|l| l.of == of && l.row == c.row && l.only == c.only && l.flip == (c.flip != flip)) { Some(l) => l.count += 1, None => out.push(Line { of, row: c.row, only: c.only, flip: c.flip != flip, count: 1 }) },
+                    Of::Assembly(id) => if let Some(What::Assembly(b)) = all.iter().find(|i| i.id == id).map(|i| &i.what) { go(&b.as_in(&Comp { setup: c.setup, ..Comp::default() }), all, deep + 1, c.flip != flip, out); },
                     Of::Group => {}
                 }
             }
         }
         let mut out = vec![];
-        go(self, all, 0, &mut out);
+        go(self, all, 0, false, &mut out);
         out
     }
 }
 
+/// The name itself, or the first number behind it that none of these has.
+fn free<'a>(base: &str, taken: impl Iterator<Item = &'a str>) -> String {
+    // only those that begin alike can be in the way
+    let taken: std::collections::HashSet<&str> = taken.filter(|n| n.starts_with(base)).collect();
+    if !taken.contains(base) { return base.into(); }
+    (2..).map(|i| format!("{base} {i}")).find(|n| !taken.contains(&n[..])).unwrap_or_default()
+}
 /// `Arm` for `Arm 2`.
 pub fn plain_name(n: &str) -> &str { match n.rsplit_once(' ') { Some((a, b)) if !a.is_empty() && b.parse::<u32>().is_ok() => a, _ => n } }
 
@@ -242,7 +282,7 @@ pub(crate) mod tests {
         assert_eq!((a.mech.components().len(), a.mech.joints().len(), a.grips.len()), (6, 2, 2));
         assert_eq!(a.mech.component(n).unwrap().name, "Pair 2");
         assert_eq!(a.mech.joints()[1].name, "Shoulder 2");
-        assert_eq!(a.parts(&[]), [Line { of: 1, row: None, only: None, count: 2 }, Line { of: 2, row: None, only: None, count: 2 }]);
+        assert_eq!(a.parts(&[]), [Line { of: 1, row: None, only: None, flip: false, count: 2 }, Line { of: 2, row: None, only: None, flip: false, count: 2 }]);
         // and what goes takes its joints with it
         assert_eq!(a.remove(&[n]), 1);
         assert_eq!((a.comps.len(), a.grips.len()), (3, 1));

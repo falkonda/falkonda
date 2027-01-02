@@ -66,6 +66,12 @@ impl Shell {
             .with_title(crate::NAME)
             .with_inner_size(LogicalSize::new(1440.0, 900.0))
             .with_min_inner_size(LogicalSize::new(720.0, 480.0));
+        // Windows and X11 let a window be larger than the screen, as that of many laptops is.
+        let is_small = on.primary_monitor().is_some_and(|m| {
+            let room = m.size().to_logical::<f64>(m.scale_factor());
+            room.width < 1700.0 || room.height < 1100.0
+        });
+        let look = look.with_maximized(is_small);
         // The desktop finds the entry of the menu by this name, and with it the icon.
         #[cfg(target_os = "linux")]
         let look = {
@@ -80,12 +86,7 @@ impl Shell {
                 let size = winit::dpi::PhysicalSize::new(size, size);
                 winit::window::Icon::from_resource(crate::windows::ICON, Some(size)).ok()
             };
-            // Windows lets a window be larger than the screen, as that of many laptops is.
-            let is_small = on.primary_monitor().is_some_and(|m| {
-                let room = m.size().to_logical::<f64>(m.scale_factor());
-                room.width < 1700.0 || room.height < 1100.0
-            });
-            look.with_window_icon(icon(32)).with_taskbar_icon(icon(256)).with_maximized(is_small)
+            look.with_window_icon(icon(32)).with_taskbar_icon(icon(256))
         };
         let window = Arc::new(on.create_window(look)?);
         let size = window.inner_size();

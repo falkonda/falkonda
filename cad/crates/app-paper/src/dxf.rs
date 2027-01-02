@@ -4,6 +4,7 @@
 use crate::drawing::{Dash, Draw, Drawing, Layer, Text};
 use crate::letters::{has_letter, text_width};
 use crate::once::Kind;
+use crate::rules::{Coat, Sort, coat};
 use crate::see::Flat;
 use crate::trace::{Rect, Trace};
 use kern_math::Vec2;
@@ -12,15 +13,7 @@ use std::f64::consts::{PI, TAU};
 /// How far an arc may be off the curve it stands for.
 const CLOSE: f64 = 0.002;
 
-/// A layer of the file: its name, its color and its sort of line.
-struct Sheet { name: &'static str, color: u32, line: &'static str }
-const LAYERS: [Sheet; 12] = [
-    Sheet { name: "VISIBLE", color: 7, line: "CONTINUOUS" }, Sheet { name: "HIDDEN", color: 8, line: "HIDDEN" }, Sheet { name: "THIN", color: 8, line: "CONTINUOUS" }, Sheet { name: "CENTRE", color: 1, line: "CENTRE" },
-    Sheet { name: "HATCH", color: 8, line: "CONTINUOUS" }, Sheet { name: "SIZES", color: 5, line: "CONTINUOUS" }, Sheet { name: "FRAME", color: 7, line: "CONTINUOUS" }, Sheet { name: "FRAME_THIN", color: 8, line: "CONTINUOUS" },
-    Sheet { name: "OUTSIDE", color: 7, line: "CONTINUOUS" }, Sheet { name: "HOLES", color: 1, line: "CONTINUOUS" },
-    Sheet { name: "BEND_UP", color: 3, line: "HIDDEN" }, Sheet { name: "BEND_DOWN", color: 6, line: "HIDDEN" },
-];
-fn layer(l: Layer) -> &'static str { match l { Layer::Visible => "VISIBLE", Layer::Hidden => "HIDDEN", Layer::Thin | Layer::Shade => "THIN", Layer::Centre => "CENTRE", Layer::Hatch => "HATCH", Layer::Sizes => "SIZES", Layer::Frame => "FRAME" } }
+fn sort(l: Layer) -> Sort { match l { Layer::Visible => Sort::Visible, Layer::Hidden => Sort::Hidden, Layer::Thin | Layer::Shade => Sort::Thin, Layer::Centre => Sort::Centre, Layer::Hatch => Sort::Hatch, Layer::Sizes => Sort::Sizes, Layer::Frame => Sort::Frame } }
 
 /// Pieces of a line, each to the next point: straight, or bent by the tangent of a quarter of its angle, to the left when above zero.
 pub fn arcs(p: &[Vec2], tol: f64) -> Vec<(Vec2, f64)> {
@@ -66,16 +59,25 @@ pub fn arcs(p: &[Vec2], tol: f64) -> Vec<(Vec2, f64)> {
 /// Points so close together that arcs through them are as good as the curve.
 fn dense(t: &Trace) -> Vec<Vec2> { t.points(CLOSE * 0.25) }
 
-struct Writer { out: String, h: f64, bounds: Rect, own: Vec<Sheet> }
+struct Writer<'a> { out: String, h: f64, bounds: Rect, /** Layers of these names and colours beside the usual ones. */ own: Vec<(String, u32)>, /** What a company calls its layers. */ coats: &'a [Coat] }
 
-impl Writer {
-    fn new(h: f64) -> Self { Self { out: String::new(), h, bounds: Rect::EMPTY, own: vec![] } }
+impl Writer<'_> {
+    fn new(h: f64) -> Self { Self { out: String::new(), h, bounds: Rect::EMPTY, own: vec![], coats: &[] } }
     fn code(&mut self, c: u32, v: &str) { self.out.push_str(&format!("{c:>3}\r\n{v}\r\n")); }
     fn num(&mut self, c: u32, v: f64) { let v = if v.is_finite() { v } else { 0.0 }; let v = if v.abs() < 5e-10 { 0.0 } else { v }; let s = format!("{v:.9}"); let s = s.trim_end_matches('0'); let s = if s.ends_with('.') { format!("{s}0") } else { s.to_string() }; self.code(c, &s); }
     /// Up is up in the file.
     fn flip(&self, p: Vec2) -> Vec2 { Vec2::new(p.x, self.h - p.y) }
     fn point(&mut self, c: u32, p: Vec2) { let q = self.flip(p); self.bounds = self.bounds.with(&Rect::of([q])); self.num(c, q.x); self.num(c + 10, q.y); self.num(c + 20, 0.0); }
-    fn start(&mut self, what: &str, on: &str) { self.code(0, what); self.code(8, on); }
+    fn start(&mut self, what: &str, on: &str) {
+        self.code(0, what);
+        let Some(s) = Sort::ALL.into_iter().find(|s| s.plain() == on && !self.own.iter().any(|o| o.0 == on)) else { return self.code(8, on) };
+        let c = coat(self.coats, s);
+        self.code(8, &c.name);
+        // where several sorts share a layer, each keeps its own line
+        if let Some(f) = self.first(&c.name) && f.line != c.line { self.code(6, c.line.plain()); }
+    }
+    /// Who says how a layer looks when several sorts of lines lie on it.
+    fn first(&self, name: &str) -> Option<Coat> { Sort::ALL.into_iter().map(|s| coat(self.coats, s)).find(|c| c.name.eq_ignore_ascii_case(name)) }
     fn bent(&mut self, on: &str, p: &[(Vec2, f64)], closed: bool) {
         self.start("POLYLINE", on);
         self.code(66, "1");
@@ -172,9 +174,11 @@ impl Writer {
             for b in bits { w.num(49, *b); }
         }
         // only layers that are used, so that nobody looks for something on an empty one
-        let used: Vec<&Sheet> = self.own.iter().chain(&LAYERS).filter(|l| self.out.contains(&format!("  8\r\n{}\r\n", l.name))).collect();
+        let has = |n: &str| self.out.contains(&format!("  8\r\n{n}\r\n"));
+        let mut used: Vec<(String, u32, &str)> = self.own.iter().filter(|l| has(&l.0)).map(|l| (l.0.clone(), l.1, "CONTINUOUS")).collect();
+        for s in Sort::ALL { let c = coat(self.coats, s); if c.name != "0" && has(&c.name) && !used.iter().any(|u| u.0.eq_ignore_ascii_case(&c.name)) { used.push((c.name, u32::from(c.color), c.line.plain())); } }
         for (c, v) in [(0, "ENDTAB"), (0, "TABLE"), (2, "LAYER"), (70, &(used.len() + 1).to_string())] { w.code(c, v); }
-        for l in std::iter::once(&Sheet { name: "0", color: 7, line: "CONTINUOUS" }).chain(used) { for (c, v) in [(0, "LAYER"), (2, l.name), (70, "0"), (62, &l.color.to_string()), (6, l.line)] { w.code(c, v); } }
+        for l in std::iter::once(("0".to_string(), 7, "CONTINUOUS")).chain(used) { for (c, v) in [(0, "LAYER"), (2, &l.0[..]), (70, "0"), (62, &l.1.to_string()), (6, l.2)] { w.code(c, v); } }
         for (c, v) in [(0, "ENDTAB"), (0, "TABLE"), (2, "STYLE"), (70, "1"), (0, "STYLE"), (2, "STANDARD"), (70, "0"), (40, "0.0"), (41, "1.0"), (50, "0.0"), (71, "0"), (42, "3.5"), (3, "isocp"), (4, ""), (0, "ENDTAB"), (0, "ENDSEC"), (0, "SECTION"), (2, "BLOCKS"), (0, "ENDSEC"), (0, "SECTION"), (2, "ENTITIES")] { w.code(c, v); }
         w.out.push_str(&self.out);
         w.code(0, "ENDSEC");
@@ -197,20 +201,20 @@ fn coded(s: &str) -> String {
 impl Drawing {
     /// The whole sheet as DXF, at the size of the paper.
     pub fn dxf(&self) -> String {
-        let mut w = Writer::new(self.h);
+        let mut w = Writer { coats: &self.coats, ..Writer::new(self.h) };
         // light and shade are for the eye, not for a machine
         for i in self.items.iter().filter(|i| i.is_finite() && i.layer != Layer::Shade) {
-            let on = layer(i.layer);
+            let sort = sort(i.layer);
             match &i.draw {
                 Draw::Line { trace, dash, pen } => {
                     // this form of the file knows no thickness, so thin lines of the frame lie on a layer of their own
-                    let on = if i.layer == Layer::Frame && *pen < 0.3 { "FRAME_THIN" } else { on };
+                    let sort = if i.layer == Layer::Frame && *pen < 0.3 { Sort::FrameThin } else { sort };
                     // the file knows two sorts of dashes by itself; on any other layer they are drawn one by one
-                    let known = matches!((i.layer, dash), (_, Dash::None) | (Layer::Hidden, Dash::Hidden) | (Layer::Centre, Dash::Chain(_)));
-                    if known { w.trace(on, trace); } else { for p in dash.pieces(trace, 1.0) { w.trace(on, &p); } }
+                    let known = (*dash == Dash::None || coat(&self.coats, sort).line == sort.coat().line) && matches!((i.layer, dash), (_, Dash::None) | (Layer::Hidden, Dash::Hidden) | (Layer::Centre, Dash::Chain(_)));
+                    if known { w.trace(sort.plain(), trace); } else { for p in dash.pieces(trace, 1.0) { w.trace(sort.plain(), &p); } }
                 }
-                Draw::Text(t) => w.text(on, t),
-                Draw::Fill { edge, .. } => w.fill(on, edge),
+                Draw::Text(t) => w.text(sort.plain(), t),
+                Draw::Fill { edge, .. } => w.fill(sort.plain(), edge),
             }
         }
         w.done()
@@ -229,16 +233,20 @@ pub fn view_dxf(f: &Flat, hidden: bool, thin: bool) -> String {
 
 /// A flat shape to be cut out of a sheet: the line around it and the lines around its holes, in millimetres with y upwards.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Outline { pub outside: Vec<Vec<Trace>>, pub holes: Vec<Vec<Trace>>, /** The middles of its bends, and whether they go up. */ pub bends: Vec<(Vec2, Vec2, bool)> }
+pub struct Outline { pub outside: Vec<Vec<Trace>>, pub holes: Vec<Vec<Trace>>, /** The middles of its bends, and whether they go up. */ pub bends: Vec<(Vec2, Vec2, bool)>, /** What is pressed into it: the layer of each form and its border. */ pub forms: Vec<(String, Vec<Trace>)> }
 
 impl Outline {
     /// Ready for a laser or a water jet: every line closed and in one piece, the outside on the layer OUTSIDE, everything else on HOLES.
-    /// Holes come first, as they are cut first. Bends are no cuts, so they stand on the layers BEND_UP and BEND_DOWN.
-    pub fn dxf(&self) -> String {
-        let mut w = Writer::new(0.0);
+    /// Holes come first, as they are cut first. Bends are no cuts, so they stand on the layers BEND_UP and BEND_DOWN,
+    /// and every kind of form on a layer of its own.
+    pub fn dxf(&self) -> String { self.dxf_on(&[]) }
+    /// The same on the layers of a company, see [`crate::Rules::coats`].
+    pub fn dxf_on(&self, coats: &[Coat]) -> String {
+        let mut w = Writer { coats, ..Writer::new(0.0) };
         let up = crate::trace::Put { o: Vec2::ZERO, x: 1.0, y: -1.0 };
         for (on, all) in [("HOLES", &self.holes), ("OUTSIDE", &self.outside)] { for l in all { w.ring(on, &l.iter().map(|t| t.moved(&up)).collect::<Vec<_>>()); } }
         for (a, b, rises) in &self.bends { w.trace(if *rises { "BEND_UP" } else { "BEND_DOWN" }, &Trace::Line { a: *a, b: *b }.moved(&up)); }
+        for (on, l) in &self.forms { w.ring(on, &l.iter().map(|t| t.moved(&up)).collect::<Vec<_>>()); }
         w.done()
     }
     /// How much of the sheet stays.
@@ -249,9 +257,9 @@ impl Outline {
 /// zero to the left), and whether it is closed.
 pub struct Bent { pub on: usize, pub at: Vec<(Vec2, f64)>, pub closed: bool }
 /// Lines in the order they are cut, on layers of these names and colours.
-pub fn lines_dxf(layers: &[(&'static str, u32)], lines: &[Bent]) -> String {
+pub fn lines_dxf(layers: &[(&str, u32)], lines: &[Bent]) -> String {
     let mut w = Writer::new(0.0);
-    w.own = layers.iter().map(|l| Sheet { name: l.0, color: l.1, line: "CONTINUOUS" }).collect();
+    w.own = layers.iter().map(|l| (l.0.to_string(), l.1)).collect();
     let up = |p: &[(Vec2, f64)]| -> Vec<(Vec2, f64)> { p.iter().map(|(p, k)| (Vec2::new(p.x, -p.y), -k)).collect() };
     for l in lines {
         let on = layers[l.on].0;

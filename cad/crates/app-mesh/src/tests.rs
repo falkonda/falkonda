@@ -166,6 +166,16 @@ fn rings_without_a_cylinder() {
     let p = Occt.cone(&cx(), &at(Vec3::ZERO, Vec3::Z), 12.0, 8.0, 20.0).unwrap();
     let top = edges(&p, |m| (m.z - 20.0).abs() < 1e-6);
     same(&Occt.fillet(&cx(), &p, &top.iter().map(|e| (*e, 2.0)).collect::<Vec<_>>()).unwrap());
+    // and of a straight one, with a small flat end left
+    let p = peg(Vec3::ZERO, Vec3::Z, 8.0, 20.0);
+    let top = edges(&p, |m| (m.z - 20.0).abs() < 1e-6);
+    for r in [2.0, 5.0, 7.5] { same(&Occt.fillet(&cx(), &p, &top.iter().map(|e| (*e, r)).collect::<Vec<_>>()).unwrap()); }
+}
+/// A ball that is cut off near its top keeps the flat end, and the ball is still found.
+#[test]
+fn a_flat_end_is_none_of_a_ball() {
+    let ball = Occt.sphere(&cx(), &at(Vec3::ZERO, Vec3::Z), 20.0).unwrap();
+    for h in [12.0, 17.5, 19.0] { same(&one(BoolOp::Difference, &ball, &[&cuboid(v(-30.0, -30.0, h), v(60.0, 60.0, 30.0))])); }
 }
 
 // Triangles from SolidWorks and Fusion files.
@@ -242,4 +252,82 @@ fn a_ply_text_may_hold_more_than_it_says() {
     let t = "ply\nformat ascii 1.0\nelement vertex 4\nproperty float x\nproperty float y\nproperty float z\nelement face 4\nproperty list uchar int vertex_indices\nproperty uchar red\nend_header\n0 0 0\n9 0 0\n0 9 0\n0 0 9\n3 0 2 1 9 1 1 1\n3 0 1 3 9 1 1 1\n3 1 2 3 9 1 1 1\n3 2 0 3 9 1 1 1\n";
     let m = read(Kind::Ply, t.as_bytes()).unwrap();
     assert_eq!((m.bodies[0].mesh.corners.len(), m.bodies[0].mesh.triangles.clone()), (4, vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]));
+}
+
+/// A few lines that ask for more than any computer has: things inside of themselves, and corners without numbers.
+#[test]
+fn small_files_that_ask_for_everything() {
+    use std::io::Write;
+    let pack = |model: &str| { let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![])); z.start_file("3D/3dmodel.model", zip::write::SimpleFileOptions::default()).unwrap(); z.write_all(model.as_bytes()).unwrap(); z.finish().unwrap().into_inner() };
+    let many = |of: &str, n: usize| format!("<components>{}</components>", format!("<component objectid=\"{of}\"/>").repeat(n));
+    let mesh = "<mesh><vertices><vertex x=\"0\" y=\"0\" z=\"0\"/><vertex x=\"1\" y=\"0\" z=\"0\"/><vertex x=\"0\" y=\"1\" z=\"0\"/></vertices><triangles><triangle v1=\"0\" v2=\"1\" v3=\"2\"/></triangles></mesh>";
+    let file = |objects: String| pack(&format!("<model unit=\"millimeter\"><resources>{objects}</resources><build><item objectid=\"1\"/></build></model>"));
+    let from = std::time::Instant::now();
+    // in itself, in each other, and a hundred of a hundred of a hundred
+    assert!(read(Kind::ThreeMf, &file(format!("<object id=\"1\">{}</object>", many("1", 50)))).is_err());
+    assert!(read(Kind::ThreeMf, &file(format!("<object id=\"1\">{}</object><object id=\"2\">{}</object>", many("2", 50), many("1", 50)))).is_err());
+    assert!(read(Kind::ThreeMf, &file((1..8).map(|i| format!("<object id=\"{i}\">{}</object>", many(&(i + 1).to_string(), 100))).collect::<String>() + &format!("<object id=\"8\">{mesh}</object>"))).is_err());
+    // twenty levels are no mistake, and none is lost without a word
+    let m = read(Kind::ThreeMf, &file((1..20).map(|i| format!("<object id=\"{i}\">{}</object>", many(&(i + 1).to_string(), 1))).collect::<String>() + &format!("<object id=\"20\">{mesh}</object>"))).unwrap();
+    assert_eq!(m.bodies.len(), 1);
+    let ply = format!("ply\nformat ascii 1.0\n{}end_header\n", "element vertex 60000000\n".repeat(40));
+    assert!(read(Kind::Ply, ply.as_bytes()).is_err());
+    assert!(from.elapsed().as_secs() < 20, "{:?}", from.elapsed());
+}
+
+/// Files with wild bytes and numbers in them: read or refused, and always soon. `cargo test` tries a few, `WILD=20000` more.
+#[test]
+fn files_with_wild_bytes() {
+    let p = one(BoolOp::Difference, &cuboid(Vec3::ZERO, v(20.0, 10.0, 5.0)), &[&peg(v(5.0, 5.0, -1.0), Vec3::Z, 2.0, 9.0)]);
+    let text = b"ply\nformat ascii 1.0\nelement vertex 4\nproperty float x\nproperty float y\nproperty float z\nelement face 4\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n9 0 0\n0 9 0\n0 0 9\n3 0 2 1\n3 0 1 3\n3 1 2 3\n3 0 3 2\n".to_vec();
+    let (mut stl, whole) = (b"solid a\n".to_vec(), read(Kind::Stl, &written(&p, Format::Stl)).unwrap());
+    for t in &whole.bodies[0].mesh.triangles { stl.extend(b"facet normal 0 0 0\nouter loop\n"); for c in t { let c = whole.bodies[0].mesh.corners[*c as usize]; stl.extend(format!("vertex {} {} {}\n", c.x, c.y, c.z).bytes()); } stl.extend(b"endloop\nendfacet\n"); }
+    stl.extend(b"endsolid a\n");
+    let w = &whole.bodies[0].mesh;
+    let obj = (w.corners.iter().map(|c| format!("v {} {} {}\n", c.x, c.y, c.z)).collect::<String>() + &w.triangles.iter().map(|t| format!("f {} {} {}\n", t[0] + 1, t[1] + 1, t[2] + 1)).collect::<String>()).into_bytes();
+    let good = [(Kind::Stl, written(&p, Format::Stl)), (Kind::Stl, stl), (Kind::Obj, obj), (Kind::ThreeMf, written(&p, Format::ThreeMf)), (Kind::Ply, text)];
+    let mut seed = 1u64;
+    let mut any = move |n: usize| { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); ((seed >> 33) % n.max(1) as u64) as usize };
+    let wild: [&[u8]; 16] = [b"0", b"-1", b"1e300", b"-1e300", b"1e-300", b"NaN", b"inf", b"4294967295", b"4294967296", b"99999999999999999999", b"", b"\n", b" ", b"\xff\xff\xff\xff", b"\0\0\0\0", b"\xe2\x82"];
+    for i in 0..std::env::var("WILD").ok().and_then(|n| n.parse().ok()).unwrap_or(300) {
+        let (k, mut b) = good[i % good.len()].clone();
+        for _ in 0..=any(4) {
+            let n = b.len();
+            if n < 8 { break; }
+            let at = any(n - 4);
+            match any(5) {
+                0 => b.truncate(at),
+                1 => b[at] = any(256) as u8,
+                2 => { let w = wild[any(wild.len())]; b[at..at + 4].iter_mut().zip(w).for_each(|(b, w)| *b = *w); }
+                3 => { let to = (at + any(60)).min(n); let w = b[at..to].to_vec(); b.splice(at..at, w); }
+                // a whole number of a text
+                _ => { let word = |c: &u8| c.is_ascii_digit() || matches!(c, b'.' | b'-'); if let Some(a) = b[at..].iter().position(word).map(|a| a + at) { let e = b[a..].iter().position(|c| !word(c)).map_or(n, |e| e + a); b.splice(a..e, wild[any(wild.len())].iter().copied()); } }
+            }
+        }
+        let from = std::time::Instant::now();
+        if let Ok(m) = read(k, &b) && m.bodies.iter().map(|b| b.mesh.triangles.len()).sum::<usize>() < 20_000 { for by in [1.0, 25.4] { let _ = open(&m, by, true); } }
+        assert!(from.elapsed().as_secs() < 30, "{k:?} number {i}: {:?}", from.elapsed());
+    }
+}
+
+#[test]
+fn collada_comes_in_its_size_and_colours() {
+    // a triangle in inches, put in twice: as it is in red, and turned over by a mirror in blue
+    let t = r##"<?xml version="1.0"?><COLLADA version="1.4.1"><asset><unit meter="0.0254"/></asset>
+<library_effects><effect id="e1"><profile_COMMON><technique sid="t"><phong><diffuse><color>1 0 0 1</color></diffuse></phong></technique></profile_COMMON></effect>
+<effect id="e2"><profile_COMMON><technique sid="t"><lambert><diffuse><color>0 0 1 1</color></diffuse></lambert></technique></profile_COMMON></effect></library_effects>
+<library_materials><material id="m1"><instance_effect url="#e1"/></material><material id="m2"><instance_effect url="#e2"/></material></library_materials>
+<library_geometries><geometry id="g"><mesh><source id="p"><float_array id="a" count="9">0 0 0 1 0 0 0 1 0</float_array><technique_common><accessor source="#a" count="3" stride="3"/></technique_common></source>
+<vertices id="v"><input semantic="POSITION" source="#p"/></vertices><triangles count="1" material="s"><input semantic="VERTEX" source="#v" offset="0"/><p>0 1 2</p></triangles></mesh></geometry></library_geometries>
+<library_visual_scenes><visual_scene id="s1">
+<node><instance_geometry url="#g"><bind_material><technique_common><instance_material symbol="s" target="#m1"/></technique_common></bind_material></instance_geometry></node>
+<node><translate>0 0 2</translate><scale>-1 1 1</scale><instance_geometry url="#g"><bind_material><technique_common><instance_material symbol="s" target="#m2"/></technique_common></bind_material></instance_geometry></node>
+</visual_scene></library_visual_scenes><scene><instance_visual_scene url="#s1"/></scene></COLLADA>"##;
+    let m = read(Kind::Dae, t.as_bytes()).unwrap();
+    assert_eq!(m.bodies.iter().map(|b| b.color).collect::<Vec<_>>(), [Some([255, 0, 0]), Some([0, 0, 255])]);
+    let normal = |b: &crate::Body| { let [x, y, z] = b.mesh.triangles[0].map(|c| b.mesh.corners[c as usize]); (y - x).cross(z - x) };
+    assert!(m.bodies.iter().all(|b| (normal(b) - Vec3::Z * 25.4 * 25.4).norm() < 1e-9), "a mirror may not turn it inside out");
+    assert!(m.bodies[1].mesh.corners.iter().all(|c| (c.z - 50.8).abs() < 1e-9 && c.x < 1e-9));
+    for i in 0..t.len() { let _ = read(Kind::Dae, &t.as_bytes()[..i]); }
+    assert!(read(Kind::Dae, b"<COLLADA/>").map_or(true, |m| m.bodies.is_empty()));
 }

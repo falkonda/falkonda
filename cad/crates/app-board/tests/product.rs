@@ -95,7 +95,7 @@ fn what_is_broken_is_said() {
     for (what, f) in &bad {
         let mut m = barrier(600.0);
         f(&mut m);
-        match m.start() { Err(e) => { println!("{what}: {e}"); assert!(e.len() > 10 && !e.contains("panicked"), "{what}: {e}"); } Ok(_) => panic!("{what} was not noticed") }
+        match m.start() { Err(e) => { println!("{what}: {e:?}"); assert!(e.english().len() > 10 && !e.contains("panicked"), "{what}: {e:?}"); } Ok(_) => panic!("{what} was not noticed") }
     }
     std::fs::remove_dir_all(&dir).ok();
 }
@@ -117,11 +117,11 @@ fn it_bears_everything() {
     for (what, f) in odd {
         let mut m = barrier(600.0);
         f(&mut m);
-        let mut p = m.start().unwrap_or_else(|e| panic!("{what}: {e}"));
+        let mut p = m.start().unwrap_or_else(|e| panic!("{what}: {e:?}"));
         let from = std::time::Instant::now();
-        p.run(0.1).unwrap_or_else(|e| panic!("{what}: {e}"));
+        p.run(0.1).unwrap_or_else(|e| panic!("{what}: {e:?}"));
         tap(&mut p);
-        p.run(0.4).unwrap_or_else(|e| panic!("{what}: {e}"));
+        p.run(0.4).unwrap_or_else(|e| panic!("{what}: {e:?}"));
         let s = p.shot();
         println!("{what}: {:.1}°, {:?}, {:.1} s", angle(&mut p), s.seen.motors[0], from.elapsed().as_secs_f64());
         assert!(s.joints.values().chain(&s.loads).all(|v| v.is_finite()) && s.seen.motors[0].amps.is_finite() && s.seen.motors[0].speed.is_finite(), "{what}: {s:?}");

@@ -20,7 +20,7 @@ fn main() {
     let find = |n: &str| p.steps.iter().find(|s| s.name == n).unwrap().id;
     for (what, at, v) in [("reach", At::Param("reach".into()), 151.0), ("thickness", At::Param("thick".into()), 21.0), ("pocket depth", At::Step(find("Pockets"), Key::new("h")), 15.0), ("bolt circle", At::Step(find("Bolt circle"), Key("circle", 0)), 55.0), ("outer round", At::Step(find("Fillet outer edges"), Key::new("r")), 2.5), ("chamfer", At::Step(find("Chamfer bores"), Key::new("r")), 0.7)] {
         let mut q = p.clone();
-        if let Err(e) = q.set_value(&at, v) { println!("{what}: {e}"); continue; }
+        if let Err(e) = q.set_value(&at, v) { println!("{what}: {}", e.english()); continue; }
         let full = eng.build(&q, &Order::default()).unwrap();
         let t = Instant::now();
         let seen = eng.seen(&full.bodies[0], fine_for(200.0)).map(|s| s.mesh.tri.len());

@@ -32,7 +32,9 @@ install -Dm644 LICENSE "$root/usr/share/doc/$name/LICENSE"
 install -Dm644 kernel/LICENSE-LGPL-2.1.txt "$root/usr/share/doc/$name/LICENSE-LGPL-2.1.txt"
 install -Dm644 kernel/OCCT_LGPL_EXCEPTION.txt "$root/usr/share/doc/$name/OCCT_LGPL_EXCEPTION.txt"
 install -Dm644 crates/app-exchange/LICENCE-cadmpeg.txt "$root/usr/share/doc/$name/LICENCE-cadmpeg.txt"
+install -Dm644 crates/app-exchange/LICENCE-acadrust.txt "$root/usr/share/doc/$name/LICENCE-acadrust.txt"
 install -Dm644 crates/app/assets/fonts/LICENCE-ubuntu-fonts.txt "$root/usr/share/doc/$name/LICENCE-ubuntu-fonts.txt"
+install -Dm644 crates/app-puck/LICENCE-anvil-3dmouse.txt "$root/usr/share/doc/$name/LICENCE-anvil-3dmouse.txt"
 for f in LICENSE NOTICE LICENCES-OTHERS.md; do install -Dm644 renderer/$f "$root/usr/share/doc/$name/renderer/$f"; done
 # what the licence of the kernel asks for: its texts, and its source with our changes
 [ -e .kernel/NOTICE ] || { echo "run kernel/setup.sh first" >&2; exit 1; }

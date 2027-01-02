@@ -11,6 +11,7 @@ publish = false
 workspace = true
 
 [dependencies]
+ecad-say = { workspace = true }
 # only its flat areas: exact unions and offsets on a grid of 0.1 µm
 app-print = { path = "../app-print" }
 rayon = "1"

@@ -1,5 +1,6 @@
 //! Cables that the board app knows already: which plug goes to which, by which wires, and where they branch. Here they only get their way
 //! through the case.
+use ecad_say::{Said, say};
 use super::cables::meant;
 use super::{Asm, On};
 use crate::app::App;
@@ -65,19 +66,19 @@ impl App {
     }
     /// Reads the cables of the board app and leads them from plug to plug.
     pub fn bring_looms(&mut self) {
-        let Some(file) = self.asm().and_then(|a| a.cables.looms.file.clone()) else { self.tell("The board app has no product with these boards. Add both boards to one there, and join their plugs.", None); return };
+        let Some(file) = self.asm().and_then(|a| a.cables.looms.file.clone()) else { self.tell(say!("The board app has no product with these boards. Add both boards to one there, and join their plugs."), None); return };
         self.looms_of(file);
     }
     pub fn looms_of(&mut self, file: PathBuf) {
         self.asm_halt();
         let boards = self.boards_in();
         let Some(id) = self.here else { return };
-        let hold = self.long("Reading the cables".to_string());
-        self.worker.later(move |_| { let r = harness::read(&file); move |a: &mut App| { drop(hold); if a.here != Some(id) { return; } match r { Ok(l) => a.lead_looms(l, &boards), Err(e) => a.tell(&format!("The cables cannot be read: {e}"), None) } } });
+        let hold = self.long(say!("Reading the cables"));
+        self.worker.later(move |_| { let r = harness::read(&file); move |a: &mut App| { drop(hold); if a.here != Some(id) { return; } match r { Ok(l) => a.lead_looms(l, &boards), Err(e) => a.tell(&say!("The cables cannot be read: {e}"), None) } } });
     }
     fn lead_looms(&mut self, l: Looms, boards: &[(CompId, PathBuf)]) {
         let Some(a) = self.asm() else { return };
-        let mut lost: Vec<String> = vec![];
+        let mut lost: Vec<Said> = vec![];
         let (mut doc, mut fresh, mut kept) = (a.doc.cables.clone(), vec![], 0);
         // which cable each of them became, for those that branch off it
         let mut of: Vec<Option<u32>> = vec![None; l.limbs.len()];
@@ -88,7 +89,7 @@ impl App {
             let names = ends.each_ref().map(|s| s.as_ref().map(|s| (s.on, s.name.clone())));
             // it is there already and keeps its way
             if let Some((k, c)) = doc.iter_mut().find(|(_, c)| names.iter().any(Option::is_some) && alike(c, &names)) { c.wires = wires; if q.thick > 0.0 { c.d = Some(q.thick); } kept += 1; of[i] = Some(*k); continue; }
-            let gone = |t: &Tip| match t { Tip::Plug(p) => format!("{} of {}", p.plug, p.board), Tip::Branch(_, n) => format!("branch {n}") };
+            let gone = |t: &Tip| match t { Tip::Plug(p) => say!("{} of {}", p.plug, p.board), Tip::Branch(_, n) => say!("branch {n}") };
             let there = q.ends.iter().zip(&ends).all(|(t, s)| match t { Tip::Plug(_) => s.is_some(), Tip::Branch(o, _) => of[*o].is_some() });
             if !there { lost.extend(q.ends.iter().zip(&ends).filter(|(t, s)| matches!(t, Tip::Plug(_)) && s.is_none()).map(|(t, _)| gone(t))); continue; }
             of[i] = Some(next);
@@ -99,11 +100,11 @@ impl App {
         lost.dedup();
         if fresh.is_empty() { 
             if kept > 0 { self.asm_edit(|d| { d.cables = doc; Ok(()) }); }
-            self.tell(&if !lost.is_empty() { format!("These plugs are not in this assembly: {}", lost.join(", ")) } else if kept > 0 { "All cables of the board app are here already. Their wires are as new.".into() } else { "There is no cable between these boards in the board app yet".into() }, None);
+            self.tell(&if !lost.is_empty() { say!("These plugs are not in this assembly: {}", Said::join(lost.clone(), ", ")) } else if kept > 0 { say!("All cables of the board app are here already. Their wires are as new.") } else { say!("There is no cable between these boards in the board app yet") }, None);
             return;
         }
         let (mech, solids, ok, limbs, before) = (a.doc.mech.clone(), a.solids(), meant(&a.doc), l.limbs, a.cables.runs.clone());
-        let hold = self.long("Leading the cables".to_string());
+        let hold = self.long(say!("Leading the cables"));
         let id = self.here;
         self.worker.later(move |_| {
             let mut runs = before;
@@ -152,7 +153,7 @@ impl App {
                 let first = doc.keys().rev().nth(new - 1).copied();
                 if a.asm_edit(|d| { d.cables = doc; Ok(()) }).is_none() { return; }
                 if let Some(k) = first { a.asm_pick(Some(On::Cable(k)), false); }
-                let say = if lost.is_empty() { format!("{} from the board app", crate::kit::count(new, "cable", "cables")) } else { format!("{} from the board app. These plugs are not in this assembly: {}", crate::kit::count(new, "cable", "cables"), lost.join(", ")) };
+                let say = if lost.is_empty() { say!("{} from the board app", say!("{n} cable|{n} cables", n = new)) } else { say!("{} from the board app. These plugs are not in this assembly: {}", say!("{n} cable|{n} cables", n = new), Said::join(lost.clone(), ", ")) };
                 a.tell(&say, None);
             }
         });

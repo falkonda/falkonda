@@ -136,8 +136,23 @@ impl Look<'_> {
             // a first look, so that not every flat place is gone through
             if r > 40.0 * p.iter().map(|q| q.dist(self.l[f].mid)).fold(0.0, f64::max) || p.iter().any(|q| s.off(*q).abs() > 40.0 * self.tol + 4e-3 * r) { continue; }
             let s = s.turned(s.up(self.l[f].mid).dot(self.l[f].n) > 0.0);
-            if let Some((s, l)) = self.grown(f, s, 8) && self.inner(&l) >= 4 { self.add(out, s, l); }
+            if let Some((s, mut l)) = self.grown(f, s, 8) {
+                // a flat end lies with its rim on a ball too, and one strip round it with both of its rims: what is much wider than the others is meant flat
+                let wide = |f: usize| self.l[f].corners.iter().map(|c| self.at(*c).dist(self.l[f].mid)).fold(0.0, f64::max);
+                let mut w: Vec<f64> = l.iter().map(|f| wide(*f)).collect();
+                w.sort_by(f64::total_cmp);
+                let most = 3.0 * w[w.len() / 2];
+                l.retain(|f| self.l[*f].corners.len() <= 4 || wide(*f) <= most);
+                if l.len() >= 8 && self.inner(&l) >= 4 && !self.two_rims(&s, &l) { self.add(out, s, l); }
+            }
         }
+    }
+    /// Whether all corners lie on two circles round the same axis. Through such a pair there is always a ball: a flat end and the first strip of
+    /// the round beside it are none.
+    fn two_rims(&self, s: &Surf, l: &[usize]) -> bool {
+        let Surf::Ball { o, .. } = s else { return false };
+        let Some(end) = l.iter().max_by_key(|f| self.l[**f].corners.len()).filter(|f| self.l[**f].corners.len() > 4) else { return false };
+        self.levels(*o, self.l[*end].n, l) < 3
     }
     /// Whether the faces lie side by side along the axis, as programs write a cylinder.
     fn staves(&self, d: Vec3, l: &[usize]) -> bool {
@@ -255,6 +270,16 @@ impl Look<'_> {
         for (t, f) in self.of.iter().enumerate() { own[*f].push(t); }
         // a strip round the top of a ring is flat, but only a little away from it everywhere
         let like = |s: &Surf, f: usize| s.curved() && own[f].iter().all(|t| { let p = self.net.t[*t].map(|c| self.at(c)); let m = (p[0] + p[1] + p[2]) * (1.0 / 3.0); let far = p.iter().map(|q| q.dist(m)).fold(0.0, f64::max); s.off(m).abs() < 0.12 * far && s.outward(m).dot(self.l[f].n) > 0.93 });
+        // but a flat end is meant flat: its middle lies in it, and it is much wider than what is round it
+        let wide = |f: usize| self.l[f].corners.iter().map(|c| self.at(*c).dist(self.l[f].mid)).fold(0.0, f64::max);
+        let most: Vec<f64> = out.iter().map(|(_, l)| { let mut w: Vec<f64> = l.iter().map(|f| wide(*f)).collect(); w.sort_by(f64::total_cmp); w.get(w.len() / 2).map_or(0.0, |w| 3.0 * w) }).collect();
+        let flat = |f: usize, k: usize| self.l[f].corners.len() > 4 && wide(f) > most[k] && { let (m, n) = (self.l[f].mid, self.l[f].n); own[f].iter().any(|t| { let p = self.net.t[*t].map(|c| self.at(c)); (0..3).all(|i| (p[(i + 1) % 3] - p[i]).cross(m - p[i]).dot(n) >= 0.0) }) };
+        // but a flat end that the axis goes through is no strip, however small it is
+        let end = |s: &Surf, f: usize| s.axis().is_some_and(|(o, d)| own[f].iter().any(|t| {
+            let p = self.net.t[*t].map(|c| self.at(c) - o);
+            let w = [0, 1, 2].map(|i| p[i].cross(p[(i + 1) % 3]).dot(d));
+            w.iter().all(|w| *w >= -1e-12) || w.iter().all(|w| *w <= 1e-12)
+        }));
         let mut taken = vec![];
         for _ in 0..3 {
             let mut any = false;
@@ -263,7 +288,7 @@ impl Look<'_> {
                 let p: Vec<Vec3> = self.l[f].corners.iter().map(|c| self.at(*c)).collect();
                 let (a, b) = { let m = p[0]; let b = p.iter().copied().max_by(|x, y| x.dist(m).total_cmp(&y.dist(m))).unwrap_or(m); (m, b) };
                 let wide = match (b - a).normalized() { Some(d) => p.iter().map(|q| (*q - a).cross(d).norm()).fold(0.0, f64::max), None => 0.0 };
-                let Some(k) = next[f].iter().filter_map(|g| of[*g]).find(|k| { let s = &out[*k].0; p.iter().all(|q| s.off(*q).abs() <= 2.0 * self.tol) && (wide < 30.0 * self.tol || wide < 0.01 * a.dist(b) || like(s, f)) }) else { continue };
+                let Some(k) = next[f].iter().filter_map(|g| of[*g]).find(|k| { let s = &out[*k].0; p.iter().all(|q| s.off(*q).abs() <= 2.0 * self.tol) && (wide < 30.0 * self.tol || wide < 0.01 * a.dist(b) || like(s, f) && !end(s, f) && !flat(f, *k)) }) else { continue };
                 of[f] = Some(k);
                 out[k].1.push(f);
                 taken.push(f);
@@ -389,7 +414,7 @@ fn neat(net: &Net, f: &mut Faces) {
         let best = if let Surf::Plane { .. } = was { if p.len() > 3 { was.fitted(p).unwrap_or(was) } else { was } } else { was };
         let straight = |d: Vec3| d.x.abs().max(d.y.abs()).max(d.z.abs()) == 1.0;
         let axis = |axes: &mut Vec<(Vec3, Vec3)>, o: Vec3, d: Vec3| -> Vec3 {
-            for (a, e) in axes.iter() { if e.cross(d).norm() < 1e-12 { let v = o - *a; let v = v - d * v.dot(d); if v.norm() < 3.0 * tol { return o - v; } } }
+            for (a, e) in axes.iter() { if e.cross(d).norm() < 1e-12 { let v = o - *a; let v = v - d * v.dot(d); if v.norm() < 3.0 * tol { let (o, h) = (o - v, (o - v).dot(d)); return if straight(d) { o + d * (even_number(h.abs(), tol) * h.signum() - h) } else { o }; } } }
             let o = if straight(d) { place(o) } else { o };
             axes.push((o, d));
             o

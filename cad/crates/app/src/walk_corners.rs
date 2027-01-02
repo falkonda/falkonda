@@ -85,7 +85,7 @@ fn a_line_is_cut_in_two() {
     d.go("key R").click(0.0, 0.0).go("type 60; key Tab; type 40; key Enter; key Esc");
     // near its middle it takes the middle
     d.take_up("split").hover(30.4, 0.0);
-    assert_eq!(d.app().pointer_word().map(|w| w.0).as_deref(), Some("Middle"));
+    assert_eq!(d.app().pointer_word().map(|w| String::from(w.0)).as_deref(), Some("Middle"));
     d.click(30.4, 0.0).go("key Esc");
     assert_eq!(d.lines(), 5, "{}", d.told());
     d.holds_area(2400.0);

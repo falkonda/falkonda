@@ -7,6 +7,7 @@ use crate::sheet::{Paper, Sheet};
 use crate::solids::Solids;
 use crate::trace::{Rect, Trace, polar};
 use crate::words::num;
+use ecad_say::{Said, say};
 use kern_math::Vec2;
 use std::sync::Arc;
 
@@ -144,16 +145,16 @@ impl Page {
     }
     /// Finds out about a frame that was drawn in another program, in millimetres with y down: on which paper it is, where views may
     /// stand in it and where its title block is.
-    pub fn of(mut lines: Vec<(Trace, f64)>, mut words: Vec<Word>) -> Result<Self, String> {
+    pub fn of(mut lines: Vec<(Trace, f64)>, mut words: Vec<Word>) -> Result<Self, Said> {
         lines.retain(|l| bounds(&l.0).min.is_finite());
         let b = lines.iter().fold(Rect::EMPTY, |b, l| b.with(&bounds(&l.0)));
-        if b.is_empty() || !(b.w() > 0.0 && b.h() > 0.0) { return Err("There is no frame in it.".into()); }
+        if b.is_empty() || !(b.w() > 0.0 && b.h() > 0.0) { return Err(say!("There is no frame in it.")); }
         // the smallest paper it fits on without wasting more than a wide margin
         let fits = |s: Vec2| b.w() <= s.x + 0.5 && b.h() <= s.y + 0.5 && b.w() >= s.x - 62.0 && b.h() >= s.y - 62.0;
         let all = Paper::ISO.into_iter().chain(Paper::ANSI).flat_map(|p| [p.size(false), p.size(true)]);
         // either the edge of the paper is drawn, or there is a margin of about a centimetre all around
         let waste = |s: &Vec2| { let (x, y) = ((s.x - b.w()).abs(), (s.y - b.h()).abs()); if x < 1.0 && y < 1.0 { x + y } else { 5.0 + (x - 20.0).abs() + (y - 20.0).abs() } };
-        let Some(size) = all.filter(|s| fits(*s)).min_by(|x, y| waste(x).total_cmp(&waste(y))) else { return Err(format!("It is {} × {} mm large, which is no paper from A4 to A0 or from A to E. It has to be drawn in its real size.", num(b.w(), 0), num(b.h(), 0))) };
+        let Some(size) = all.filter(|s| fits(*s)).min_by(|x, y| waste(x).total_cmp(&waste(y))) else { return Err(say!("It is {} × {} mm large, which is no paper from A4 to A0 or from A to E. It has to be drawn in its real size.", num(b.w(), 0), num(b.h(), 0))) };
         // it stays where it is if the paper begins at nought, as in most programs
         let page = Rect::new(-0.5, -0.5, size.x + 1.0, size.y + 1.0);
         let off = if page.has(b.min) && page.has(b.max) { Vec2::ZERO } else if page.has(Vec2::new(b.min.x, b.min.y + size.y)) && page.has(Vec2::new(b.max.x, b.max.y + size.y)) { Vec2::new(0.0, size.y) } else { size * 0.5 - b.mid() };
@@ -227,9 +228,10 @@ impl Sheet {
 
     /// The fields this sheet has besides the usual ones, and what stands in them.
     pub fn more(&self) -> Vec<(String, String)> {
-        let Some(t) = &self.template else { return vec![] };
-        let mut l = t.more.clone();
-        for p in &t.pages { for w in &p.words { for n in named(&w.text) { if means(n).is_none() && !l.iter().any(|m| same(&m.0, n)) { l.push((n.to_string(), String::new())); } } } }
+        let mut l = self.template.as_ref().map_or(vec![], |t| t.more.clone());
+        for p in self.template.iter().flat_map(|t| &t.pages) { for w in &p.words { for n in named(&w.text) { if means(n).is_none() && !l.iter().any(|m| same(&m.0, n)) { l.push((n.to_string(), String::new())); } } } }
+        // what a rule asks for needs a place where it can stand
+        for n in self.rules.iter().flat_map(|r| r.fields()) { if !l.iter().any(|m| same(&m.0, n)) { l.push((n.clone(), String::new())); } }
         for m in &mut l { if let Some(o) = self.title.more.iter().find(|o| same(&o.0, &m.0)) { m.1.clone_from(&o.1); } }
         l
     }
@@ -242,7 +244,14 @@ impl Sheet {
     /// Another look, or the usual one. Everything keeps its place as well as it can.
     pub fn set_template(&mut self, all: &Solids, t: Option<Arc<Template>>) {
         if self.template == t { return; }
-        self.over(all, t, (self.paper, self.upright), None, self.third);
+        self.over(all, (t, self.rules.clone()), (self.paper, self.upright), None, self.third);
+    }
+
+    /// Another company's rules. Only the fields they ask for change how the sheet looks.
+    pub fn set_rules(&mut self, all: &Solids, r: Option<Arc<crate::rules::Rules>>) {
+        let fields = |r: &Option<Arc<crate::rules::Rules>>| r.iter().flat_map(|r| r.fields().cloned().collect::<Vec<_>>()).collect::<Vec<_>>();
+        if fields(&self.rules) == fields(&r) { self.rules = r; return; }
+        self.over(all, (self.template.clone(), r), (self.paper, self.upright), Some(self.scale), self.third);
     }
 
     /// A field of the title block at a place of the paper: its number in [`Cell::ALL`], and after those the ones of [`Sheet::more`].
@@ -294,13 +303,13 @@ impl Sheet {
     // ---- above the usual block ----
 
     /// How high the row with the company is, and how many rows of fields are below it.
-    fn above(&self) -> (f64, usize) { self.template.as_ref().map_or((0.0, 0), |t| (if t.logo.is_some() || !t.company.trim().is_empty() { 14.0 } else { 0.0 }, self.more().len().div_ceil(3))) }
+    fn above(&self) -> (f64, usize) { (if self.template.as_ref().is_some_and(|t| t.logo.is_some() || !t.company.trim().is_empty()) { 14.0 } else { 0.0 }, self.more().len().div_ceil(3)) }
     /// How much higher the usual block is with it.
     pub(crate) fn extra(&self) -> f64 { let (a, n) = self.above(); a + 12.0 * n as f64 }
     fn more_box(&self, i: usize) -> Rect { let (b, n) = (self.block(), self.more().len()); let row = i / 3; let many = (n - 3 * row).clamp(1, 3) as f64; let w = b.w() / many; Rect::new(b.min.x + w * (i % 3) as f64, b.min.y + self.above().0 + 12.0 * row as f64, w, 12.0) }
     pub(crate) fn company(&self, p: &mut Pen, b: &Rect) {
-        let (Some(t), (high, _)) = (self.template.clone(), self.above()) else { return };
-        if high > 0.0 {
+        let (high, _) = self.above();
+        if high > 0.0 && let Some(t) = self.template.clone() {
             let x = t.logo.as_ref().map_or(0.0, |g| g.put(&Rect::new(b.min.x + 2.0, b.min.y + 2.0, 70.0, high - 4.0), p.out) + 3.0);
             p.fitted(Tag::Frame, Vec2::new(b.min.x + 2.0 + x, b.min.y + 0.5 * high + 2.5), &t.company, 5.0, b.w() - x - 4.0);
             p.line(Tag::Frame, Vec2::new(b.min.x, b.min.y + high), Vec2::new(b.max.x, b.min.y + high), p.thin);

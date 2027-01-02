@@ -1,5 +1,6 @@
 //! What the pointer does on a drawing while no drawing tool has it: pointing, picking, and pulling. Loose things go
 //! along with the hand. Held ones change the size that holds them.
+use ecad_say::{Said, say};
 use super::flat::{Flat, ahead, curve, is_dot};
 use super::rules::{self, Fight, Rule, Tried};
 use super::sizes::{self, is_angle, is_size, words};
@@ -42,7 +43,7 @@ pub enum Hand {
 /// Something loose that goes along.
 pub struct Carry { what: Thing, /** Where a point was when the hand took it. */ p0: Option<Point2>, from: Point2, base: Sketch, pull: Pull, skip: (Vec<PointId>, Vec<EntityId>), join: Option<Snap>, /** A later step uses the drawing, so the part follows. */ live: bool }
 /// Something held. Pulling at it changes the size that moves it most directly.
-pub struct Lever { from: Point2, n: Vec2, by: Option<(ConId, f64, f64)>, name: String, told: bool }
+pub struct Lever { from: Point2, n: Vec2, by: Option<(ConId, f64, f64)>, name: Said, told: bool }
 
 /// What to look for under the pointer.
 #[derive(Clone, Copy, Default)]
@@ -118,21 +119,21 @@ fn turned(was: &Sketch, now: &Sketch, n: &Names, c: &Constraint) -> Option<Refus
         let (Some(a), Some(b), Some(x), Some(y)) = (was.point(*a), was.point(*b), now.point(x), now.point(y)) else { return false };
         a.dist(b) > 1e-6 && ahead(a, b).dot(ahead(x, y)) < -0.2
     })?;
-    let name = n.of(e.id);
-    Some(Refusal { why: if matches!(c.kind, ConKind::Rad(_)) { format!("There is no room for it, the {name} is too short.") } else { format!("The {name} would turn around.") }, ..Default::default() })
+    let name = rules::of(n, e.id);
+    Some(Refusal { why: if matches!(c.kind, ConKind::Rad(_)) { say!("There is no room for it, the {name} is too short.") } else { say!("The {name} would turn around.") }.into(), ..Default::default() })
 }
 
 /// What a changed number makes of the drawing, and of the parameters behind it.
 pub struct Change { pub sk: Sketch, pub part: Option<Part> }
 
 impl Session {
-    pub fn why_follows(&self, id: ConId) -> String {
-        let Some(c) = self.con(id) else { return "the others".into() };
+    pub fn why_follows(&self, id: ConId) -> Said {
+        let Some(c) = self.con(id) else { return say!("the others") };
         let mut t = self.sk.clone();
         t.remove(&[], &[id]);
         let by = match t.add(c.kind) { Ok(Added::Follows { by, .. }) => by, Err(r) => r.clash, _ => vec![] };
-        let l: Vec<String> = by.iter().filter_map(|b| self.con(*b)).filter(|q| is_size(q)).take(2).map(|q| rules::low(&rules::long_name(&self.sk, &self.know.names, q))).collect();
-        if l.is_empty() { "the others".into() } else { l.join(" and ") }
+        let l = rules::and_all(by.iter().filter_map(|b| self.con(*b)).filter(|q| is_size(q)).take(2).map(|q| rules::low_name(&self.sk, &self.know.names, q)));
+        if l.is_empty() { say!("the others") } else { l }
     }
     /// Everything a thing speaks about, so that all of it can light up.
     pub fn reach(&self, l: &[Thing]) -> Reach {
@@ -260,7 +261,7 @@ impl App {
             Some(Thing::Ent(e)) if e.axis().is_none() && !is_dot(&s.sk, *e) => {
                 let (e, own) = (*e, rules::size_of(&s.sk, *e).map(|c| c.id));
                 if s.sk.entity(e).is_some_and(|e| e.is_curve()) { self.pick_thing(Some(Thing::Ent(e)), false, Some(at)); self.type_curve(None); return true; }
-                if let Some(id) = own { self.type_size(id, None); } else { self.pick_thing(Some(Thing::Ent(e)), false, None); self.type_own("sk loose", "bar", None); }
+                if let Some(id) = own { self.type_size(id, None); } else { self.pick_thing(Some(Thing::Ent(e)), false, None); self.type_own(ecad_say::code("sk loose"), "bar", None); }
                 true
             }
             Some(Thing::Text(id)) => { self.pick_thing(Some(Thing::Text(*id)), false, Some(at)); self.write_words(); true }
@@ -329,9 +330,9 @@ impl App {
                     let now = s.con(id).map_or(v, |c| c.value);
                     s.hand = Hand::Lever(l);
                     if (v - now).abs() > 1e-9 && self.sk_set(id, v, false).is_ok() && let Some(s) = self.session_mut() && let Hand::Lever(l) = &mut s.hand { l.told = true; }
-                    if let Some(s) = self.session_mut() && let Hand::Lever(l) = &s.hand && let Some(c) = s.con(id) { let w = format!("{} {}", l.name, words(&c.kind, c.value)); s.say(w, Tone::Plain); }
+                    if let Some(s) = self.session_mut() && let Hand::Lever(l) = &s.hand && let Some(c) = s.con(id) { let w = l.name.clone().then(Said::measure(words(&c.kind, c.value)), " "); s.say(w, Tone::Plain); }
                 } else {
-                    if !l.told { l.told = true; let origin = l.name.is_empty(); s.hand = Hand::Lever(l); self.tell(if origin { "The origin stays where it is" } else { "This is held in place. No size of this sketch moves it." }, None); } else { s.hand = Hand::Lever(l); }
+                    if !l.told { l.told = true; let origin = l.name.is_empty(); s.hand = Hand::Lever(l); self.tell(if origin { say!("The origin stays where it is") } else { say!("This is held in place. No size of this sketch moves it.") }, None); } else { s.hand = Hand::Lever(l); }
                 }
             }
             h => s.hand = h,
@@ -352,7 +353,7 @@ impl App {
 
     /// Which size moves this most directly? Each is changed a little on a copy to find out.
     fn lever(&self, q: &Thing, from: Point2, to: Point2) -> Lever {
-        let none = |name: &str| Lever { from, n: Vec2::ZERO, by: None, name: name.into(), told: false };
+        let none = |name: &'static str| Lever { from, n: Vec2::ZERO, by: None, name: Said::same(name), told: false };
         let Some(s) = self.session() else { return none("") };
         let sk = &s.sk;
         if *q == Thing::Point(PointId::ORIGIN) { return none(""); }
@@ -371,7 +372,7 @@ impl App {
             if gain.abs() > 0.15 && best.is_none_or(|b| score > b.0 + 1e-6) { best = Some((score, c.id, gain, c.value)); }
         }
         match best {
-            Some((_, id, gain, v0)) => Lever { from, n, by: Some((id, gain, v0)), name: s.con(id).map_or(String::new(), |c| rules::long_name(sk, &s.know.names, c)), told: false },
+            Some((_, id, gain, v0)) => Lever { from, n, by: Some((id, gain, v0)), name: s.con(id).map_or(Said::default(), |c| rules::long_name(sk, &s.know.names, c)), told: false },
             None => none("held"),
         }
     }
@@ -382,7 +383,7 @@ impl App {
         self.settle();
         if let Some(s) = self.session_mut() { s.undone = 0; s.learn(true); }
         let Some(c) = self.session().and_then(|s| s.con(id)).cloned() else { return };
-        self.tell(&format!("{} is now {}", l.name, words(&c.kind, c.value)), Self::undo_act());
+        self.tell(&say!("{} is now {}", l.name, words(&c.kind, c.value)), Self::undo_act());
     }
     /// The size that is being changed by pulling at something, so that it can light up.
     pub fn pulled_size(&self) -> Option<ConId> { if let Hand::Lever(l) = &self.session()?.hand { l.by.map(|b| b.0) } else { None } }
@@ -399,20 +400,20 @@ impl App {
         let sum = c.text.clone().filter(|t| !plain(t));
         let drives = sum.as_deref().map(str::trim).filter(|t| w.part.named(t).is_some()).map(String::from);
         let angle = is_angle(&c.kind);
-        Some(Info { value: sizes::value(at, c, s.posed().is_some()), sign: sizes::sign(&c.kind), kind: if angle { Kind::Angle } else { Kind::Length }, min: 0.0, max: if angle { 360.0 } else { 10000.0 }, sum, drives, name: rules::long_name(&s.sk, &s.know.names, c) })
+        Some(Info { value: sizes::value(at, c, s.posed().is_some()), sign: sizes::sign(&c.kind), kind: if angle { Kind::Angle } else { Kind::Length }, min: 0.0, max: if angle { 360.0 } else { 10000.0 }, sum, drives, name: rules::long_name(&s.sk, &s.know.names, c).into() })
     }
     /// Tries a number on a copy. With a sum typed for it, or with the parameters behind it.
     fn try_size(&self, id: ConId, v: f64, text: Option<&str>) -> Result<Change, Refusal> {
-        let no = |why: String| Refusal { why, ..Default::default() };
-        let (Some(w), Some(s)) = (self.work(), self.session()) else { return Err(no("Nothing is open".into())) };
-        let c = s.con(id).ok_or_else(|| no("This size is not there any more".into()))?;
+        let no = |why: Said| Refusal { why: why.into(), ..Default::default() };
+        let (Some(w), Some(s)) = (self.work(), self.session()) else { return Err(no(say!("Nothing is open"))) };
+        let c = s.con(id).ok_or_else(|| no(say!("This size is not there any more")))?;
         let mut sk = s.sk.clone();
         let mut part = None;
         if let Some(t) = text { sk.set_sum(id, v, t)?; }
         else if c.text.as_deref().is_some_and(|t| !plain(t)) && s.base().constraint(id).is_some() {
             // the parameter behind it changes, and with it every other sum
             let mut p = w.part.clone();
-            p.set_value(&At::Step(s.step, Key("size", id.number())), v).map_err(no)?;
+            p.set_value(&At::Step(s.step, Key("size", id.number())), v).map_err(|e| no(Said::from(e)))?;
             let vals = p.values();
             let list: Vec<(ConId, f64)> = p.step(s.step).and_then(|q| q.sketch()).map(|k| k.constraints().iter().filter_map(|c| Some((c.id, vals.of(c.text.as_deref()?).ok()?))).collect()).unwrap_or_default();
             if let Some(k) = p.step(s.step).and_then(|q| q.sketch()) { sk = k.clone(); }
@@ -435,14 +436,14 @@ impl App {
     }
     /// Changes a number. What cannot be is refused, with the nearest number that can. While the hand still slides, the
     /// size goes as far as it can and the words come back for the foot of the scale.
-    pub fn sk_set(&mut self, id: ConId, v: f64, done: bool) -> Result<Option<String>, String> { self.sk_change(id, v, None, done) }
-    fn sk_change(&mut self, id: ConId, v: f64, text: Option<&str>, done: bool) -> Result<Option<String>, String> {
+    pub fn sk_set(&mut self, id: ConId, v: f64, done: bool) -> Result<Option<String>, Said> { self.sk_change(id, v, None, done) }
+    fn sk_change(&mut self, id: ConId, v: f64, text: Option<&str>, done: bool) -> Result<Option<String>, Said> {
         self.dirty = true;
-        let Some(c) = self.session().and_then(|s| s.con(id)).cloned() else { return Err("This size is not there any more".into()) };
+        let Some(c) = self.session().and_then(|s| s.con(id)).cloned() else { return Err(say!("This size is not there any more")) };
         let waits = self.session().and_then(|s| s.tool.as_ref()).and_then(|t| t.got()) == Some(id);
         match self.try_size(id, v, text) {
             Ok(n) => {
-                if n.sk.constraint(id).is_some_and(|c| c.driven) { let by = self.session().map_or(String::new(), |s| s.why_follows(id)); self.tell(&format!("This one only measures. It follows from {by}."), None); return Ok(None); }
+                if n.sk.constraint(id).is_some_and(|c| c.driven) { let by = self.session().map_or(Said::default(), |s| s.why_follows(id)); self.tell(&say!("This one only measures. It follows from {by}."), None); return Ok(None); }
                 if let Some(s) = self.session_mut() { s.slip = None; }
                 if waits { if let Some(s) = self.session_mut() { s.show(n.sk); } self.tool_changed(v); } else { self.commit_all(n, done); }
                 Ok(None)
@@ -450,15 +451,16 @@ impl App {
             Err(r) => {
                 let best = self.nearest_size(id, v);
                 let why = match best {
-                    Some(b) if matches!(c.kind, ConKind::Rad(_)) && v > b && b > c.value => format!("There is room for {} at most.", words(&c.kind, b)),
-                    Some(b) => format!("The other sizes allow {} or {}.", words(&c.kind, b), if v < b { "more" } else { "less" }),
+                    Some(b) if matches!(c.kind, ConKind::Rad(_)) && v > b && b > c.value => say!("There is room for {} at most.", words(&c.kind, b)),
+                    Some(b) if v < b => say!("The other sizes allow {} or more.", words(&c.kind, b)),
+                    Some(b) => say!("The other sizes allow {} or less.", words(&c.kind, b)),
                     None => r.why.clone(),
                 };
                 if done {
                     let until = self.clock + super::SLIP;
                     let settled = waits;
                     if !settled { self.settle(); }
-                    if let Some(s) = self.session_mut() { s.slip = Some(Slip { con: Some(id), say: format!("{} does not work.", words(&c.kind, v)), why, best, until }); }
+                    if let Some(s) = self.session_mut() { s.slip = Some(Slip { con: Some(id), say: say!("{} does not work.", words(&c.kind, v)), why, best, until }); }
                     return Ok(None);
                 }
                 if let Some(b) = best && let Ok(n) = self.try_size(id, b, None) { if waits { if let Some(s) = self.session_mut() { s.show(n.sk); } self.tool_changed(b); } else { self.commit_all(n, false); } }
@@ -473,12 +475,12 @@ impl App {
         if ok { self.commit(n.sk, done); }
     }
     /// A sum that was typed, like width / 2.
-    pub fn sk_sum(&mut self, id: ConId, text: &str) -> Result<(), String> {
+    pub fn sk_sum(&mut self, id: ConId, text: &str) -> Result<(), Said> {
         let (Some(w), Some(s)) = (self.work(), self.session()) else { return Ok(()) };
         let v = w.vals.of(text)?;
         // its own name in its own sum would go round in a circle
-        if s.base().constraint(id).is_some() { let mut p = w.part.clone(); if let Some(Some(k)) = p.step_mut(s.step).map(|q| q.sketch_mut()) { k.set_text(id, Some(text.trim().to_string())); } if let Some(name) = s.con(id).and_then(|c| c.name.clone()) && let Some(why) = p.values().bad.get(&name) { return Err(why.clone()); } }
-        if v < 0.0 { return Err("Use 0 or more".into()); }
+        if s.base().constraint(id).is_some() { let mut p = w.part.clone(); if let Some(Some(k)) = p.step_mut(s.step).map(|q| q.sketch_mut()) { k.set_text(id, Some(text.trim().to_string())); } if let Some(name) = s.con(id).and_then(|c| c.name.clone()) && let Some(why) = p.values().bad.get(&name) { return Err(Said::from(why.clone())); } }
+        if v < 0.0 { return Err(say!("Use 0 or more")); }
         self.sk_change(id, v, Some(text.trim()), true).map(|_| ())
     }
     /// Opens the number of a size where it stands on the drawing.
@@ -500,13 +502,13 @@ impl App {
         match t.add(ask.clone()) {
             Ok(a) => {
                 self.commit(t, done);
-                if matches!(a, Added::Follows { .. }) { self.tell("This follows from the others already, so it only measures", None); }
+                if matches!(a, Added::Follows { .. }) { self.tell(say!("This follows from the others already, so it only measures"), None); }
                 Some(a.id())
             }
             Err(r) => {
                 if !done { return None; }
                 let at = s.at.or_else(|| s.sel.last().and_then(|q| centre(s, q))).unwrap_or(Point2::ZERO);
-                let f = Fight::new(&s.sk, &s.know.names, words(&k, v.unwrap_or(0.0)), &[ask], &r, at);
+                let f = Fight::new(&s.sk, &s.know.names, Said::measure(words(&k, v.unwrap_or(0.0))), &[ask], &r, at);
                 if let Some(s) = self.session_mut() { s.fight = Some(f); }
                 self.dirty = true;
                 None
@@ -540,18 +542,18 @@ impl App {
         Some(Info { value: v, sign: sizes::sign(&kind), kind: if angle { Kind::Angle } else { Kind::Length }, min: 0.0, max: if angle { 360.0 } else { 10000.0 }, sum: None, drives: None, name: sizes::kind_name(&kind).into() })
     }
     /// The first change makes a size of it, every other changes that one.
-    pub fn sk_own_set(&mut self, k: &str, v: f64, text: Option<&str>, done: bool) -> Result<Option<String>, String> {
+    pub fn sk_own_set(&mut self, k: &str, v: f64, text: Option<&str>, done: bool) -> Result<Option<String>, Said> {
         if self.field_set(k, v, text, done) { return Ok(None); }
         if k == super::curves::FULLNESS { return self.full_set(v, done).map(|()| None); }
-        let Some(kind) = self.loose_kind(k) else { return Err("This is not there any more".into()) };
+        let Some(kind) = self.loose_kind(k) else { return Err(say!("This is not there any more")) };
         let there = self.session().and_then(|s| rules::there(&s.sk, &kind)).filter(|c| is_size(c)).map(|c| c.id);
         if let Some(id) = there { return if let Some(t) = text { self.sk_sum(id, t).map(|()| None) } else { self.sk_set(id, v, done) }; }
         if k.starts_with("sk way") { self.keep_would(); }
-        if self.hold(kind, Some(v), text, done).is_none() && !done { return Err("This does not fit the other sizes".into()); }
+        if self.hold(kind, Some(v), text, done).is_none() && !done { return Err(say!("This does not fit the other sizes")); }
         Ok(None)
     }
     /// A number of the sketch was typed. Everything that has to be said about it is said here.
-    pub fn sk_typed(&mut self, n: &N, v: f64, text: &str) -> Result<(), String> {
+    pub fn sk_typed(&mut self, n: &N, v: f64, text: &str) -> Result<(), Said> {
         let sum = !plain(text);
         match n {
             N::Own(k) => { self.sk_own_set(k, v, sum.then_some(text), true)?; }
@@ -578,7 +580,7 @@ impl App {
         if ents.is_empty() && cons.is_empty() && texts.is_empty() && many.is_empty() {
             if self.drop_curve_points() { return; }
             let Some(s) = self.session() else { return };
-            if s.sel.iter().any(|q| q.shape().is_some()) { self.tell("Pick the lines around the shape to delete them", None); } else if !s.sel.is_empty() { self.tell("Points go with their lines", None); }
+            if s.sel.iter().any(|q| q.shape().is_some()) { self.tell(say!("Pick the lines around the shape to delete them"), None); } else if !s.sel.is_empty() { self.tell(say!("Points go with their lines"), None); }
             return;
         }
         let n = ents.len();
@@ -586,7 +588,7 @@ impl App {
         t.remove(&ents, &cons);
         if let Some(s) = self.session_mut() { s.sel.clear(); s.fight = None; s.hot = None; s.texts.retain(|t| !texts.contains(&t.id)); s.repeats.retain(|r| !many.contains(&r.id)); }
         self.commit(t, true);
-        if n > 3 { self.tell(&format!("{n} things are gone"), Self::undo_act()); }
+        if n > 3 { self.tell(&say!("{n} things are gone"), Self::undo_act()); }
     }
     /// Real lines become helper lines and back. With nothing picked it holds for the next ones that are drawn.
     pub fn flip_helper(&mut self) {
@@ -596,7 +598,7 @@ impl App {
         if ids.is_empty() {
             s.help = !s.help;
             let (on, quiet) = (s.help, s.tool.as_ref().is_some_and(|t| t.draws()));
-            if !quiet { self.tell(if on { "New lines are construction lines now" } else { "New lines are real lines again" }, None); }
+            if !quiet { self.tell(if on { say!("New lines are construction lines now") } else { say!("New lines are real lines again") }, None); }
             return;
         }
         let on = !ids.iter().all(|e| s.sk.drawn(*e).is_some_and(|d| d.help));
@@ -611,17 +613,17 @@ impl App {
         let mut t = s.sk.clone();
         if c.driven {
             let v = s.sk.measure(&c.kind).unwrap_or(c.value);
-            if t.set(id, v).is_err() || t.constraint(id).is_some_and(|c| c.driven) { let by = s.why_follows(id); self.tell(&format!("It cannot hold: it follows from {by} already"), None); return; }
+            if t.set(id, v).is_err() || t.constraint(id).is_some_and(|c| c.driven) { let by = s.why_follows(id); self.tell(&say!("It cannot hold: it follows from {by} already"), None); return; }
         } else { t.let_follow(id); }
         self.commit(t, true);
     }
     pub fn size_menu(&mut self, id: ConId, at: u64) {
         let Some(c) = self.session().and_then(|s| s.con(id)).cloned() else { return };
-        let mut l = vec![entry(Some("text"), "Change, or type a sum", act(move |a| a.type_size(id, None)))];
-        l.push(entry(Some("params"), if c.name.is_some() { "Rename" } else { "Give it a name" }, act(move |a| a.name_size(id, at))));
-        l.push(entry(Some("measure"), if c.driven { "Let it hold" } else { "Let it only measure" }, act(move |a| a.flip_follow(id))));
+        let mut l = vec![entry(Some("text"), say!("Change, or type a sum"), act(move |a| a.type_size(id, None)))];
+        l.push(entry(Some("params"), if c.name.is_some() { say!("Rename") } else { say!("Give it a name") }, act(move |a| a.name_size(id, at))));
+        l.push(entry(Some("measure"), if c.driven { say!("Let it hold") } else { say!("Let it only measure") }, act(move |a| a.flip_follow(id))));
         l.push(crate::kit::divider());
-        l.push(entry(Some("trash"), "Delete", act(move |a| a.wipe(Some(vec![id])))).key("Del"));
+        l.push(entry(Some("trash"), say!("Delete"), act(move |a| a.wipe(Some(vec![id])))).key("Del"));
         self.open_menu(To::Key(at), Side::Below, l);
     }
     /// Opens the small box in which a size gets its name.
@@ -642,10 +644,10 @@ impl App {
         let step = self.session().map_or(0, |s| s.step);
         let r = self.edit(|p| {
             // everything that uses the old name goes along
-            if let Some(o) = &old && !new.is_empty() { return p.rename_param(o, &new); }
-            if let Some(o) = &old && !p.users_of(o).is_empty() { return Err(format!("{o} is used in other numbers. Give it another name instead.")); }
-            if !new.is_empty() { app_doc::sums::good_name(&new)?; if p.named(&new).is_some() { return Err(format!("{new} is taken already.")); } }
-            let k = p.step_mut(step).and_then(|q| q.sketch_mut()).ok_or("This sketch is not there any more")?;
+            if let Some(o) = &old && !new.is_empty() { return p.rename_param(o, &new).map_err(Said::from); }
+            if let Some(o) = &old && !p.users_of(o).is_empty() { return Err(say!("{o} is used in other numbers. Give it another name instead.")); }
+            if !new.is_empty() { app_doc::sums::good_name(&new)?; if p.named(&new).is_some() { return Err(say!("{new} is taken already.")); } }
+            let k = p.step_mut(step).and_then(|q| q.sketch_mut()).ok_or(say!("This sketch is not there any more"))?;
             k.set_name(b.con, (!new.is_empty()).then(|| new.clone()));
             Ok(())
         });
@@ -664,10 +666,10 @@ impl App {
             rules::How::Has(id) => self.wipe(Some(vec![id])),
             rules::How::No(f) => s.fight = Some(f),
             rules::How::So(by) => {
-                let mut l: Vec<String> = vec![];
-                for c in by.iter().filter_map(|id| s.con(*id)) { let t = rules::low(&if is_size(c) { rules::long_name(&s.sk, &s.know.names, c) } else { Rule::of(&c.kind).map_or("", Rule::holds).to_string() }); if !l.contains(&t) && l.len() < 3 { l.push(t); } }
-                let because = match &l[..] { [] => String::new(), [a] => format!(", because of {a}"), [a, b] => format!(", because of {a} and {b}"), [a, b, c, ..] => format!(", because of {a}, {b} and {c}") };
-                self.tell(&format!("{}: it is so already{because}", o.wish.name), None);
+                let mut l: Vec<Said> = vec![];
+                for c in by.iter().filter_map(|id| s.con(*id)) { let t = if is_size(c) { rules::low_name(&s.sk, &s.know.names, c) } else { Rule::of(&c.kind).map_or(Said::default(), |r| r.holds().inside()) }; if !l.contains(&t) && l.len() < 3 { l.push(t); } }
+                let name = &o.wish.name;
+                self.tell(match &l[..] { [] => say!("{name}: it is so already"), [a] => say!("{name}: it is so already, because of {a}"), [a, b] => say!("{name}: it is so already, because of {a} and {b}"), [a, b, c, ..] => say!("{name}: it is so already, because of {a}, {b} and {c}") }, None);
             }
         }
     }
@@ -679,12 +681,12 @@ impl App {
         self.show_fresh(w.ids);
     }
     /// Asks for something by hand, as the rule tool does.
-    pub fn ask_for(&mut self, name: &str, cons: &[Ask], at: Point2) -> bool {
+    pub fn ask_for(&mut self, name: Said, cons: &[Ask], at: Point2) -> bool {
         let Some(s) = self.session() else { return false };
         match rules::attempt(&s.sk, cons) {
             Tried::Fine(sk, ids) => { self.commit(sk, true); self.show_fresh(ids); true }
-            Tried::Already(_) => { self.tell(&format!("{name}: it is so already"), None); true }
-            Tried::No(r) => { let f = Fight::new(&s.sk, &s.know.names, name.into(), cons, &r, at); if let Some(s) = self.session_mut() { s.fight = Some(f); } self.dirty = true; false }
+            Tried::Already(_) => { self.tell(&say!("{name}: it is so already"), None); true }
+            Tried::No(r) => { let f = Fight::new(&s.sk, &s.know.names, name, cons, &r, at); if let Some(s) = self.session_mut() { s.fight = Some(f); } self.dirty = true; false }
         }
     }
 }

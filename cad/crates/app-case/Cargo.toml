@@ -10,4 +10,5 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+ecad-say = { workspace = true }
 app-doc = { path = "../app-doc" }

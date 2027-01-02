@@ -3,7 +3,7 @@
 Components held together by joints: solved exactly and dragged in real time. A Rust library without a window. The app tells it what the
 user does and shows what comes out.
 
-Lengths are in mm, angles in degrees. It needs `kern-math` and nothing else.
+Lengths are in mm, angles in degrees. It needs `kern-math`, and `ecad-say` for its sentences, and nothing else.
 
 ## What it does
 
@@ -68,7 +68,7 @@ fn main() -> Result<(), Refusal> {
     let wrong = a.tie(Kind::Rigid.between(on_base, elsewhere).name("Glue"))?;
     let clash = a.state().clash.unwrap();
     assert_eq!(clash.joints, [shoulder, wrong]);
-    println!("{clash}");
+    println!("{}", clash.why.english());
     Ok(())
 }
 ```

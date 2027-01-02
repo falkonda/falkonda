@@ -1,5 +1,6 @@
 //! What is chosen for a picture of a part: light, surfaces, ground, lens and size. Kept in the project, so that the same
 //! picture can be made again after the part has changed.
+use ecad_say::{code, say, word};
 use crate::names::{Body, Face};
 use crate::tree::{Node, Read, Save, bad};
 use crate::{choice, record};
@@ -44,14 +45,14 @@ impl Skin {
     /// In a sentence, and for a script.
     pub fn says(self) -> &'static str {
         match self {
-            Skin::Raw => "raw aluminium", Skin::Blasted => "blasted aluminium", Skin::Brushed => "brushed aluminium", Skin::Polished => "polished aluminium",
-            Skin::Black => "black anodised", Skin::Blue => "blue anodised", Skin::Orange => "orange anodised", Skin::Natural => "natural anodised",
-            Skin::Steel => "steel", Skin::Oxide => "blackened steel", Skin::Brass => "brass", Skin::Copper => "copper",
-            Skin::Bronze => "bronze", Skin::Titanium => "titanium", Skin::Gold => "gold", Skin::Chrome => "chrome", Skin::Zinc => "zinc-plated steel", Skin::Iron => "cast iron",
-            Skin::Rubber => "rubber", Skin::Glass => "glass", Skin::Frosted => "frosted glass", Skin::Oak => "oak", Skin::Walnut => "walnut",
-            Skin::Carbon => "carbon fibre", Skin::Leather => "leather", Skin::Fabric => "fabric",
-            Skin::Paint => "glossy paint", Skin::Powder => "powder coat",
-            Skin::Matte => "matte plastic", Skin::Glossy => "glossy plastic", Skin::Printed => "printed plastic", Skin::Clear => "clear plastic",
+            Skin::Raw => word!("raw aluminium"), Skin::Blasted => word!("blasted aluminium"), Skin::Brushed => word!("brushed aluminium"), Skin::Polished => word!("polished aluminium"),
+            Skin::Black => word!("black anodised"), Skin::Blue => word!("blue anodised"), Skin::Orange => word!("orange anodised"), Skin::Natural => word!("natural anodised"),
+            Skin::Steel => word!("steel"), Skin::Oxide => word!("blackened steel"), Skin::Brass => word!("brass"), Skin::Copper => word!("copper"),
+            Skin::Bronze => word!("bronze"), Skin::Titanium => word!("titanium"), Skin::Gold => word!("gold"), Skin::Chrome => word!("chrome"), Skin::Zinc => word!("zinc-plated steel"), Skin::Iron => word!("cast iron"),
+            Skin::Rubber => word!("rubber"), Skin::Glass => word!("glass"), Skin::Frosted => word!("frosted glass"), Skin::Oak => word!("oak"), Skin::Walnut => word!("walnut"),
+            Skin::Carbon => word!("carbon fibre"), Skin::Leather => word!("leather"), Skin::Fabric => word!("fabric"),
+            Skin::Paint => word!("glossy paint"), Skin::Powder => word!("powder coat"),
+            Skin::Matte => word!("matte plastic"), Skin::Glossy => word!("glossy plastic"), Skin::Printed => word!("printed plastic"), Skin::Clear => word!("clear plastic"),
         }
     }
     pub fn plastic(self) -> bool { matches!(self, Skin::Matte | Skin::Glossy | Skin::Printed | Skin::Clear) }
@@ -64,7 +65,7 @@ impl Skin {
 }
 impl Tint {
     pub const ALL: [Tint; 8] = [Tint::White, Tint::Grey, Tint::Black, Tint::Red, Tint::Orange, Tint::Yellow, Tint::Green, Tint::Blue];
-    pub fn called(self) -> &'static str { match self { Tint::White => "white", Tint::Grey => "grey", Tint::Black => "black", Tint::Red => "red", Tint::Orange => "orange", Tint::Yellow => "yellow", Tint::Green => "green", Tint::Blue => "blue" } }
+    pub fn called(self) -> &'static str { match self { Tint::White => word!("white"), Tint::Grey => word!("grey"), Tint::Black => word!("black"), Tint::Red => word!("red"), Tint::Orange => word!("orange"), Tint::Yellow => word!("yellow"), Tint::Green => word!("green"), Tint::Blue => word!("blue") } }
 }
 
 record! {
@@ -125,7 +126,7 @@ impl Wear {
 }
 impl Save for Wear {
     fn save(&self) -> Node { match self { Wear::Paint(c) => Node::Text(hex(*c)), Wear::Coat(c) => c.save() } }
-    fn load(n: &Node) -> Read<Self> { if let Ok(s) = n.str() { return rgb(s).map_or_else(|| bad(format!("{s} is not a colour")), |c| Ok(Wear::Paint(c))); } Coat::load(n).map(Wear::Coat) }
+    fn load(n: &Node) -> Read<Self> { if let Ok(s) = n.str() { return rgb(s).map_or_else(|| bad(say!("{s} is not a colour")), |c| Ok(Wear::Paint(c))); } Coat::load(n).map(Wear::Coat) }
 }
 
 record! {
@@ -209,7 +210,7 @@ impl Pic {
     /// More lamps than this only cost time.
     pub const LAMPS: usize = 8;
     /// Lamps to begin with, as a script calls them.
-    pub const SETUPS: [&str; 4] = ["one lamp", "three lamps", "edges", "above"];
+    pub const SETUPS: [&str; 4] = [code("one lamp"), code("three lamps"), "edges", "above"];
     pub fn lamp(&self, i: usize) -> Lamp {
         i.checked_sub(1).and_then(|k| self.lamps.get(k).copied()).unwrap_or(Lamp { turn: self.turn, up: self.up, wide: self.wide, tall: self.tall, warm: self.warm, tone: self.tone, power: 100.0 })
     }

@@ -50,7 +50,7 @@ pub fn warmth<'a>(job: &'a Job, hear: &mut dyn FnMut(f64) -> bool) -> Result<sol
 }
 /// What is worth telling, and the pictures with °C as values.
 pub fn told(job: &Job, a: &solve::Answer) -> (Warmed, Vec<Drawn>) {
-    let drawn: Vec<Drawn> = job.which.iter().enumerate().map(|(i, b)| Drawn::new(&job.ask.bodies[*b].mesh, job.size * 0.7, |p, n| (a.at(i, p, n), [0.0; 3]))).collect();
+    let drawn: Vec<Drawn> = job.which.iter().enumerate().map(|(i, b)| Drawn::new(&job.ask.bodies[*b].mesh, job.size[i] * 0.7, |p, n| (a.at(i, p, n), [0.0; 3]))).collect();
     let none = Place { body: 0, at: [0.0; 3], out: [0.0; 3], face: 0 };
     let (mut most, mut least, mut weak) = ((none, f64::MIN), (none, f64::MAX), (0, 0.0, 0.0));
     // joules for one degree, and the mean warmth
@@ -85,5 +85,5 @@ pub fn told(job: &Job, a: &solve::Answer) -> (Warmed, Vec<Drawn>) {
 pub fn answer(job: &Job, hear: &mut dyn FnMut(f64) -> bool) -> Result<Answer, Lack> {
     let a = warmth(job, hear)?;
     let (w, drawn) = told(job, &a);
-    Ok(Answer { rough: job.rough, key: job.ask.key(), drawn: job.all(drawn), strain: None, warmed: Some(w), cells: job.count(), size: job.size, grams: job.grams(), seconds: 0.0 })
+    Ok(Answer { rough: job.rough, key: job.ask.key(), drawn: job.all(drawn), strain: None, warmed: Some(w), flowed: None, swung: None, pairs: job.told(None).0, bolts: vec![], cells: job.count(), size: job.size.iter().copied().fold(f64::MAX, f64::min), grams: job.grams(), seconds: 0.0 })
 }

@@ -44,7 +44,12 @@ Pick a sketch in the list of steps, and the right side shows what can be made of
 | **Sphere** |  | a ball anywhere in space | [How](solids.md#ready-shapes) |
 | **Torus** |  | a ring | [How](solids.md#ready-shapes) |
 | **Standard part** |  | a screw, nut, bearing or profile in the sizes of the shop | [How](solids.md#standard-part) |
+| **Shaft** |  | as thick as what acts on it asks for, with steps and grooves | [How](machine-parts.md#shaft) |
+| **Bearing** |  | the smallest that lasts as long as you ask | [How](machine-parts.md#bearing) |
+| **Bolted joint** |  | how thick, how many and how tight | [How](machine-parts.md#bolted-joint) |
+| **Spring** |  | from two forces and the way between them | [How](machine-parts.md#spring) |
 | **Case** |  | a case around a circuit board | [How](case.md) |
+| **Gears** |  | a pair, a planetary set or a worm that holds what you ask of it, or one gear as a step of a part | [How](gears.md) |
 | **Hole** | `H` | for a screw to pass, to be threaded, for a brass insert or for a pipe, in millimetres and inches | [How](solids.md#hole) |
 | **Thread** | `T` | in a bore or on a shaft | [How](solids.md#thread) |
 
@@ -71,6 +76,7 @@ Pick a sketch in the list of steps, and the right side shows what can be made of
 | **Combine** |  | joins bodies, cuts one with another, or keeps the overlap | [How](copies.md#combine) |
 | **Split** |  | cuts a body in two with a plane, a face or a surface | [How](copies.md#split) |
 | **Move** | `M` | shifts, turns or scales a body, or leaves a copy | [How](copies.md#move) |
+| **Bend or twist** |  | bends, twists, tapers or stretches a finished body between two planes | [How](copies.md#bend-twist-taper-and-stretch) |
 
 ## Curves in space
 
@@ -102,16 +108,51 @@ Pick a sketch in the list of steps, and the right side shows what can be made of
 | --- | --- | --- | --- |
 | **Measure** | `I` | click one thing, then another | [How](look-and-check.md#measure) |
 | **Section** | `X` | cuts the view open; the part stays whole | [How](look-and-check.md#section) |
+| **Notes** | | pins words to a place, for you and for whoever you show it to | [How](showing.md#pin-notes-to-a-place) |
 | **Zebra stripes**, **Reflection lines** |  | show in their shine whether faces join smoothly | [How](look-and-check.md#are-surfaces-smooth) |
 | **Curvature** |  | colours how strongly faces bend | [How](look-and-check.md#are-surfaces-smooth) |
 | **Edge joins** |  | gap, angle and jump of the curvature along every edge, in numbers | [How](look-and-check.md#are-surfaces-smooth) |
 | **Can it be made?** | | printed, milled, bent from a sheet or moulded: what stands in the way, in colours | [How](can-it-be-made.md) |
+| **Compare** | | two versions, or a file that came back: gone in red, new in green; brings single changes back, puts two people's work together | [How](compare.md) |
 
 Material, weight, colours and **Checks** are on the [same page](look-and-check.md).
 
 ## Sheet metal
 
-**Base flange**, **Flange**, **Hem**, **Bend** and **Flat pattern** make parts that are cut flat and then bent: [Sheet metal](sheet-metal.md).
+**Base flange**, **Flange**, **Hem** and **Bend** make parts that are cut flat and then bent. **Convert to sheet** turns a solid block into one, **Lofted bend** goes
+from one line to another, **Forming tool** presses louvers, beads and other forms into it, and **Flat pattern** shows the flat sheet with the order of its bends:
+[Sheet metal](sheet-metal.md).
+
+## Plastic parts
+
+For cases and covers that are printed or moulded. They stand in the bar once the part is hollow.
+
+| | Key | What it does | |
+| --- | --- | --- | --- |
+| **Screw boss** | | a post for a screw, with its ribs and the hole in the other half | [How](plastic-parts.md#screw-boss) |
+| **Snap hooks** | | click two halves together, and say how far they may bend | [How](plastic-parts.md#snap-hooks) |
+| **Lip and groove** | | keeps two halves in line, with the same gap all round | [How](plastic-parts.md#lip-and-groove) |
+| **Living hinge** | | a film so thin that the plastic folds there | [How](plastic-parts.md#living-hinge) |
+| **Vent** | | slots, holes or a honeycomb for air | [How](plastic-parts.md#vent) |
+| **Feet** | | four or three below the part, or seats for stick-on ones | [How](plastic-parts.md#feet) |
+
+## Meshes
+
+| | Key | What it does | |
+| --- | --- | --- | --- |
+| **Repair mesh** |  | closes holes and puts right what a slicer complains about | [How](meshes.md#the-tools) |
+| **Reduce mesh** |  | fewer triangles, by number or by how far they may be off | [How](meshes.md#the-tools) |
+| **Smooth mesh** |  | takes the noise of a scan away; sharp edges stay | [How](meshes.md#the-tools) |
+| **Mesh to solid** |  | gives triangles faces and edges, so that every tool works | [How](meshes.md#the-tools) |
+| **Convert to mesh** |  | makes triangles of a solid or a surface | [How](meshes.md#the-tools) |
+
+## Frames
+
+**Lines in space**, **Frame**, **Gusset**, **End cap** and **Cut list** build tables, racks and stands from profiles: [Frames and cut lists](frames.md).
+
+## Wood
+
+**Cabinet**, **Box or drawer**, **Wood joint**, **Edge band** and **Cut list** build furniture and boxes from boards: [Furniture and boxes of wood](wood.md).
 
 ## Print it
 
@@ -124,6 +165,14 @@ Material, weight, colours and **Checks** are on the [same page](look-and-check.m
 ## Cut it out of a sheet
 
 **Nest** lays all flat parts onto sheets with little waste, and writes the files for a laser, plasma or water: [Cut parts out of sheets](cutting-sheets.md).
+
+## Make many of it
+
+**Mould** puts the two halves of a mould around a part, for injection moulding, silicone or printed moulds: [Make a mould](moulds.md).
+
+## Sew it, glue it on
+
+**Flatten** lays curved faces flat as a pattern for fabric, leather or veneer, finds the seams and says how far it stretches: [Patterns for fabric and leather](patterns.md).
 
 ## Quick ways
 
@@ -149,7 +198,18 @@ them by both names.
 | Box, Sphere, Torus | Block, Ball, Ring |
 | Construction line and Dimension in a sketch | Helper line, Size |
 | Offset face, Split face, Bridge curve, Intersection curve | not there |
-| Simulate and Assembly instructions in an assembly, milling and nesting | not there |
+| Simulate, Assembly instructions and Tolerance stack-up in an assembly, milling and nesting | not there |
 | Blend surface, Boundary surface, Match edge, Trim surface, Untrim | not there |
 | Reflection lines, Curvature, Edge joins | not there |
-| Go on along smooth edges | not there |
+| Tangent chain | not there |
+
+Some choices on the cards got the names that CAD designers know after 0.8.0:
+
+| Here | In 0.8.0 |
+| --- | --- |
+| Simple, Counterbore, Countersink holes | On top, Sunk, Cone |
+| Position, Tangent, Curvature joins | Tight or Corner, Smooth, Same bend |
+| Rectangular, Circular | In rows, In a circle |
+| Emboss | Raise |
+| Tangent chain | Go on along smooth edges |
+| Inside, Adjacent flanges, Teardrop hem, Jog, Tear | Flush, Added, Drop, Step, Slit |

@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 07:09:54 +0000
+Subject: [PATCH] occt-mesh: a face whose seam winds around gets points in all
+ of its width
+
+The seam of a twisted ball runs around it, and its face is wider than one turn of the surface. The range for the inner points was
+cut to one turn, so long triangles spanned what lay beyond, up to 2 mm inside a ball of 35 mm, at any fineness. Only what rounding
+adds to a turn is taken away now.
+---
+ crates/occt-mesh/src/range_splitter.rs | 25 ++++++++++++++++++++++++-
+ 1 file changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/crates/occt-mesh/src/range_splitter.rs b/crates/occt-mesh/src/range_splitter.rs
+index 0826272..5802522 100644
+--- a/crates/occt-mesh/src/range_splitter.rs
++++ b/crates/occt-mesh/src/range_splitter.rs
+@@ -194,7 +194,10 @@ impl RangeSplitter {
+     fn update_range(geom_first: f64, geom_last: f64, is_periodic: bool, df: &mut f64, dl: &mut f64) {
+         if *df < geom_first || *dl > geom_last {
+             if is_periodic {
+-                if (*dl - *df) > (geom_last - geom_first) {
++                // A face whose seam winds around is truly wider than one turn: what lies beyond would get no
++                // points, and its triangles would span the gap. Only what rounding adds is taken away.
++                let turn = geom_last - geom_first;
++                if (*dl - *df) > turn && (*dl - *df) < turn * (1.0 + 1.0e-6) {
+                     *dl = *df + (geom_last - geom_first);
+                 }
+             } else if *df < geom_last && *dl > geom_first {
+@@ -1002,3 +1005,23 @@ impl RangeSplitter {
+         nodes
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_face_wider_than_one_turn_keeps_its_width() {
++        let turn = 2.0 * std::f64::consts::PI;
++        let range = |from: f64, to: f64| {
++            let (mut a, mut b) = (from, to);
++            RangeSplitter::update_range(0.0, turn, true, &mut a, &mut b);
++            (a, b)
++        };
++        // the seam of a ball that was twisted by a quarter turn
++        assert_eq!(range(0.0, 1.25 * turn), (0.0, 1.25 * turn));
++        assert_eq!(range(-0.5, turn), (-0.5, turn));
++        // what rounding adds to one turn is no width
++        assert_eq!(range(0.0, turn + 1.0e-9), (0.0, turn));
++    }
++}

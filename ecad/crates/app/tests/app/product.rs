@@ -26,7 +26,7 @@ fn board(path: &Path, nets: [&str; 4]) {
 }
 
 fn waits(p: &mut Person, until: impl Fn(&App) -> bool) {
-    for _ in 0..20_000 {
+    for _ in crate::person::patience() {
         if until(&p.app) {
             return;
         }

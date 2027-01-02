@@ -7,10 +7,10 @@ use std::f64::consts::{PI, TAU};
 
 /// One thing of a DXF: what it is, its layer, and its numbers by their code. The points of a polyline come with how much they bend.
 #[derive(Debug, Default, Clone)]
-struct Thing { kind: String, layer: String, num: BTreeMap<u32, f64>, text: String, pts: Vec<(Vec2, f64)>, closed: bool }
-struct Dxf { layers: Vec<String>, lines: Vec<String>, vars: BTreeMap<String, String>, all: Vec<Thing> }
+pub struct Thing { pub kind: String, pub layer: String, pub num: BTreeMap<u32, f64>, pub text: String, pts: Vec<(Vec2, f64)>, closed: bool }
+pub struct Dxf { pub layers: Vec<String>, pub lines: Vec<String>, pub vars: BTreeMap<String, String>, pub all: Vec<Thing> }
 
-fn dxf(s: &str) -> Dxf {
+pub fn dxf(s: &str) -> Dxf {
     let l: Vec<&str> = s.split("\r\n").collect();
     assert!(l.last() == Some(&""), "no end of line at the end");
     assert_eq!((l.len() - 1) % 2, 0, "a code without its value");
@@ -38,6 +38,7 @@ fn dxf(s: &str) -> Dxf {
                 match *c {
                     8 => if !vertex && t.layer.is_empty() { t.layer = v.to_string(); },
                     1 => t.text = v.to_string(),
+                    6 => {}
                     70 if t.kind == "POLYLINE" => t.closed = *v == "1",
                     _ => { let n: f64 = v.trim().parse().unwrap_or_else(|_| panic!("{v} is no number")); assert!(n.is_finite()); if vertex { let p = t.pts.last_mut().unwrap(); match c { 10 => p.0.x = n, 20 => p.0.y = n, 42 => p.1 = n, _ => {} } } else { t.num.insert(*c, n); } }
                 }
@@ -52,7 +53,7 @@ fn dxf(s: &str) -> Dxf {
 impl Thing {
     fn p(&self, c: u32) -> Vec2 { v2(self.num[&c], self.num[&(c + 10)]) }
     /// Its line as a trace, or several.
-    fn traces(&self) -> Vec<Trace> {
+    pub fn traces(&self) -> Vec<Trace> {
         match self.kind.as_str() {
             "LINE" => vec![Trace::line(self.p(10), self.p(11))],
             "CIRCLE" => vec![Trace::circle(self.p(10), self.num[&40])],
@@ -72,7 +73,7 @@ impl Thing {
     }
 }
 /// Every place of one lies on the other.
-fn covers(a: &[Trace], b: &[Trace], tol: f64) -> Option<Vec2> { a.iter().flat_map(|t| (0..=40).map(|i| t.at(i as f64 / 40.0))).find(|p| !b.iter().any(|t| t.nearest(*p).1 <= tol)) }
+pub fn covers(a: &[Trace], b: &[Trace], tol: f64) -> Option<Vec2> { a.iter().flat_map(|t| (0..=40).map(|i| t.at(i as f64 / 40.0))).find(|p| !b.iter().any(|t| t.nearest(*p).1 <= tol)) }
 
 #[test]
 fn a_view_as_dxf_has_the_same_lines() {
@@ -154,10 +155,10 @@ fn a_whole_sheet_as_dxf() {
 
 // ---- PDF ----
 
-struct Pdf { obj: BTreeMap<usize, (String, Vec<u8>)> }
+pub struct Pdf { obj: BTreeMap<usize, (String, Vec<u8>)> }
 fn find(b: &[u8], what: &[u8], from: usize) -> Option<usize> { b[from..].windows(what.len()).position(|w| w == what).map(|i| i + from) }
 
-fn pdf_of(b: &[u8]) -> Pdf {
+pub fn pdf_of(b: &[u8]) -> Pdf {
     assert!(b.starts_with(b"%PDF-1.") && b.ends_with(b"%%EOF\n"));
     let tail = String::from_utf8_lossy(&b[b.len() - 60..]).to_string();
     let start: usize = tail.split("startxref\n").nth(1).unwrap().split('\n').next().unwrap().parse().unwrap();
@@ -225,7 +226,7 @@ fn inflate(z: &[u8]) -> Vec<u8> {
 }
 
 /// Runs the page: gives all painted lines with their pens in millimetres from the upper left corner, and the words.
-fn page(p: &Pdf) -> (Vec2, Vec<(f64, Vec<Vec2>)>, Vec<(Vec2, String)>, usize) {
+pub fn page(p: &Pdf) -> (Vec2, Vec<(f64, Vec<Vec2>)>, Vec<(Vec2, String)>, usize) {
     let page = p.obj.values().find(|o| o.0.contains("/Type/Page/")).unwrap().0.clone();
     let size: Vec<f64> = page.split("/MediaBox[").nth(1).unwrap().split(']').next().unwrap().split(' ').map(|n| n.parse().unwrap()).collect();
     let body: usize = page.split("/Contents ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();

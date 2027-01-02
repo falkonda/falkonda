@@ -1,5 +1,6 @@
 //! What a body is made of, what it looks like, and the faces that look different. Fusion keeps every material with its name and its numbers, and
 //! every look as numbers too. SolidWorks names the material of a configuration in [`KEYS`] and has a colour for every face.
+use ecad_say::{Said, code, plain, say, word};
 use crate::faces::{became, carried};
 use crate::solid::Solid;
 use crate::unread::blocks;
@@ -11,7 +12,7 @@ use app_doc::{BodyLook, Part};
 use cadmpeg_ir::CadIr;
 use cadmpeg_ir::appearance::{Appearance, AppearanceTarget};
 use cadmpeg_ir::brep::Topology;
-use cadmpeg_ir::ids::{AppearanceId, BodyId, FaceId, PhysicalMaterialId};
+use cadmpeg_ir::ids::{AppearanceId, BodyId, FaceId, PhysicalMaterialId, RegionId};
 use cadmpeg_ir::physics::{PhysicalMaterial, PhysicsTarget};
 use cadmpeg_ir::scalar::PositiveReal;
 use cadmpeg_ir::topology::Color;
@@ -40,7 +41,7 @@ pub struct Look {
     pub instead: Vec<(String, String)>,
 }
 
-fn bytes(c: Color) -> [u8; 3] { [c.r, c.g, c.b].map(|v| (v.get() * 255.0).round().clamp(0.0, 255.0) as u8) }
+pub(crate) fn bytes(c: Color) -> [u8; 3] { [c.r, c.g, c.b].map(|v| (v.get() * 255.0).round().clamp(0.0, 255.0) as u8) }
 /// Fusion keeps the colours of its looks as light, not as numbers for a screen.
 fn lit(c: Color) -> [u8; 3] {
     [c.r, c.g, c.b].map(|v| { let v = v.get(); ((if v <= 0.003_130_8 { 12.92 * v } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }) * 255.0).round().clamp(0.0, 255.0) as u8 })
@@ -87,7 +88,7 @@ fn named(bytes: &[u8], active: Option<&str>) -> Option<(String, Option<f64>)> {
     let keys = String::from_utf8_lossy(&keys);
     let all: Vec<HashMap<&str, String>> = keys.split("<Configuration ").skip(1).filter_map(|s| Some(fields(s.split_once('>')?.0))).collect();
     let c = active.and_then(|a| all.iter().find(|c| c.get("Name").is_some_and(|n| n == a))).or(all.first())?;
-    let name = c.get("Material")?.trim().to_string();
+    let name = c.get(code("Material"))?.trim().to_string();
     if name.is_empty() { return None; }
     let density = c.get("id").and_then(|i| open(&format!("Contents/Config-{i}"))).and_then(|b| heavy(&b));
     Some((name, density))
@@ -130,7 +131,7 @@ pub struct Looks<'a> {
     bodies: HashMap<&'a BodyId, &'a Appearance>,
     faces: HashMap<&'a FaceId, &'a Appearance>,
     /// The faces of every body that has one with a colour or a look.
-    own: HashMap<&'a BodyId, Vec<(&'a FaceId, Option<[u8; 3]>)>>,
+    own: HashMap<&'a BodyId, Vec<(&'a FaceId, Option<[u8; 3]>, &'a RegionId)>>,
     by_guid: HashMap<String, &'a Appearance>,
     made: HashMap<&'a BodyId, &'a PhysicalMaterial>,
     /// What the whole part is made of.
@@ -142,7 +143,7 @@ struct Seen { wear: Wear, off: f64, what: String }
 
 const METALS: [Skin; 18] = [Skin::Raw, Skin::Blasted, Skin::Brushed, Skin::Polished, Skin::Black, Skin::Blue, Skin::Orange, Skin::Natural, Skin::Steel, Skin::Oxide, Skin::Brass, Skin::Copper, Skin::Bronze, Skin::Titanium, Skin::Gold, Skin::Chrome, Skin::Zinc, Skin::Iron];
 /// Words in the name of a look that say more than its numbers.
-const WORDS: [(&str, Skin); 9] = [("oak", Skin::Oak), ("walnut", Skin::Walnut), ("carbon fib", Skin::Carbon), ("leather", Skin::Leather), ("fabric", Skin::Fabric), ("rubber", Skin::Rubber), ("powder coat", Skin::Powder), ("chrome", Skin::Chrome), ("zinc", Skin::Zinc)];
+const WORDS: [(&str, Skin); 9] = [("oak", Skin::Oak), ("walnut", Skin::Walnut), (code("carbon fib"), Skin::Carbon), ("leather", Skin::Leather), ("fabric", Skin::Fabric), ("rubber", Skin::Rubber), (code("powder coat"), Skin::Powder), ("chrome", Skin::Chrome), ("zinc", Skin::Zinc)];
 fn far(a: [u8; 3], b: [u8; 3]) -> f64 { a.iter().zip(&b).map(|(a, b)| (f64::from(*a) - f64::from(*b)).powi(2)).sum::<f64>().sqrt() / 255.0 }
 
 /// A look of Fusion as one of ours. A plain colour is kept exactly; metal, glass and pictures come as the closest there is.
@@ -155,22 +156,23 @@ fn seen(a: &Appearance) -> Option<Seen> {
     let clear = schema.contains("Transparent") || schema.contains("Glazing") || num("generic_transparency").is_some_and(|t| t > 0.3);
     let metal = schema.contains("Metal") && !schema.contains("Paint") || num("generic_is_metal").is_some_and(|m| m > 0.5);
     let low = name.to_lowercase();
-    let what = |kind: &str| if name.is_empty() { format!("{kind} in {}", app_doc::pic::hex(c)) } else { format!("\"{name}\"") };
+    let hex = app_doc::pic::hex(c);
+    let what = |unnamed: Said| if name.is_empty() { String::from(unnamed) } else { format!("\"{name}\"") };
     if let Some((_, skin)) = WORDS.iter().find(|w| low.contains(w.0)) {
         let coat = if skin.tinted() { Coat::close(*skin, c) } else { Coat::from(*skin) };
-        return Some(Seen { wear: Wear::Coat(coat), off: far(coat.seen().0, c), what: what("a look") });
+        return Some(Seen { wear: Wear::Coat(coat), off: far(coat.seen().0, c), what: what(say!("a look in {hex}")) });
     }
     if clear {
         let wear = Wear::clear_in(c, rough);
-        return Some(Seen { wear, off: far(wear.rgb(), c), what: what("something clear") });
+        return Some(Seen { wear, off: far(wear.rgb(), c), what: what(say!("something clear in {hex}")) });
     }
     if metal {
         let near = METALS.map(|s| { let (own, _, r) = Coat::from(s).seen(); (s, far(own, c), (f64::from(r) - rough).abs()) }).into_iter().min_by(|a, b| (a.1 + 0.3 * a.2).total_cmp(&(b.1 + 0.3 * b.2)))?;
-        if near.1 < 0.25 { return Some(Seen { wear: Wear::Coat(near.0.into()), off: near.1.max(0.3 * near.2), what: what("metal") }); }
-        return Some(Seen { wear: Wear::Paint(c), off: 1.0, what: what("metal") });
+        if near.1 < 0.25 { return Some(Seen { wear: Wear::Coat(near.0.into()), off: near.1.max(0.3 * near.2), what: what(say!("metal in {hex}")) }); }
+        return Some(Seen { wear: Wear::Paint(c), off: 1.0, what: what(say!("metal in {hex}")) });
     }
     // (a picture on it, as wood and stone have, is not taken over)
-    Some(Seen { wear: Wear::Paint(c), off: if a.textures.is_empty() { 0.0 } else { 1.0 }, what: what(if a.textures.is_empty() { "a colour" } else { "a look with a picture on it" }) })
+    Some(Seen { wear: Wear::Paint(c), off: if a.textures.is_empty() { 0.0 } else { 1.0 }, what: what(if a.textures.is_empty() { say!("a colour in {hex}") } else { say!("a look with a picture on it, in {hex}") }) })
 }
 
 
@@ -191,9 +193,9 @@ impl<'a> Looks<'a> {
         }
         let g = &ir.geometry;
         let regions: HashMap<_, _> = g.regions.iter().map(|r| (&r.id, &r.body)).collect();
-        let shells: HashMap<_, _> = g.shells.iter().filter_map(|s| Some((&s.id, *regions.get(&s.region)?))).collect();
-        let mut own: HashMap<&BodyId, Vec<(&FaceId, Option<[u8; 3]>)>> = HashMap::new();
-        for f in &g.faces { if let Some(b) = shells.get(&f.shell) { own.entry(b).or_default().push((&f.id, f.color.map(bytes))); } }
+        let shells: HashMap<_, _> = g.shells.iter().filter_map(|s| Some((&s.id, (*regions.get(&s.region)?, &s.region)))).collect();
+        let mut own: HashMap<&BodyId, Vec<(&FaceId, Option<[u8; 3]>, &RegionId)>> = HashMap::new();
+        for f in &g.faces { if let Some((b, r)) = shells.get(&f.shell) { own.entry(b).or_default().push((&f.id, f.color.map(bytes), r)); } }
         own.retain(|_, l| l.iter().any(|f| f.1.is_some() || faces.contains_key(f.0)));
         let stuff: HashMap<&PhysicalMaterialId, &PhysicalMaterial> = m.physical_materials.iter().map(|p| (&p.id, p)).collect();
         let made = m.mass_properties.iter().filter(|p| p.target.path.is_none() && p.target.state.is_none()).filter_map(|p| if let PhysicsTarget::Body { body } = &p.target.entity { Some((body, *stuff.get(p.material.as_ref()?)?)) } else { None }).collect();
@@ -235,30 +237,30 @@ impl<'a> Looks<'a> {
             let a = self.newer(a);
             if same(a) { return Some(None); }
             let s = seen(a)?;
-            if s.off > 0.1 { let here = match s.wear { Wear::Paint(_) => "that colour as paint".into(), Wear::Coat(c) => if c.skin.tinted() { format!("{} {}", c.tint.called(), c.skin.says()) } else { c.skin.says().to_string() } }; if !l.instead.iter().any(|i| i.0 == s.what) { l.instead.push((s.what, here)); } }
+            if s.off > 0.1 { let here = match s.wear { Wear::Paint(_) => word!("that colour as paint").into(), Wear::Coat(c) => if c.skin.tinted() { format!("{} {}", c.tint.called(), c.skin.says()) } else { c.skin.says().to_string() } }; if !l.instead.iter().any(|i| i.0 == s.what) { l.instead.push((s.what, here)); } }
             Some(Some(s.wear))
         };
-        let own = self.own.get(&s.id);
+        let own: Option<Vec<_>> = self.own.get(&s.id).map(|l| l.iter().filter(|f| s.piece.as_ref().is_none_or(|p| p == f.2)).collect());
         let color = self.ir.geometry.bodies.iter().find(|b| b.id == s.id).and_then(|b| b.color).map(bytes);
         let whole = match color { Some(c) => Some(Some(Wear::Paint(c))), None => bound.and_then(&mut take) };
-        let each: Vec<Option<Option<Wear>>> = own.map_or(vec![], |l| l.iter().map(|(f, c)| self.faces.get(f).filter(|a| a.physical_token.is_some() || a.schema.as_deref().is_some_and(|s| !s.starts_with("entity"))).and_then(|a| take(a)).or(c.map(|c| Some(Wear::Paint(c))))).collect());
+        let each: Vec<Option<Option<Wear>>> = own.as_ref().map_or(vec![], |l| l.iter().map(|(f, c, _)| self.faces.get(f).filter(|a| a.physical_token.is_some() || a.schema.as_deref().is_some_and(|s| !s.starts_with("entity"))).and_then(|a| take(a)).or(c.map(|c| Some(Wear::Paint(c))))).collect());
         // some programs give every face a colour and the body none: then what most faces have is that of the body
         let usual = || { let mut n: BTreeMap<String, (usize, Option<Wear>)> = BTreeMap::new(); for w in each.iter().flatten() { n.entry(format!("{w:?}")).or_insert((0, *w)).0 += 1; } n.into_values().max_by_key(|n| n.0).map(|n| n.1) };
         let whole = whole.or_else(|| if each.iter().all(Option::is_some) { usual() } else { None }).flatten();
         l.wear = whole.filter(|w| *w != Wear::Paint(PLAIN));
         let spots: Vec<Option<Wear>> = each.iter().map(|w| w.filter(|w| *w != whole)?.or_else(|| l.material.map(|m| m.look))).collect();
         if spots.iter().any(Option::is_some) {
-            let order: Vec<&FaceId> = own.map_or(vec![], |l| l.iter().map(|f| f.0).collect());
+            let order: Vec<&FaceId> = own.as_ref().map_or(vec![], |l| l.iter().map(|f| f.0).collect());
             // (the records lie where the file has them, not where a component stands)
             let b = s.lay.as_ref().unwrap_or(&s.body);
             (l.faces, l.lost) = b.faces().map_or((vec![], spots.iter().flatten().count()), |here| became(&self.ir.geometry, &order, here, b.reach().size().norm(), &spots));
-            if l.lost > 0 { crate::loud(|| format!("{}: {} faces in the file, {} here, {} have a look of their own, {} found no place", s.name.as_deref().unwrap_or("a body"), order.len(), b.faces().map_or(0, <[_]>::len), spots.iter().flatten().count(), l.lost)); }
+            if l.lost > 0 { crate::loud(|| plain!("{}: {} faces in the file, {} here, {} have a look of their own, {} found no place", s.name.as_deref().unwrap_or("a body"), order.len(), b.faces().map_or(0, <[_]>::len), spots.iter().flatten().count(), l.lost)); }
         }
         l
     }
 }
 
-fn list(l: &[String]) -> String { match l { [] => String::new(), [a] => a.clone(), [a @ .., b] => if a.len() > 5 { format!("{} and {} more", a[..5].join(", "), a.len() - 4) } else { format!("{} and {b}", a.join(", ")) } } }
+fn list(l: &[String]) -> String { match l { [a @ .., b] if !a.is_empty() && l.len() <= 6 => { let a = a.join(", "); String::from(say!("{a} and {b}")) } _ if l.len() > 6 => String::from(say!("{} and {} more", l[..5].join(", "), l.len() - 5)), _ => l.join(", ") } }
 
 /// Gives the bodies of a part their names, materials, colours and looks, and says what could not be kept. `built` is what the part came to.
 pub fn dress(part: &mut Part, bodies: &[(Name, &Solid, Look)], built: &[app_engine::Solid], notes: &mut Vec<String>) {
@@ -268,9 +270,12 @@ pub fn dress(part: &mut Part, bodies: &[(Name, &Solid, Look)], built: &[app_engi
     part.made_of(&of);
     let mut lost = 0;
     let mut other: Vec<(String, String, Vec<String>)> = vec![];
+    // a part with nothing to see looks like a file that did not open
+    let unseen = !bodies.is_empty() && bodies.iter().all(|b| b.1.hidden);
+    if unseen { notes.push(String::from(say!("Everything is hidden in the file. It is shown here."))); }
     for (i, (id, s, l)) in bodies.iter().enumerate() {
         let own = l.material.filter(|m| m.id != part.material).map(|m| m.id.to_string()).unwrap_or_default();
-        let mut look = BodyLook { name: s.name.clone().unwrap_or_default(), hide: s.hidden, material: own, ..BodyLook::default() };
+        let mut look = BodyLook { name: s.name.clone().unwrap_or_default(), hide: s.hidden && !unseen, material: own, ..BodyLook::default() };
         look.set_wear(l.wear);
         if look != BodyLook::default() { part.bodies.insert(*id, look); }
         lost += l.lost;
@@ -281,16 +286,16 @@ pub fn dress(part: &mut Part, bodies: &[(Name, &Solid, Look)], built: &[app_engi
             for (k, w) in &l.faces { if let Some(h) = has.get_mut(*k) { *h = Some(*w); } }
             let (given, but) = carried(from, to, s.body.reach().size().norm(), &has);
             for (k, w) in given { if let Some(f) = there.and_then(|b| b.faces.get(k)) { part.faces.insert(f.clone(), w); } }
-            if but > 0 { crate::loud(|| format!("{}: {} faces before, {} as built, {} have a look of their own, {but} found no place", s.name.as_deref().unwrap_or("a body"), from.len(), to.len(), l.faces.len())); }
+            if but > 0 { crate::loud(|| plain!("{}: {} faces before, {} as built, {} have a look of their own, {but} found no place", s.name.as_deref().unwrap_or("a body"), from.len(), to.len(), l.faces.len())); }
             lost += but;
         }
         for (what, here) in &l.instead {
-            let n = s.name.clone().unwrap_or_else(|| if bodies.len() == 1 { "The body".into() } else { format!("Body {}", i + 1) });
+            let n = s.name.clone().unwrap_or_else(|| if bodies.len() == 1 { word!("The body").into() } else { String::from(say!("Body {}", i + 1)) });
             match other.iter_mut().find(|o| o.0 == *what && o.1 == *here) { Some(o) => if !o.2.contains(&n) { o.2.push(n); }, None => other.push((what.clone(), here.clone(), vec![n])) }
         }
     }
-    for (what, here, n) in other { notes.push(format!("{} {} {what} in the file. The closest look here is {here}.", list(&n), if n.len() == 1 { "is" } else { "are" })); }
-    if lost > 0 { notes.push(format!("{lost} face{} a look of {} own in the file, but it is not certain which {} here, so {} without.", if lost == 1 { " has" } else { "s have" }, if lost == 1 { "its" } else { "their" }, if lost == 1 { "one it is" } else { "ones they are" }, if lost == 1 { "it stays" } else { "they stay" })); }
+    for (what, here, n) in other { let names = list(&n); notes.push(String::from(if n.len() == 1 { say!("{names} is {what} in the file. The closest look here is {here}.") } else { say!("{names} are {what} in the file. The closest look here is {here}.") })); }
+    if lost > 0 { notes.push(String::from(say!("{lost} face has a look of its own in the file, but it is not certain which one it is here, so it stays without.|{lost} faces have a look of their own in the file, but it is not certain which ones they are here, so they stay without."))); }
 }
 
 #[cfg(test)]
@@ -366,17 +371,17 @@ mod tests {
     fn no_face_loses_its_colour() {
         let mut left = vec![];
         let more = std::env::var("FACES_OF").ok();
-        let dirs = more.map_or_else(|| ["f3d", "f3z", "sldprt"].map(|d| format!("{}/tests/data/{d}", env!("CARGO_MANIFEST_DIR"))).to_vec(), |d| vec![d]);
+        let dirs = more.map_or_else(|| ["f3d", "f3z", "sldprt", "own"].map(|d| format!("{}/tests/data/{d}", env!("CARGO_MANIFEST_DIR"))).to_vec(), |d| vec![d]);
         for f in dirs.iter().flat_map(|d| std::fs::read_dir(d).unwrap()) {
             let path = f.unwrap().path();
-            if path.extension().is_none_or(|e| !["f3d", "f3z", "sldprt"].contains(&&*e.to_string_lossy().to_lowercase())) { continue; }
+            if path.extension().is_none_or(|e| !["f3d", "f3z", "sldprt", "fcstd"].contains(&&*e.to_string_lossy().to_lowercase())) { continue; }
             let bytes = std::fs::read(&path).unwrap();
             let Ok((kind, d)) = crate::decode(&bytes) else { continue };
             let mut ir = d.ir().clone();
             ir.model.appearance_bindings.clear();
             for (i, f) in ir.geometry.faces.iter_mut().enumerate() { f.color = said([(i % 251) as u8, (i / 251) as u8, 77]); }
             let apart = crate::Apart::default();
-            apart.of("", || Ok(crate::Taken { kind, ir, solids: Default::default() })).unwrap();
+            apart.of("", || Ok(crate::Taken { kind, ir, solids: Default::default(), gap: 0.0 })).unwrap();
             let Ok(o) = crate::open_after(&bytes, "Test", &|_| None, &|_, _, _| (), &apart) else { continue };
             let lost: Vec<_> = o.report.notes.iter().chain(o.parts.iter().flat_map(|p| &p.1.notes)).filter(|n| n.contains("of its own") || n.contains("of their own")).cloned().collect();
             let own = o.part.faces.len() + o.parts.iter().map(|p| p.0.faces.len()).sum::<usize>();

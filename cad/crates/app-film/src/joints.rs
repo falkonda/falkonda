@@ -48,7 +48,12 @@ pub struct Joints {
     pub set: Vec<(usize, Vec<f64>)>,
     /// What runs between them.
     pub cables: Vec<crate::cables::Lay>,
+    /// Gaps that are watched for when every part is a bit off.
+    pub gaps: Vec<Watch>,
 }
+/// A gap between two faces, each told by a place on it.
+#[derive(Clone, Debug)]
+pub struct Watch { pub name: String, pub ends: [Given; 2], pub at: [[f64; 3]; 2], pub min: Option<f64>, pub max: Option<f64>, /** So many of 1,000 may be off. */ pub out: Option<f64> }
 
 /// The joints on real bodies.
 pub struct Mech { pub asm: Assembly, /** For each body that was asked for. */ pub comps: Vec<CompId>, pub joints: Vec<JointId>, /** What the links were read off. */ pub drives: BTreeMap<u32, assembly::Drive> }
@@ -108,32 +113,32 @@ impl Joints {
             let side = |g: &Given| Connector::along(carries[of(g)], at, axis);
             let mut ask = j.kind.between(side(&j.b[0]), side(&j.a[0])).name(j.name.clone()).flip(false);
             if j.kind.free() > 0 { ask = ask.limits_of(0, j.lo, j.hi); }
-            joints.push(asm.tie(ask).map_err(|e| wrong(e.why))?);
+            joints.push(asm.tie(ask).map_err(|e| wrong(e.why.into()))?);
         }
         let mut drives = BTreeMap::new();
         for t in &self.links {
             let (x, y) = (&self.list[t.a], &self.list[t.b]);
             let wrong = |e: String| format!("{} and {}: {e}", x.name, y.name);
-            let want = match t.rate { Rate::By(r) => { asm.link(joints[t.a], joints[t.b], r, Some(0.0)).map_err(|e| wrong(e.why))?; continue } Rate::Seen(w) => w };
+            let want = match t.rate { Rate::By(r) => { asm.link(joints[t.a], joints[t.b], r, Some(0.0)).map_err(|e| wrong(e.why.into()))?; continue } Rate::Seen(w) => w };
             let shapes = |j: &Join| -> Result<Vec<Mesh>, String> { Ok(j.a.iter().map(|g| seen(g, built)).collect::<Result<Vec<_>, _>>()?.into_iter().flatten().map(|s| mesh(&s)).collect()) };
             let (sa, sb) = (shapes(x)?, shapes(y)?);
             fn stand(l: &[Mesh]) -> Vec<app_gear::Body<'_>> { l.iter().map(|m| app_gear::Body { mesh: m, at: Transform::IDENTITY }).collect() }
             let (ca, cb) = (carries[of(&x.a[0])], carries[of(&y.a[0])]);
-            let l = app_gear::offers(&asm, ca, cb, &stand(&sa), &stand(&sb)).map_err(wrong)?;
+            let l = app_gear::offers(&asm, ca, cb, &stand(&sa), &stand(&sb)).map_err(|e| wrong(e.into()))?;
             let o = match want {
                 None => l.into_iter().find(|o| o.sure).ok_or_else(|| wrong("their shapes do not say how they drive each other, so say it: couple(j1,j2,-0.5)".into()))?,
                 Some(s) => l.into_iter().find(|o| o.sort == s).ok_or_else(|| wrong(format!("they are no {}", TIES.iter().find(|t| t.1 == s).map_or("pair", |t| t.0))))?,
             };
-            if let Some(w) = o.warn { return Err(wrong(w)); }
+            if let Some(w) = o.warn { return Err(wrong(w.into())); }
             // it stands where it was built, also where that leaves a gap to a cam
             let mut c = o.couple;
             c.offset = Some(match &c.how { How::Cam(law) => -law.look(0.0).0, _ => 0.0 });
-            let l = asm.couple(c).map_err(|e| wrong(e.why))?;
+            let l = asm.couple(c).map_err(|e| wrong(e.why.into()))?;
             drives.insert(l.number(), assembly::Drive { a: ca.number(), b: cb.number(), own: false, da: o.wheels.a, db: o.wheels.b });
         }
         let s = asm.solve();
         if !s.ok { return Err("the joints do not fit together as the bodies stand".into()); }
-        for (j, to) in &self.set { for (k, to) in to.iter().enumerate() { asm.go(joints[*j].val(k as u8), *to).map_err(|e| format!("{}: {}", self.list[*j].name, e.why))?; } }
+        for (j, to) in &self.set { for (k, to) in to.iter().enumerate() { asm.go(joints[*j].val(k as u8), *to).map_err(|e| format!("{}: {}", self.list[*j].name, e.why.english()))?; } }
         Ok(Mech { asm, comps: comps[..bodies.len()].to_vec(), joints, drives })
     }
 
@@ -233,8 +238,8 @@ impl Check {
         let legs: Vec<Leg> = (1..=n).map(|i| Leg { to: to.iter().enumerate().map(|(k, t)| (id.val(k as u8), begin[k] + (t - begin[k]) * i as f64 / n as f64)).collect(), seconds: 1.0, even: true }).collect();
         // the far end first: whether it can go there at all
         let mut asm = m.asm.clone();
-        for (k, t) in to.iter().enumerate() { asm.go(id.val(k as u8), *t).map_err(|e| format!("{}: {}", said.name, e.why))?; }
-        let track = m.asm.motion(&legs, 30.0).map_err(|e| format!("{}: {}", said.name, e.why))?;
+        for (k, t) in to.iter().enumerate() { asm.go(id.val(k as u8), *t).map_err(|e| format!("{}: {}", said.name, e.why.english()))?; }
+        let track = m.asm.motion(&legs, 30.0).map_err(|e| format!("{}: {}", said.name, e.why.english()))?;
         asm = m.asm.clone();
         let mut rows: Vec<Vec<Transform>> = vec![];
         for i in 0..=n { track.show(&mut asm, track.seconds() * i as f64 / n as f64); rows.push(m.comps.iter().map(|c| asm.world(*c).transform()).collect()); }

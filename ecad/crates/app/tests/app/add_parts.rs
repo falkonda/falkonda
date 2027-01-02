@@ -282,6 +282,7 @@ pub fn server(bytes: Vec<u8>) -> (String, Arc<AtomicBool>) {
 #[test]
 fn a_part_is_loaded_from_an_address_when_it_is_taken() {
     let (mut p, dir) = Person::with_schematic("far-pack");
+    p.sees_the_page();
     p.app.own_parts = Some(dir.join("own"));
     let (address, is_off) = server(pack());
     looks_for(&mut p, &address);
@@ -294,7 +295,7 @@ fn a_part_is_loaded_from_an_address_when_it_is_taken() {
 
     // Without a network it says so, and the part can be asked for again.
     let waits = |p: &mut Person, until: &dyn Fn(&Person) -> bool| {
-        for _ in 0..5000 {
+        for _ in crate::person::patience() {
             if until(p) {
                 return;
             }

@@ -1,11 +1,12 @@
 //! From a sheet and the bodies to what is on the paper.
 
+use ecad_say::{Said, plain, say};
 use crate::balloon::{Balloon, RADIUS, balloons};
 use crate::drawing::{Dash, Draw, Drawing, Item, Layer, Tag, Text};
 use crate::figure::{Figure, Ready, Slab};
 use crate::hatch::hatch;
 use crate::letters::text_width;
-use crate::marks::{CutLine, Mark, breaks, centres, cut_line, threads};
+use crate::marks::{CutLine, Mark, Pointer, breaks, centres, cut_line, pointer, threads, torn};
 use crate::see::Stays;
 use crate::once::{Kind, Of};
 use crate::room::{CLASH, Room, Sort, place};
@@ -13,19 +14,26 @@ use crate::sheet::{Sheet, SizeId, ViewId, What, scale_name};
 use crate::solids::{Lay, Solids};
 use crate::space::Look;
 use crate::tables::Placed;
-use crate::stand::{Fold, Stand, Trouble, around, sane, section_name};
+use crate::refs::Spot;
+use crate::told::hole_of;
+use crate::stand::{Fold, Stand, facing, Trouble, around, sane, section_name};
 use crate::trace::{Rect, Trace, polar};
 use kern_math::Vec2;
 
 /// Where a view stands on a drawing.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Shown { pub view: ViewId, pub look: Look, /** The box around its lines. */ pub on: Rect, fold: Fold }
+pub struct Shown { pub view: ViewId, pub look: Look, /** The box around its lines. */ pub on: Rect, fold: Fold, /** The planes of a section that is unfolded: each looks another way, and stands somewhere else. */ parts: Vec<(Look, Vec2, f64, f64, f64)> }
 impl Shown {
     /// Where a place of the view is on the paper. A place in space gets into the view by [`Look::at`].
     pub fn paper(&self, p: Vec2) -> Vec2 { self.fold.on(p) }
     /// The other way around.
     pub fn view(&self, q: Vec2) -> Vec2 { self.fold.back(q) }
     pub fn scale(&self) -> f64 { self.fold.scale }
+    /// Where one looks from at a place of the paper, and which place that is there. A section along several planes looks at each of them its own way.
+    pub fn there(&self, q: Vec2) -> (Look, Vec2) {
+        let p = self.view(q);
+        self.parts.iter().map(|(l, d, lo, hi, by)| (*l, p - *d * *by, *d, *lo, *hi)).find(|(_, p, d, lo, hi)| (*lo..=*hi).contains(&p.dot(*d))).map_or((self.look, p), |x| (x.0, x.1))
+    }
 }
 
 /// A size as the part has it now.
@@ -46,7 +54,7 @@ pub struct Measured {
 pub enum Arrange { /** Only sizes that have no place yet or that touch something. */ New, /** All that nobody put where they are. */ All }
 
 /// Everything of a sheet that is worked out before it is drawn.
-struct Built { stands: Vec<Stand>, marks: Vec<Vec<Mark>>, /** Threads, where something is broken out, and the circle around a detail. */ thin: Vec<Vec<Trace>>, hatches: Vec<Vec<Trace>>, cuts: Vec<(usize, usize, CutLine)>, rings: Vec<(ViewId, Vec2, f64, Text)>, numbers: Vec<Balloon>, ready: Vec<Ready>, places: Vec<(Vec2, f64)>, troubles: Vec<Trouble>, frame: Vec<Item>, tables: Vec<(Placed, u32)> }
+struct Built { stands: Vec<Stand>, marks: Vec<Vec<Mark>>, /** Threads, where something is broken out, and the circle around a detail. */ thin: Vec<Vec<Trace>>, hatches: Vec<Vec<Trace>>, cuts: Vec<(usize, usize, CutLine)>, /** Arrows for views from the side: whose, and in which view. */ pointers: Vec<(usize, usize, Pointer)>, rings: Vec<(ViewId, Vec2, f64, Text)>, numbers: Vec<Balloon>, ready: Vec<Ready>, places: Vec<(Vec2, f64)>, troubles: Vec<Trouble>, frame: Vec<Item>, tables: Vec<(Placed, u32)> }
 
 fn line(of: Tag, layer: Layer, trace: Trace, pen: f64, dash: Dash) -> Item { Item { of, layer, draw: Draw::Line { trace, pen, dash } } }
 fn run(l: Vec<Vec2>) -> Trace { if let [a, b] = l[..] { Trace::line(a, b) } else { Trace::Run(l) } }
@@ -57,7 +65,7 @@ impl Sheet {
         let stands = self.stands(all);
         let mut troubles: Vec<Trouble> = stands.iter().filter_map(|s| Some(Trouble { view: Some(s.id), size: None, table: None, why: s.trouble.clone()? })).collect();
         let marks: Vec<Vec<Mark>> = stands.iter().map(|s| if self.views[s.no].marks { centres(all, s) } else { vec![] }).collect();
-        let thin: Vec<Vec<Trace>> = stands.iter().map(|s| threads(all, s).into_iter().chain(breaks(s).into_iter().map(run)).chain(s.round.map(|(c, r)| Trace::circle(s.fold.on(c), r * s.scale()))).chain(crate::marks::creases(all, s)).collect()).collect();
+        let thin: Vec<Vec<Trace>> = stands.iter().map(|s| threads(all, s).into_iter().chain(breaks(s).into_iter().map(run)).chain(torn(all, s)).chain(s.round.map(|(c, r)| Trace::circle(s.fold.on(c), r * s.scale()))).chain(crate::marks::creases(all, s)).collect()).collect();
         let hatches: Vec<Vec<Trace>> = stands.iter().map(|s| {
             // the same body has the same lines in every section, and steps of one section are half a row apart
             let cut: Vec<u32> = { let mut l: Vec<u32> = s.flat.cuts.iter().map(|c| c.body).collect(); l.dedup(); l };
@@ -72,13 +80,25 @@ impl Sheet {
         for (i, s) in stands.iter().enumerate() {
             if let Some(p) = &s.plan && let Some(j) = stands.iter().position(|o| o.id == p.of) && let Some(c) = cut_line(&stands[j], p, k) { cuts.push((i, j, c)); }
         }
+        let mut pointers: Vec<(usize, usize, Pointer)> = vec![];
+        for (i, s) in stands.iter().enumerate() {
+            let What::Beside { of, from, onto } = &self.views[s.no].what else { continue };
+            if !self.views[s.no].pointed() { continue; }
+            let Some(j) = stands.iter().position(|o| o.id == *of) else { continue };
+            let p = &stands[j];
+            let own = all.at(p.lay);
+            let d = onto.as_ref().and_then(|r| facing(own, r)).map(|n| p.look.at(n)).unwrap_or(*from).normalized().unwrap_or(Vec2::new(1.0, 0.0));
+            // the line the face is seen as, or the mouth of a hole
+            let at = onto.as_ref().and_then(|r| own.find(r)).and_then(|f| match own.spot_of(&p.look, f) { Ok(Spot::Line { a, b }) if (b - a).normalized().is_some_and(|e| e.dot(d).abs() < 1e-6) => Some((a, b)), Ok(_) => hole_of(own, f).map(|(b, h)| { let h = &own.features(b).holes[h]; let (c, r) = (p.look.at(h.o), h.steps.iter().map(|s| 0.5 * s.d.max(s.e)).fold(0.0, f64::max)); (c - d.perp() * r, c + d.perp() * r) }), _ => None });
+            if let Some(c) = pointer(p, p.fold.dir(d), at.map(|(a, b)| (p.fold.on(a), p.fold.on(b))), k) { pointers.push((i, j, c)); }
+        }
         let lines: Vec<Vec<Mark>> = marks.iter().enumerate().map(|(i, m)| m.iter().cloned().chain(cuts.iter().filter(|c| c.1 == i).flat_map(|c| c.2.whole())).collect()).collect();
         let (ready, lost) = self.readies(all, &stands, &lines);
         troubles.extend(lost);
         let values: Vec<(SizeId, f64)> = ready.iter().map(|r| (r.id, r.value)).collect();
         if self.parts && self.list == 0 {
             let (n, fits) = (Self::rows(all).len(), self.list_room());
-            if n > fits { troubles.push(Trouble { view: None, size: None, table: None, why: format!("The parts list is too long for this sheet: {} parts have no row. Put it on a sheet of its own.", n - fits) }); }
+            if n > fits { troubles.push(Trouble { view: None, size: None, table: None, why: say!("The parts list is too long for this sheet: {n} part has no row. Put it on a sheet of its own.|The parts list is too long for this sheet: {n} parts have no row. Put it on a sheet of its own.", n = n - fits) }); }
         }
         let mut frame = vec![];
         let mut keep = self.frame(all, &values, &mut frame);
@@ -126,6 +146,14 @@ impl Sheet {
                 for i in 0..4 { room.line(c[i], c[(i + 1) % 4], Sort::Soft); }
             } }
         }
+        for (i, _, c) in &mut pointers {
+            let name = &self.views[stands[*i].no].name;
+            let bad = |i: usize| { let (a, b) = c.ways[i]; room.letter(&self.letter_box(name, c.letters[i])) + room.touches(a, b) + 0.2 * i as f64 };
+            c.at = (0..c.ways.len()).map(|i| (bad(i), i)).min_by(|a, b| a.0.total_cmp(&b.0)).map_or(0, |x| x.1);
+            let (a, b) = c.ways[c.at];
+            room.line(a, b, Sort::Mark);
+            room.word(self.letter_box(name, c.letters[c.at]));
+        }
         frame.extend(self.zero_signs(&tables, &mut room));
         let mut numbers = vec![];
         // every part has its number once, in a section if one shows it
@@ -156,7 +184,7 @@ impl Sheet {
             for (r, p) in ready.iter().zip(&places) { let f = r.figure(p.0); for s in &f.slabs { room.word(*s); } for (a, b) in f.ways() { room.line(a, b, Sort::Mark); } }
             frame.extend(self.hole_names(&tables, &mut room));
         }
-        Built { stands, marks, thin, hatches, cuts, rings, numbers, ready, places, troubles, frame, tables: tables.into_iter().map(|t| (Placed { table: t.id, on: t.on }, t.across)).collect() }
+        Built { stands, marks, thin, hatches, cuts, pointers, rings, numbers, ready, places, troubles, frame, tables: tables.into_iter().map(|t| (Placed { table: t.id, on: t.on }, t.across)).collect() }
     }
 
     /// The sheet as it is printed.
@@ -164,13 +192,13 @@ impl Sheet {
         let b = self.build(all, None);
         let (pen, thin, k) = (self.pen, 0.5 * self.pen, self.k());
         let size = self.size();
-        let mut out = Drawing { w: size.x, h: size.y, name: [&self.title.number, &self.title.title].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" "), ..Drawing::default() };
+        let mut out = Drawing { w: size.x, h: size.y, name: [&self.title.number, &self.title.title].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" "), coats: self.rules.as_ref().map_or(vec![], |r| r.coats.clone()), ..Drawing::default() };
         let items = &mut out.items;
         let figures: Vec<Figure> = b.ready.iter().zip(&b.places).map(|(r, p)| r.figure(p.0)).collect();
         for (i, s) in b.stands.iter().enumerate() {
             let v = &self.views[s.no];
             let own = Tag::View(s.id);
-            if v.shade && s.plan.is_none() && s.round.is_none() && s.fold.x.is_empty() && s.fold.y.is_empty() {
+            if v.shade && s.plan.is_none() && s.round.is_none() && !s.clipped() && !v.only && s.fold.x.is_empty() && s.fold.y.is_empty() {
                 for t in crate::shade::paints(all.at(s.lay), &s.look, 0.02 / s.scale()) {
                     let c = [(150.0, 246.0), (157.0, 248.0), (168.0, 251.0)].map(|(a, z): (f64, f64)| (a + (z - a) * t.light).round() as u8);
                     items.push(Item { of: own, layer: Layer::Shade, draw: Draw::Fill { edge: t.edge.into_iter().map(|p| s.fold.on(p)).collect(), color: c } });
@@ -193,6 +221,13 @@ impl Sheet {
             items.push(Item { of: Tag::From(*id), layer: Layer::Sizes, draw: Draw::Text(t.clone()) });
         }
         for (i, _, c) in &b.cuts { self.cutting(items, b.stands[*i].id, &self.views[b.stands[*i].no].name, c); }
+        for (i, _, c) in &b.pointers {
+            let (of, name, h) = (Tag::From(b.stands[*i].id), self.views[b.stands[*i].no].name.clone(), 10.0 * pen);
+            let ((from, tip), p) = (c.ways[c.at], c.letters[c.at]);
+            items.push(line(of, Layer::Sizes, Trace::line(from, tip), thin, Dash::None));
+            items.push(Item { of, layer: Layer::Sizes, draw: head(tip, (tip - from).normalized().unwrap_or_default(), 1.25 * k) });
+            items.push(Item { of, layer: Layer::Sizes, draw: Draw::Text(Text::new(Vec2::new(p.x - 0.5 * text_width(&name, h), p.y + 0.5 * h), name, h)) });
+        }
         for n in &b.numbers {
             let (of, name, h) = (Tag::Part(n.no as u32), (n.no + 1).to_string(), 10.0 * pen);
             let (p, q) = n.line(k);
@@ -217,7 +252,7 @@ impl Sheet {
         });
         items.extend(more);
         out.sizes = b.ready.iter().zip(&b.places).map(|(r, p)| Measured { size: r.id, value: r.value, on: r.anchor() + p.0, at: p.0, tight: p.1 >= CLASH }).collect();
-        out.views = b.stands.into_iter().map(|s| Shown { view: s.id, look: s.look, on: s.on, fold: s.fold }).collect();
+        out.views = b.stands.into_iter().map(|s| Shown { view: s.id, look: s.look, on: s.on, parts: s.parts.iter().filter_map(|p| p.strip.map(|(d, lo, hi)| (p.look, d, lo, hi, p.shift))).collect(), fold: s.fold }).collect();
         out.tables = b.tables.into_iter().map(|t| t.0).collect();
         out.troubles = b.troubles;
         out
@@ -231,10 +266,10 @@ impl Sheet {
     }
 
     /// Puts the text of a size at a place of the paper. It stays there, seen from what it is taken from, until [`Sheet::free_size`].
-    pub fn move_size(&mut self, all: &Solids, id: SizeId, to: Vec2) -> Result<(), String> {
-        let Some(q) = self.get(id) else { return Err("This size is gone.".into()) };
+    pub fn move_size(&mut self, all: &Solids, id: SizeId, to: Vec2) -> Result<(), Said> {
+        let Some(q) = self.get(id) else { return Err(say!("This size is gone.")) };
         let stands = self.stands(all);
-        let s = stands.iter().find(|s| s.id == q.view).ok_or("The view of this size is gone.")?;
+        let s = stands.iter().find(|s| s.id == q.view).ok_or(say!("The view of this size is gone."))?;
         let marks = if self.views[s.no].marks { centres(all, s) } else { vec![] };
         let r = self.ready(all, s, &marks, q)?;
         let at = r.drop(to - r.anchor());
@@ -250,7 +285,7 @@ impl Sheet {
         let Some(v) = self.view(id) else { return };
         if !to.is_finite() { return; }
         let (mut to, old) = (to, v.at);
-        if let What::Beside { of, from } | What::Section { of, from, .. } = &v.what && !v.loose && let Some(p) = self.view(*of) {
+        if let What::Beside { of, from, .. } | What::Section { of, from, .. } = &v.what && !v.loose && let Some(p) = self.view(*of) {
             let d = from.normalized().unwrap_or(Vec2::new(1.0, 0.0));
             let d = Vec2::new(d.x, -d.y) * if self.third { 1.0 } else { -1.0 };
             to = p.at + d * (to - p.at).dot(d).max(5.0);
@@ -262,10 +297,17 @@ impl Sheet {
     /// After the part has changed: remembers where everything is now, and tells what is gone.
     pub fn follow(&mut self, all: &Solids) -> Vec<Trouble> {
         let lay: Vec<Lay> = self.views.iter().map(|v| self.lay(v.id)).collect();
+        // what looks straight onto something looks from where that is now
+        for s in self.stands(all) {
+            let What::Beside { of, onto: Some(r), .. } = &self.views[s.no].what else { continue };
+            let Some(d) = self.stands_look(all, *of).zip(facing(all.at(s.lay), r)).filter(|(l, n)| n.dot(l.to).abs() < 1e-6).and_then(|(l, n)| l.at(n).normalized()) else { continue };
+            if let What::Beside { from, .. } = &mut self.views[s.no].what && from.normalized().is_none_or(|f| f.dist(d) > 1e-12) { *from = d; }
+        }
         for (v, lay) in self.views.iter_mut().zip(lay) {
             let all = all.at(lay);
             match &mut v.what {
-                What::Section { cut, .. } => for p in &mut cut.through { all.follow(&mut p.at); if let Some(u) = &mut p.until { all.follow(u); } },
+                What::Section { cut, .. } => { for p in &mut cut.way { all.follow(p); } for p in &mut cut.through { all.follow(&mut p.at); if let Some(u) = &mut p.until { all.follow(u); } } }
+                What::Beside { onto: Some(r), .. } => { all.follow(r); }
                 What::Detail { at, .. } => { all.follow(at); }
                 _ => {}
             }
@@ -282,8 +324,12 @@ impl Sheet {
         let v = &self.views[s.no];
         let own = (s.scale() / sane(self.scale) - 1.0).abs() > 1e-9;
         let mut name = match v.what { What::Section { .. } => section_name(&v.name), _ => v.name.clone() };
+        // two planes show it by themselves, more of them say so
+        if s.parts.len() > 2 && matches!(v.what, What::Section { .. }) { name = plain!("{name}, unfolded"); }
+        // turned on the sheet: the way it was turned, and how far
+        if s.turn != 0.0 && matches!(v.what, What::Beside { .. }) { name = format!("{}{} {}°", if name.is_empty() { String::new() } else { format!("{name} ") }, if s.turn > 0.0 { "↶" } else { "↷" }, crate::words::num(s.turn.abs().to_degrees(), 1)); }
         // whoever cuts the sheet has to know how thick it is
-        if v.flat && let Some(t) = s.thick && !name.is_empty() { name = format!("{name}, {} {} thick", self.style().told(t), self.unit.name()); }
+        if v.flat && let Some(t) = s.thick && !name.is_empty() { name = plain!("{name}, {} {} thick", self.style().told(t), self.unit.name()); }
         let k = self.k();
         // the name stands above, and a scale without a name below
         let (t, h, low) = match (name.is_empty(), own) { (true, false) => return vec![], (true, true) => (format!("({})", scale_name(s.scale())), self.letters(), true), (false, false) => (name, 10.0 * self.pen, false), (false, true) => (format!("{name} ({})", scale_name(s.scale())), 10.0 * self.pen, false) };
@@ -337,7 +383,8 @@ impl Sheet {
         Self::rows(all).iter().enumerate().filter_map(|(no, (part, _))| {
             let own = |b: u32| all.all.get(b as usize).is_some_and(|x| x.part == *part);
             let cut = s.flat.cuts.iter().filter(|c| own(c.body)).flat_map(|c| hatch(c, 0, 0, s.scale(), 0.25, &s.field())).max_by(|a, b| a.0.dist(a.1).total_cmp(&b.0.dist(b.1))).map(|(a, b)| (a + b) * 0.5);
-            let seen = || s.flat.lines.iter().filter(|i| i.kind == Kind::Visible && i.of.iter().any(|o| own(match *o { Of::Edge { body, .. } | Of::Outline { body, .. } | Of::Cut { body, .. } => body }))).max_by(|a, b| a.trace.len().total_cmp(&b.trace.len())).map(|i| i.trace.at(0.5));
+            // not a line that it shares with another part, as that points at both
+            let seen = || s.flat.lines.iter().filter(|i| i.kind == Kind::Visible && !i.of.is_empty() && i.of.iter().all(|o| own(match *o { Of::Edge { body, .. } | Of::Outline { body, .. } | Of::Cut { body, .. } => body }))).max_by(|a, b| a.trace.len().total_cmp(&b.trace.len())).map(|i| i.trace.at(0.5));
             // of what stays whole in a section, the middle of the one that shows most
             let long = |b: usize| s.flat.lines.iter().filter(|i| i.kind == Kind::Visible && i.of.iter().any(|o| matches!(*o, Of::Edge { body, .. } | Of::Outline { body, .. } if body as usize == b))).map(|i| i.trace.len()).sum::<f64>();
             let whole = || all.all.iter().enumerate().filter(|(b, x)| x.part == *part && s.flat.stays.get(*b).is_some_and(|s| *s != Stays::Cut)).map(|(b, x)| (long(b), x)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| s.look.at(x.1.bounds.center()));

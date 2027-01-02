@@ -8,10 +8,11 @@ pub const FLAT: f64 = 0.9 * std::f64::consts::PI / 180.0;
 pub const DEEP: f64 = 22.0 * std::f64::consts::PI / 180.0;
 
 /// Looks at `t`. `h` is half the height of what is seen there, in mm. `yaw` and `pitch` say from where it looks.
+/// `roll` leans the picture over to the right, as a 3D mouse can do it; with it at 0 the ground is level.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Cam { pub yaw: f64, pub pitch: f64, pub h: f64, pub t: Point3, pub fov: f64 }
+pub struct Cam { pub yaw: f64, pub pitch: f64, pub h: f64, pub t: Point3, pub fov: f64, pub roll: f64 }
 
-impl Default for Cam { fn default() -> Self { Self { yaw: -58f64.to_radians(), pitch: 30f64.to_radians(), h: 110.0, t: Point3::ZERO, fov: DEEP } } }
+impl Default for Cam { fn default() -> Self { Self { yaw: -58f64.to_radians(), pitch: 30f64.to_radians(), h: 110.0, t: Point3::ZERO, fov: DEEP, roll: 0.0 } } }
 
 /// The camera worked out for a picture of `w` by `h` pixels.
 #[derive(Clone, Copy, Debug)]
@@ -22,25 +23,58 @@ impl Cam {
     pub fn eye(&self, w: f64, high: f64, bounds: Aabb3) -> Eye {
         let ((sy, cy), (sp, cp)) = (self.yaw.sin_cos(), self.pitch.sin_cos());
         let (z, x) = (Vec3::new(cp * cy, cp * sy, sp), Vec3::new(-sy, cy, 0.0));
+        let mut y = z.cross(x);
+        let x = if self.roll == 0.0 { x } else { let (s, c) = self.roll.sin_cos(); let over = x * c + y * s; y = y * c - x * s; over };
         let tan = (self.fov / 2.0).tan();
         let dist = self.h / tan;
         let reach = if bounds.is_empty() { 60.0 } else { corners(bounds).map(|p| p.dist(self.t)).fold(0.0, f64::max) * 1.25 + 60.0 };
-        Eye { cam: *self, x, y: z.cross(x), z, at: self.t + z * dist, dist, near: (dist - reach).max(dist * 0.03), far: dist + reach, reach, tan, w: w.max(1.0), high: high.max(1.0) }
+        Eye { cam: *self, x, y, z, at: self.t + z * dist, dist, near: (dist - reach).max(dist * 0.03), far: dist + reach, reach, tan, w: w.max(1.0), high: high.max(1.0) }
     }
 
     /// Turns around `pivot`, which stays where it is on the screen. `dx`, `dy` in pixels.
     pub fn orbit(&mut self, dx: f64, dy: f64, pivot: Point3) {
+        // leaned over there is no ground to keep level, so it turns the way the hand goes
+        if self.roll != 0.0 { return self.turn([dy * 0.0062, dx * 0.0062, 0.0], pivot, true); }
+        self.turn([dy * 0.0062, dx * 0.0062, 0.0], pivot, false);
+    }
+    /// Turns what is seen around the right of the picture, its up and the way towards the viewer, right-handed, in radians. `pivot` stays where it is
+    /// on the screen. With `free` it can lean over and go past the top; without, the ground stays level and the third one does nothing.
+    pub fn turn(&mut self, by: [f64; 3], pivot: Point3, free: bool) {
         let e = Aabb3::from_points([]);
         let a = self.eye(1.0, 1.0, e);
         let d = self.t - pivot;
         let (u, v, w) = (d.dot(a.x), d.dot(a.y), d.dot(a.z));
-        self.yaw -= dx * 0.0062;
-        self.pitch = (self.pitch + dy * 0.0062).clamp(-std::f64::consts::FRAC_PI_2, std::f64::consts::FRAC_PI_2);
+        if free { self.lean(&a, by); } else {
+            self.roll = 0.0;
+            self.yaw -= by[1];
+            self.pitch = (self.pitch + by[0]).clamp(-std::f64::consts::FRAC_PI_2, std::f64::consts::FRAC_PI_2);
+        }
         let b = self.eye(1.0, 1.0, e);
         self.t = pivot + b.x * u + b.y * v + b.z * w;
         if self.fov < DEEP { self.fov = (self.fov * 1.16).min(DEEP); }
     }
+    /// Turns the three directions of the picture the other way, and reads off them how it stands then.
+    fn lean(&mut self, a: &Eye, by: [f64; 3]) {
+        let w = a.x * by[0] + a.y * by[1] + a.z * by[2];
+        let angle = w.norm();
+        if angle < 1e-12 { return; }
+        let (k, (s, c)) = (w / -angle, angle.sin_cos());
+        let round = |v: Vec3| v * c + k.cross(v) * s + k * (k.dot(v) * (1.0 - c));
+        let (x, z) = (round(a.x), round(a.z));
+        self.pitch = z.z.clamp(-1.0, 1.0).asin();
+        // straight from above every way round looks the same, so it keeps the one it had
+        if z.x.hypot(z.y) > 1e-9 { self.yaw = z.y.atan2(z.x); }
+        let (sy, cy) = self.yaw.sin_cos();
+        let level = Vec3::new(-sy, cy, 0.0);
+        self.roll = x.dot(z.cross(level)).atan2(x.dot(level));
+    }
     pub fn pan(&mut self, dx: f64, dy: f64, eye: &Eye) { let k = 2.0 * self.h / eye.high; self.t += eye.y * (dy * k) - eye.x * (dx * k); }
+    /// Makes what is seen `1 / k` times as large. This place of the part stays exactly where it is on the screen, however deep it lies.
+    pub fn grow(&mut self, k: f64, about: Point3) {
+        let h = (self.h * k).clamp(0.6, 6000.0);
+        self.t = about + (self.t - about) * (h / self.h);
+        self.h = h;
+    }
     /// Shows `k` times as much; what is at pixel `x`, `y` stays there.
     pub fn zoom(&mut self, k: f64, x: f64, y: f64, eye: &Eye) {
         let h = (self.h * k).clamp(0.6, 6000.0);
@@ -71,8 +105,9 @@ impl Cam {
     /// On the way from here to `to`, `t` from 0 to 1. Turns the short way round.
     pub fn toward(&self, to: &Cam, t: f64) -> Cam {
         let k = if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (2.0 - 2.0 * t).powi(3) / 2.0 };
-        let turn = (to.yaw - self.yaw + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
-        Cam { yaw: self.yaw + turn * k, pitch: self.pitch + (to.pitch - self.pitch) * k, h: self.h * (to.h / self.h).powf(k), t: self.t.lerp(to.t, k), fov: self.fov * (to.fov / self.fov).powf(k) }
+        let short = |a: f64, b: f64| (b - a + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
+        let turn = short(self.yaw, to.yaw);
+        Cam { yaw: self.yaw + turn * k, pitch: self.pitch + (to.pitch - self.pitch) * k, h: self.h * (to.h / self.h).powf(k), t: self.t.lerp(to.t, k), fov: self.fov * (to.fov / self.fov).powf(k), roll: if t >= 1.0 { to.roll } else { self.roll + short(self.roll, to.roll) * k } }
     }
 }
 
@@ -138,6 +173,41 @@ mod tests {
         let n = c.eye(800.0, 600.0, unit()).project(q);
         assert!((n.0 - x).abs() < 0.5 && (n.1 - y).abs() < 0.5, "{n:?} {x} {y}");
         assert!(e.near < e.far);
+    }
+
+    #[test]
+    fn it_turns_freely_and_comes_back() {
+        let p = Point3::new(20.0, 10.0, 5.0);
+        // level, both ways of turning agree, however often, as long as it stays away from the top
+        let (mut a, mut b) = (Cam::default(), Cam::default());
+        a.orbit(40.0, 25.0, p);
+        b.turn([25.0 * 0.0062, 40.0 * 0.0062, 0.3], p, false);
+        assert_eq!(a, b);
+        // leaned over by a quarter: what was up is at the side, and the pivot stays
+        let mut c = Cam::default();
+        let (was, e) = (c.eye(800.0, 600.0, unit()).project(p), c.eye(1.0, 1.0, unit()));
+        c.turn([0.0, 0.0, std::f64::consts::FRAC_PI_2], p, true);
+        let f = c.eye(1.0, 1.0, unit());
+        // what is seen leans to the left, so its up is what was to the right of the picture
+        assert!((f.x - -e.y).norm() < 1e-9 || (f.x - e.y).norm() < 1e-9, "{f:?}");
+        assert!((f.y - e.x).norm() < 1e-9, "{f:?}");
+        let now = c.eye(800.0, 600.0, unit()).project(p);
+        assert!((was.0 - now.0).abs() < 1e-6 && (was.1 - now.1).abs() < 1e-6);
+        // thousands of steps every way, over the top and through the bottom: always three directions at right angles, and back again it is as it was
+        let mut c = Cam::default();
+        let mut s = 7u64;
+        let mut way = vec![];
+        for _ in 0..3000 { s ^= s << 13; s ^= s >> 7; s ^= s << 17; let r = |k: u32| ((s >> k & 1023) as f64 / 1023.0 - 0.5) * 0.3; let by = [r(0), r(10), r(20)]; c.turn(by, p, true); way.push(by); let e = c.eye(1.0, 1.0, unit()); assert!(e.x.cross(e.y).dist(e.z) < 1e-9 && c.yaw.is_finite() && c.roll.is_finite()); }
+        for by in way.iter().rev() { c.turn(by.map(|v| -v), p, true); }
+        let (e, d) = (c.eye(1.0, 1.0, unit()), Cam::default().eye(1.0, 1.0, unit()));
+        assert!(e.x.dist(d.x) < 1e-6 && e.y.dist(d.y) < 1e-6 && e.at.dist(d.at) < 1e-3, "{e:?} {d:?}");
+        // turning what is seen to the left moves what is in front of the pivot to the right, and tilting it nearer moves it down
+        let at = |by: [f64; 3], free: bool| { let mut c = Cam::default(); let front = p + c.eye(1.0, 1.0, unit()).z * 10.0; let a = c.eye(800.0, 600.0, unit()).project(front); c.turn(by, p, free); let b = c.eye(800.0, 600.0, unit()).project(front); (b.0 - a.0, b.1 - a.1) };
+        for free in [false, true] { assert!(at([0.0, 0.1, 0.0], free).0 > 1.0 && at([0.1, 0.0, 0.0], free).1 > 1.0); }
+        // on the way to a level view it gets level
+        let mut c = Cam::default();
+        c.turn([0.4, 0.2, 2.9], p, true);
+        assert_eq!(c.toward(&Cam::default(), 1.0).roll, 0.0);
     }
 
     #[test]

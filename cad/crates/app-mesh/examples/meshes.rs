@@ -12,7 +12,7 @@ fn main() {
         let Some(kind) = Kind::of(path.trim_end_matches("_ascii").rsplit('.').next().unwrap_or("")) else { continue };
         let Ok(bytes) = std::fs::read(&path) else { println!("{name}: can't be read"); continue };
         let t = Instant::now();
-        let mut m = match read(kind, &bytes) { Ok(m) => m, Err(e) => { println!("{name}: {e}"); continue } };
+        let mut m = match read(kind, &bytes) { Ok(m) => m, Err(e) => { println!("{name}: {e:?}"); continue } };
         let open = t.elapsed().as_secs_f64();
         for b in m.bodies.iter_mut().take(6) {
             // parts in metres or inches are brought to a usual size, as a person does by choosing the unit

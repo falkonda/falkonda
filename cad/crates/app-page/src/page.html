@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{script}} 'wasm-unsafe-eval'; style-src {{style}}; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="generator" content="Falkonda">
+<title>{{title}}</title>
+<!-- {{licence}} -->
+<style>{{css}}</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0" role="img" aria-label="{{title}} in 3D. The arrow keys turn it, plus and minus zoom."></canvas>
+<svg id="lines" aria-hidden="true"><line id="rule"/><circle id="from" r="4"/><circle id="till" r="4"/></svg>
+<div id="flags"></div>
+<output id="size" hidden></output>
+<header><h1>{{title}}</h1><p id="told"></p></header>
+<aside id="list" class="sheet" aria-label="Parts" hidden>
+  <div class="top"><h2>Parts</h2><button type="button" id="all" class="quiet" hidden>Show all</button><button type="button" id="list-close" class="x" aria-label="Close"></button></div>
+  <input id="seek" type="search" placeholder="Search" aria-label="Search the parts" autocomplete="off" spellcheck="false">
+  <div id="rows"></div>
+</aside>
+<div id="side">
+<section id="panel" class="sheet" aria-labelledby="panel-name" hidden>
+  <div class="top"><h2 id="panel-name"></h2><button type="button" id="close" class="x" aria-label="Close"></button></div>
+  <div id="p-view" hidden><div class="grid"><button type="button" id="tilted">Tilted</button><button type="button" id="front">Front</button><button type="button" id="back">Back</button><button type="button" id="left">Left</button><button type="button" id="right">Right</button><button type="button" id="top">Top</button><button type="button" id="bottom">Bottom</button></div></div>
+  <div id="p-cut" hidden>
+    <div class="three" role="group" aria-label="Cut from"><button type="button" id="side-x">Side</button><button type="button" id="side-y">Front</button><button type="button" id="side-z">Top</button></div>
+    <label class="slide"><span>How deep</span><input id="deep" type="range"></label>
+    <div class="acts"><button type="button" id="flip">Other half</button><button type="button" id="whole">Close it again</button></div>
+  </div>
+  <div id="p-measure" hidden><p id="how" class="soft"></p><div id="reading" aria-live="polite"></div><div class="acts"><button type="button" id="again" hidden>Start again</button></div></div>
+  <div id="p-apart" hidden><label class="slide"><span>How far</span><input id="far" type="range"></label><div class="acts"><button type="button" id="pull">Pull apart</button></div></div>
+  <div id="p-move" hidden>
+    <p class="soft">Pull a part, or move it here.</p>
+    <p id="still" class="soft" hidden>Nothing can move as it stands.</p>
+    <div id="pose-rows" class="acts"></div>
+    <div id="joints"></div>
+    <p id="why" class="soft" aria-live="polite"></p>
+    <div class="acts"><button type="button" id="poses" class="toggle" hidden>Play all positions</button><button type="button" id="back-again">As it was</button></div>
+  </div>
+  <div id="p-notes" hidden><div id="note-rows"></div></div>
+</section>
+<section id="card" class="sheet" aria-label="Chosen part" aria-live="polite" hidden>
+  <div class="top"><h2 id="part-name"></h2><button type="button" id="shut" class="x" aria-label="Close"></button></div>
+  <div id="part-rows"></div>
+  <div class="acts"><button type="button" id="see">Go to it</button><button type="button" id="only">Only this</button><button type="button" id="hide">Hide</button></div>
+</section>
+</div>
+<p id="hint"></p>
+<nav id="tools" aria-label="Tools">
+<button type="button" id="to-fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="3"/></svg>Show all</button>
+<button type="button" id="to-view"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>View</button>
+<button type="button" id="to-parts" hidden><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" class="dots"/></svg>Parts</button>
+<button type="button" id="to-cut"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21M12 3v18M12 3L4 7.5v9L12 21" /><path d="M12 8l8-.5M12 13l8-1M12 18l8-3"/></svg>Cut open</button>
+<button type="button" id="to-measure" hidden><svg viewBox="0 0 24 24"><path d="M3 15L15 3l6 6L9 21zM7 11l2 2M10 8l3 3M13 5l2 2"/></svg>Measure</button>
+<button type="button" id="to-apart" hidden><svg viewBox="0 0 24 24"><path d="M5 10h14v4H5zM12 7V2M9.5 4.5L12 2l2.5 2.5M12 17v5M9.5 19.5L12 22l2.5-2.5"/></svg>Pull apart</button>
+<button type="button" id="to-move" hidden><svg viewBox="0 0 24 24"><circle cx="7" cy="17" r="3"/><path d="M9 15l7-8"/><circle cx="17.5" cy="5.5" r="2"/><path d="M20 11a13 13 0 0 1-6 8M14.5 15.5L14 19l3.5.3"/></svg>Move</button>
+<button type="button" id="to-notes" hidden><svg viewBox="0 0 24 24"><path d="M12 21s6.5-6 6.5-11.5a6.5 6.5 0 0 0-13 0C5.5 15 12 21 12 21z"/><circle cx="12" cy="9.5" r="2"/></svg>Notes</button>
+</nav>
+<main id="cover">{{poster}}<h2>{{title}}</h2><p id="wait">Opening</p><p id="late">If nothing happens, this is only a preview. Open the file in a browser such as Chrome, Edge, Firefox or Safari.</p></main>
+<noscript><p>The page needs JavaScript, which is switched off here.</p></noscript>
+<script type="text/plain" id="program">{{program}}</script>
+<script type="text/plain" id="design">{{design}}</script>
+<script>{{js}}</script>
+</body>
+</html>

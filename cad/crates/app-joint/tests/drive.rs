@@ -14,7 +14,7 @@ fn a_number_goes_where_it_is_told() {
     assert_eq!(a.joint(j[1]).unwrap().values()[0].drive, Some(90.0));
     holds(&a, 1e-12, 1e-12, "driven");
     let e = a.drive(j[1], 300.0).unwrap_err();
-    assert_eq!((e.why.as_str(), e.reach, e.joints), ("300° is above its upper limit of 204°.", Some(204.0), vec![j[1]]));
+    assert_eq!((e.why.english(), e.reach, e.joints), ("300° is above its upper limit of 204°.", Some(204.0), vec![j[1]]));
     assert_eq!(a.drive(j[1], -30.0).unwrap_err().why, "-30° is below its lower limit of -24°.");
     near(a.joint(j[1]).unwrap().now(), 90.0, 0.0, "it stays");
     // what is held stays held while others are pulled, until it is let go
@@ -67,14 +67,14 @@ fn how_far_it_really_goes() {
     near(r.lo.unwrap(), -end, 1e-5, "down");
     let e = a.drive(j[0], 150.0).unwrap_err();
     near(e.reach.unwrap(), end, 1e-4, "how far it gets");
-    assert!(e.why.starts_with("“Motor” only gets to ") && e.why.ends_with(": the parts do not let it go further."), "{}", e.why);
+    assert!(e.why.starts_with("“Motor” only gets to ") && e.why.ends_with(": the parts do not let it go further."), "{}", e.why.english());
     // a limit somewhere else in the loop holds it as well
     let now = a.joint(j[3]).unwrap().now();
     a.set_limits(j[3], Some(now - 10.0), Some(now + 5.0)).unwrap();
     let r = a.range(j[0]).unwrap();
     assert_eq!((r.lo_stops.as_slice(), r.hi_stops.as_slice()), (&[j[3].val(0)][..], &[j[3].val(0)][..]));
     let e = a.drive(j[0], r.hi.unwrap() + 1.0).unwrap_err();
-    assert!(e.why.ends_with(": “Rocker” is at its limit.") && e.joints == [j[3]], "{}", e.why);
+    assert!(e.why.ends_with(": “Rocker” is at its limit.") && e.joints == [j[3]], "{}", e.why.english());
     a.drive(j[0], r.hi.unwrap() - 0.01).unwrap();
     holds(&a, 1e-9, 1e-9, "next to the limit");
     // outside of loops it is what the limits say, and a wheel has none
@@ -122,7 +122,7 @@ fn motions_over_time() {
     for bad in [a.motion(&[Leg::new(j[2], 9.0).seconds(0.0)], 25.0), a.motion(&[Leg::new(j[2], 9.0)], 0.0), a.motion(&[Leg::new(j[2], f64::NAN)], 25.0), a.motion(&[Leg::new(j[2], 9.0).seconds(1e5)], 1000.0)] { assert!(bad.is_err()); }
     let (b, k) = rocker();
     let e = b.motion(&[Leg::new(k[0], 140.0).even().seconds(2.0)], 25.0).unwrap_err();
-    assert!(e.why.starts_with("“Motor” cannot go all the way: after ") && e.why.ends_with(" seconds the parts do not let it go further."), "{}", e.why);
+    assert!(e.why.starts_with("“Motor” cannot go all the way: after ") && e.why.ends_with(" seconds the parts do not let it go further."), "{}", e.why.english());
 }
 
 #[test]

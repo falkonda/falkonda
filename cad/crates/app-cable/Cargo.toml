@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+ecad-say.workspace = true
 app-stage = { path = "../app-stage" }
 app-doc = { path = "../app-doc" }
 kern-math.workspace = true

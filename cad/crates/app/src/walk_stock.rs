@@ -197,7 +197,7 @@ fn a_step_file_has_the_materials() {
     assert!(e.says("Mass so far") && e.says("188 g") && e.says("1 body has no material") && !e.says("Centre of mass") && e.says("Several"));
     // nobody can say whether that holds
     e.go("click Strength and heat; wait 800");
-    assert!(e.says("It has no material yet"));
+    assert!(e.says("Pin has no material yet"), "{:?}", e.app().test().map(|p| p.questions()[0].names.clone()));
     e.go("key Esc; key Esc; wait 200");
     // what is chosen now goes to the one without
     e.go("click Choose; wait 200");
@@ -253,4 +253,20 @@ fn an_old_project_gets_what_its_file_says() {
     e.go("wait 2000");
     let w = e.app().work().unwrap();
     assert_eq!((w.part.look(plate).rgb(), w.body_name(plate)), (None, "Plate".into()));
+}
+
+/// With something else clicked meanwhile a typed digit still looks for a material, and changes no number that the sheet covers.
+#[test]
+fn digits_look_for_a_material() {
+    let mut d = Desk::block("stock-digits", 60.0, 40.0, 10.0);
+    d.go("key Esc; key A; wait 200; click Box; wait 200; type 304; wait 800");
+    assert!(d.app().typing.is_none() && !d.app().work().unwrap().past.is_open());
+    assert!(d.says("Stainless 304") && !d.says("Stainless 316L"));
+    // with the panel on the right shut the field shows all the same
+    d.go("key Esc; key Esc; click Box; key Tab; type 12 mm; wait 800");
+    assert!(d.app().right && d.app().typing.is_some(), "{}", d.told());
+    // a tool that is opened meanwhile keeps what the part shows, as one step back
+    d.s.f.app.start("measure");
+    d.go("wait 100");
+    assert!(d.app().typing.is_none() && !d.app().work().unwrap().past.is_open());
 }

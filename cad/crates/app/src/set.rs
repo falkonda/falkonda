@@ -1,4 +1,5 @@
 //! What a person has set up once: looks, steering, speed. Kept in one small text file.
+use ecad_say::{Said, say};
 use app_draw::Power;
 use app_doc::tree::{Node, Save, word};
 use app_doc::{choice, record};
@@ -7,6 +8,8 @@ use std::path::{Path, PathBuf};
 choice! { #[derive(Copy, Eq)] pub enum Shade { /** As the computer is set. */ Auto = "auto", Light = "light", Dark = "dark" } }
 // which half of the program shows, see `uses.rs`
 choice! { #[derive(Copy, Eq)] pub enum Uses { /** Nobody was asked yet, so all of it does. */ Unsaid = "unsaid", Both = "both", Parts = "parts", Boards = "boards" } }
+// whether parts that run into each other are orange in the view
+choice! { #[derive(Copy, Eq, Default)] pub enum Clash { #[default] /** Unless so many do that nothing else could be seen. */ Auto = "auto", On = "on", Off = "off" } }
 choice! { #[derive(Copy, Eq)] pub enum Steer { Fusion = "fusion", Own = "own", SolidWorks = "solidworks", Onshape = "onshape", FreeCad = "freecad", Blender = "blender" } }
 choice! { #[derive(Copy, Eq)] pub enum Card { /** The faster one, unless it sleeps: waking it takes two seconds. Written as "fast", which is what everybody had before there was a choice of three. */ Auto = "fast", /** Always the faster one. */ Fast = "always-fast", /** The one that uses less power. */ Thrifty = "thrifty" } }
 
@@ -15,6 +18,7 @@ record! {
         pub shade: Shade = Shade::Auto,
         pub uses: Uses = Uses::Unsaid,
         pub steer: Steer = Steer::Fusion,
+        pub clash: Clash = Clash::Auto,
         pub card: Card = Card::Auto,
         /// How many threads build parts. 0 means all.
         pub cores: u32 = 0,
@@ -28,6 +32,8 @@ record! {
         pub keys: Vec<(String, String)> = vec![],
         pub hints: bool = true,
         pub calm: bool = false,
+        /// The Tab key goes through the whole window instead of hiding the panels beside a part.
+        pub walk: bool = false,
         /// Videos play without their sound on the page.
         pub film_quiet: bool = false,
         /// New versions of the program are looked for and fetched by itself, if it can do that.
@@ -36,8 +42,12 @@ record! {
         pub clear: bool = false,
         /// What the last export was: for whom, how fine, and whether it was laid on its best side. And the folder used last.
         pub export: String = "print".to_string(),
+        /// The kind of file a robot was last written as.
+        pub robot: String = "urdf".to_string(),
         pub fine: u32 = 1,
         pub lay: bool = true,
+        /// Whether a page for the browser has the exact shape, and names.
+        pub page_exact: bool = true, pub page_names: bool = true, pub page_notes: bool = true,
         pub folder: String = String::new(),
         /// What new drawings begin with: who draws, and third angle as in America.
         pub drawn_by: String = String::new(),
@@ -47,8 +57,12 @@ record! {
         pub both: bool = false,
         /// The template of a company for new drawings, by its name in the folder. Empty for none.
         pub template: String = String::new(),
+        /// The rules of a company for new drawings, by their name in the folder. Empty for none.
+        pub rules: String = String::new(),
         /// Materials of one's own, each with all its numbers.
         pub materials: Vec<String> = vec![],
+        /// Bend tables of the workshop, each as the text of its file.
+        pub charts: Vec<String> = vec![],
         /// Pictures and films: how much longer they took the last time than was thought, for each kind.
         pub paces: Vec<(String, f64)> = vec![],
         /// The printer and the filament used last, what a kilogram of each costs by money and filament, and the money itself, as INR.
@@ -58,12 +72,16 @@ record! {
         pub mill: String = String::new(),
         pub prices: Vec<(String, f64)> = vec![],
         pub money: String = String::new(),
+        /// What small prints have found: printer, filament and what it is, and the number.
+        pub found: Vec<(String, f64)> = vec![],
         /// Where printers were reached: which one, and its address with its key after a space.
         pub links: Vec<(String, String)> = vec![],
         /// Files opened lately, the newest first.
         pub recent: Vec<String> = vec![],
         /// How flat parts are cut out of sheets.
         pub cut: Cutting = Cutting::default(),
+        /// How 3D mice, trackpads and touch screens steer.
+        pub hands: crate::fly::Steering = crate::fly::Steering::default(),
     }
 }
 record! {
@@ -110,12 +128,12 @@ impl Card {
 
 impl Steer {
     pub const ALL: [Steer; 6] = [Steer::Fusion, Steer::SolidWorks, Steer::Onshape, Steer::Blender, Steer::FreeCad, Steer::Own];
-    pub fn name(self) -> &'static str { match self { Steer::Own => "This app", Steer::SolidWorks => "SolidWorks", Steer::Fusion => "Fusion", Steer::Onshape => "Onshape", Steer::FreeCad => "FreeCAD", Steer::Blender => "Blender" } }
+    pub fn name(self) -> Said { match self { Steer::Own => say!("This app"), Steer::SolidWorks => say!("SolidWorks"), Steer::Fusion => say!("Fusion"), Steer::Onshape => say!("Onshape"), Steer::FreeCad => say!("FreeCAD"), Steer::Blender => say!("Blender") } }
     /// Buttons for turning and for moving, in words.
-    pub fn says(self) -> (&'static str, &'static str) {
+    pub fn says(self) -> (Said, Said) {
         match self {
-            Steer::Own => ("Left or middle", "Right"), Steer::SolidWorks => ("Middle", "Ctrl + middle"), Steer::Fusion => ("Shift + middle", "Middle"),
-            Steer::Onshape => ("Right", "Middle"), Steer::FreeCad => ("Shift + right", "Middle"), Steer::Blender => ("Middle", "Shift + middle"),
+            Steer::Own => (say!("Left or middle"), say!("Right")), Steer::SolidWorks => (say!("Middle"), say!("Ctrl + middle")), Steer::Fusion => (say!("Shift + middle"), say!("Middle")),
+            Steer::Onshape => (say!("Right"), say!("Middle")), Steer::FreeCad => (say!("Shift + right"), say!("Middle")), Steer::Blender => (say!("Middle"), say!("Shift + middle")),
         }
     }
     /// The wheel turns the other way round.
@@ -174,7 +192,7 @@ impl Settings {
         Some(s)
     }
     pub fn to_text(&self) -> String { let mut s = String::new(); self.save().write(&mut s); s.push('\n'); s }
-    pub fn keep(&self, h: &Homes) -> Result<(), String> { std::fs::create_dir_all(&h.config).map_err(|e| e.to_string())?; app_doc::file::replace(&h.config.join("settings"), self.to_text().as_bytes())?;
+    pub fn keep(&self, h: &Homes) -> Result<(), Said> { std::fs::create_dir_all(&h.config).map_err(|e| e.to_string())?; app_doc::file::replace(&h.config.join("settings"), self.to_text().as_bytes())?;
         // the keys of printers are nobody else's business
         #[cfg(unix)]
         if !self.links.is_empty() { use std::os::unix::fs::PermissionsExt; std::fs::set_permissions(h.config.join("settings"), std::fs::Permissions::from_mode(0o600)).ok(); }
@@ -190,7 +208,7 @@ mod tests {
     use super::*;
     #[test]
     fn settings_come_back() {
-        let mut s = Settings { shade: Shade::Dark, steer: Steer::Blender, cores: 3, scale: 1.25, keys: vec![("Look at it".into(), "Shift K".into()), ("Hole".into(), "B".into())], ..Settings::default() };
+        let mut s = Settings { shade: Shade::Dark, steer: Steer::Blender, clash: Clash::Off, cores: 3, scale: 1.25, keys: vec![("Look at it".into(), "Shift K".into()), ("Hole".into(), "B".into())], ..Settings::default() };
         s.opened("/a b/c.cad");
         s.opened("/d.cad");
         s.opened("/a b/c.cad");
@@ -212,7 +230,7 @@ mod tests {
     fn every_button_moves_the_view() {
         for s in Steer::ALL {
             let all: Vec<Turn> = (0..3).flat_map(|b| [(false, false), (true, false), (false, true)].map(|(sh, c)| s.does(b, sh, c))).collect();
-            assert!(all.contains(&Turn::Orbit) && all.contains(&Turn::Pan), "{}", s.name());
+            assert!(all.contains(&Turn::Orbit) && all.contains(&Turn::Pan), "{:?}", s.name());
         }
         assert_eq!((Steer::Fusion.does(1, false, false), Steer::Fusion.does(1, true, false), Steer::Fusion.does(2, false, false)), (Turn::Pan, Turn::Orbit, Turn::Ring));
     }

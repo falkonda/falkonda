@@ -1,7 +1,9 @@
 //! Standard parts. Nearly all of them are turned; a hexagon is cut into what is turned, and profiles are pulled.
+use ecad_say::{Said, say};
 use super::circuit::{bow, pieces, round};
 use super::{Made, Run, at, mm};
 use crate::fault::{Do, Fault, Mend, no};
+use crate::bars::Even;
 use crate::knows::Knows;
 use crate::shape::Shape;
 use crate::store::Mix;
@@ -22,7 +24,7 @@ const WIND: u32 = 1;
 /// The feature a hexagon has, and those of the pieces after the first.
 const SIX: u32 = 1;
 const JOIN: u32 = 2;
-const MORE: u32 = 3;
+pub(super) const MORE: u32 = 3;
 /// A quarter turn of an arc.
 const QUARTER: f64 = 0.414_213_562_373_095_03;
 /// The bevel of a hexagon leans by 30 degrees.
@@ -119,45 +121,66 @@ fn angle(a: f64, t: f64, r: f64) -> Shape {
     Shape { outer: line(at, 1, true), holes: vec![] }
 }
 
+/// The outline of a profile, and how even it is.
+pub(super) fn profile(m: Make) -> Option<(Shape, Even)> {
+    Some(match m {
+        Make::Slots { m, n, slot, lip, inner, deep, bore, cell } => (slots(m, n, (slot, lip, inner, deep), bore, cell), if n == 1 { Even::Square } else { Even::Both }),
+        Make::Box { w, h, t } => {
+            let mut q = Shape::rect(Point2::ZERO, w, h, 2.0 * t);
+            q.holes.push(round(Shape::rect(Point2::ZERO, w - 2.0 * t, h - 2.0 * t, t).outer.into_iter().map(|(n, p)| (n + 10, p)).collect(), false));
+            (q, if w == h { Even::Square } else { Even::Both })
+        }
+        Make::Round { d, t } => {
+            let mut q = Shape::circle(Point2::ZERO, d);
+            if t > 0.0 { q.holes.push(round(vec![(2, Piece::circle(Point2::ZERO, d / 2.0 - t))], false)); }
+            (q, Even::All)
+        }
+        Make::Flat { w, t } => (Shape::rect(Point2::ZERO, w, t, 0.0), Even::Both),
+        Make::Angle { a, t, r } => (angle(a, t, r), Even::Slant),
+        Make::Beam { h, b, web, t, r } => (beam(h, b, web, t, r), Even::Both),
+        _ => return None,
+    })
+}
+
 /// What is inside of a bearing: how large its balls are, how many, and how wide the round is that they run on.
 pub fn balls(d: f64, w: f64) -> (f64, u32, f64) {
     let (ball, mid) = (0.29 * (w - d), (d + w) / 2.0);
     (ball, (0.6 * PI / (ball / mid).asin()).round().max(5.0) as u32, mid)
 }
 /// How its corners are rounded.
-fn corner(d: f64, w: f64) -> f64 { let x = (w - d) / 2.0; if x < 4.6 { 0.15 } else if x < 9.0 { 0.3 } else if x < 12.0 { 0.6 } else if x < 17.0 { 1.0 } else { 1.1 } }
+pub(super) fn corner(d: f64, w: f64) -> f64 { let x = (w - d) / 2.0; if x < 4.6 { 0.15 } else if x < 9.0 { 0.3 } else if x < 12.0 { 0.6 } else if x < 17.0 { 1.0 } else { 1.1 } }
 
 impl Run<'_> {
     /// Something turned about the axis of `f`, from half of its section.
-    fn turned(&mut self, s: &Step, copy: u32, f: &Frame, row: &Row) -> Do<Made> {
+    pub(super) fn turned(&mut self, s: &Step, copy: u32, f: &Frame, row: &Row) -> Do<Made> {
         let (o, axis) = (f.origin(), f.z());
         // sewn together where a hole is too, so that the same threads can be cut
         let x = axis.any_perp().unwrap_or(f.x());
-        let Some(side) = Frame::new(o, x.cross(axis), x) else { return no("The place is not a number") };
+        let Some(side) = Frame::new(o, x.cross(axis), x) else { return no(say!("The place is not a number")) };
         let q = shape(row);
         let n = self.eng.own(s.id, copy);
         let (lines, caps) = Self::caps(std::slice::from_ref(&q));
         self.know(n, Knows::Turn { frame: side, lines, caps, o, axis });
         self.one(q.mix(Mix::new("turn").frame(&side).vec(o).vec(axis).num(TAU).int(n)).done(), n, |cx| Occt.revolve(cx, &q.profile(side), o, axis, TAU))
     }
-    fn cut_by(&mut self, s: &Step, body: Made, tool: Made, op: BoolOp) -> Do<Made> {
+    pub(super) fn cut_by(&mut self, s: &Step, body: Made, tool: Made, op: BoolOp) -> Do<Made> {
         let n = self.eng.own(s.id, JOIN);
         self.one(Mix::new(if op == BoolOp::Difference { "less" } else { "both" }).key(body.key).key(tool.key).int(n).done(), n, |cx| {
             let mut l = Occt.boolean(cx, op, &[&body.body], &[&tool.body])?;
-            if l.len() == 1 { Ok(l.remove(0)) } else { Err(kern_script::kernel::KernelError::failed("the part fell apart")) }
+            if l.len() == 1 { Ok(l.remove(0)) } else { Err(kern_script::kernel::KernelError::failed(ecad_say::word!("The part fell apart"))) }
         })
     }
 
     pub(super) fn norm(&mut self, s: &Step, n: &Norm) -> Do<()> {
-        let Some(fam) = n.family() else { return no(format!("There is no standard part {} in this version", n.of)) };
-        let Some(make) = fam.make(&n.size) else { return Err(Fault::new(format!("There is no {} in the size {}, only {}", fam.name.to_lowercase(), n.size, fam.sizes().join(", "))).fix(format!("Use {}", fam.usual), Mend::Size(s.id, fam.usual.into())).into()) };
+        let Some(fam) = n.family() else { return no(say!("There is no standard part {} in this version", n.of)) };
+        let Some(make) = fam.make(&n.size) else { return Err(Fault::new(say!("There is no {} in the size {}, only {}", Said::known(fam.name).inside(), n.size, fam.sizes().join(", "))).fix(say!("Use {}", fam.usual), Mend::Size(s.id, fam.usual.into())).into()) };
         let on = self.frame(&n.on)?;
         let o = on.to_world(Vec3::new(self.num(&n.x)?, self.num(&n.y)?, 0.0));
-        let Some(f) = Frame::new(o, if n.flip { -on.z() } else { on.z() }, on.x()) else { return no("The place is not a number") };
+        let Some(f) = Frame::new(o, if n.flip { -on.z() } else { on.z() }, on.x()) else { return no(say!("The place is not a number")) };
         self.did.frame = Some(on);
         let len = if fam.long() == Long::None { 0.0 } else { self.size(s.id, "len", &n.len, fam.usual_length(&n.size))? };
-        let short = |least: f64| Fault::new(format!("It has to be at least {} long", mm(least))).fix(format!("Use {}", mm(fam.usual_length(&n.size))), Mend::Set(at(s.id, "len"), fam.usual_length(&n.size)));
-        if len > 20_000.0 { return Err(Fault::new("It is longer than 20 m").fix("Use 1000 mm", Mend::Set(at(s.id, "len"), 1000.0)).into()); }
+        let short = |least: f64| Fault::new(say!("It has to be at least {} long", mm(least))).fix(say!("Use {}", mm(fam.usual_length(&n.size))), Mend::Set(at(s.id, "len"), fam.usual_length(&n.size)));
+        if len > 20_000.0 { return Err(Fault::new(say!("It is longer than 20 m")).fix(say!("Use 1000 mm"), Mend::Set(at(s.id, "len"), 1000.0)).into()); }
         let mut all = vec![];
         // how much of it carries the thread, from its end on
         let mut wound = None;
@@ -277,26 +300,14 @@ impl Run<'_> {
                     all.push(self.turned(s, MORE, &f, &vec![(1, r + c, b, QUARTER), (2, r, b - c, 0.0), (3, r, c, QUARTER), (4, r + c, 0.0, 0.0), (5, inside, 0.0, 0.0), (6, inside, b, 0.0)])?);
                 }
             }
+            Make::Angular { .. } | Make::Roller { .. } | Make::Taper { .. } | Make::Thrust { .. } => all = self.rolls(s, &f, make, n.rolling().map_or(0.35, |r| r.e))?,
             Make::Linear { d, w, l } => {
                 let (r, o, c) = (d / 2.0, w / 2.0, 0.03 * w);
                 let wall = r + 0.62 * (o - r);
                 all.push(self.turned(s, 0, &f, &vec![(1, o, c, 0.0), (2, o, l - c, 0.0), (3, o - c, l, 0.0), (4, wall, l, 0.0), (5, wall, 0.0, 0.0), (6, o - c, 0.0, 0.0)])?);
                 all.push(self.turned(s, MORE, &f, &vec![(1, r, 0.2 * c, 0.0), (2, wall, 0.2 * c, 0.0), (3, wall, l - 0.2 * c, 0.0), (4, r, l - 0.2 * c, 0.0)])?);
             }
-            Make::Slots { m, n, slot, lip, inner, deep, bore, cell } => all.push(self.bar(s, 0, f, &slots(m, n, (slot, lip, inner, deep), bore, cell), 0.0, len)?),
-            Make::Box { w, h, t } => {
-                let mut q = Shape::rect(Point2::ZERO, w, h, 2.0 * t);
-                q.holes.push(round(Shape::rect(Point2::ZERO, w - 2.0 * t, h - 2.0 * t, t).outer.into_iter().map(|(n, p)| (n + 10, p)).collect(), false));
-                all.push(self.bar(s, 0, f, &q, 0.0, len)?);
-            }
-            Make::Round { d, t } => {
-                let mut q = Shape::circle(Point2::ZERO, d);
-                if t > 0.0 { q.holes.push(round(vec![(2, Piece::circle(Point2::ZERO, d / 2.0 - t))], false)); }
-                all.push(self.bar(s, 0, f, &q, 0.0, len)?);
-            }
-            Make::Flat { w, t } => all.push(self.bar(s, 0, f, &Shape::rect(Point2::ZERO, w, t, 0.0), 0.0, len)?),
-            Make::Angle { a, t, r } => all.push(self.bar(s, 0, f, &angle(a, t, r), 0.0, len)?),
-            Make::Beam { h, b, web, t, r } => all.push(self.bar(s, 0, f, &beam(h, b, web, t, r), 0.0, len)?),
+            Make::Slots { .. } | Make::Box { .. } | Make::Round { .. } | Make::Flat { .. } | Make::Angle { .. } | Make::Beam { .. } => if let Some((q, _)) = profile(make) { all.push(self.bar(s, 0, f, &q, 0.0, len)?) },
         }
         let first = self.bodies.len();
         self.settle(s.id, vec![], all)?;

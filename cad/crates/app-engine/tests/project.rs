@@ -166,7 +166,7 @@ fn what_does_not_work_is_said() {
     let r = p.add(Does::Project(Project { of: far, ..Default::default() }));
     let b = build(&e, &p);
     let Is::Fails(f) = &b.step(r).unwrap().is else { panic!() };
-    assert_eq!((f.why.as_str(), f.fixes.len()), ("The drawing lies beside the part", 0));
+    assert_eq!((f.why.english(), f.fixes.len()), ("The drawing lies beside the part", 0));
     p.remove(&[r]);
 
     // it is read from a file as it was written

@@ -1,9 +1,13 @@
 //! Handing a part on. The question is what it is for, not which kind of file that needs.
+use ecad_say::{Said, say};
 use crate::app::{App, Sheet, Want};
 use crate::kit::*;
+use crate::show3d::{Scene, Thing};
+use crate::show_page::{Load, Wish};
 use crate::theme::*;
 use crate::view::V;
 use crate::view::sheets::over;
+use app_doc::Wear;
 use app_doc::tables::material;
 use app_ui::el::{Cursor, Put, col, icon, row, text};
 use kern_math::Vec3;
@@ -14,30 +18,48 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-struct Way { id: &'static str, icon: &'static str, name: &'static str, say: &'static str, label: &'static str, end: &'static str }
-const WAYS: [Way; 8] = [
-    Way { id: "print", icon: "printer", name: "3D printing", say: "Units, names and colours travel along", label: "3MF", end: "3mf" },
-    Way { id: "stl", icon: "mesh", name: "An older slicer", say: "Only the triangles", label: "STL", end: "stl" },
-    Way { id: "step", icon: "export", name: "Another CAD program or a machine shop", say: "Exact faces, no steps", label: "STEP", end: "step" },
-    Way { id: "drawing", icon: "drawing", name: "A workshop drawing", say: "Views, sizes and tolerances on paper", label: "PDF", end: "pdf" },
-    Way { id: "fusion", icon: "export", name: "Fusion 360", say: "Exact faces, with parameters and sketches", label: "F3D", end: "f3d" },
-    Way { id: "solidworks", icon: "export", name: "SolidWorks", say: "Exact faces, with parameters and sketches", label: "SLDPRT", end: "sldprt" },
-    Way { id: "picture", icon: "image", name: "A picture", say: "The view as it is now, twice as large", label: "PNG", end: "png" },
-    Way { id: "text", icon: "script", name: "Backup or Git", say: "All steps as text, readable in ten years", label: "Text", end: crate::files::END },
+struct Way { id: &'static str, icon: &'static str, name: Said, say: Said, label: Said, end: &'static str }
+const WAYS: [Way; 12] = [
+    Way { id: "print", icon: "printer", name: say!("3D printing"), say: say!("Units, names and colours travel along"), label: say!("3MF"), end: "3mf" },
+    Way { id: "page", icon: "people", name: say!("Somebody without this program"), say: say!("Opens in any browser: turn, cut open, measure, move"), label: Said::same("HTML"), end: "html" },
+    Way { id: "stl", icon: "mesh", name: say!("An older slicer"), say: say!("Only the triangles"), label: say!("STL"), end: "stl" },
+    Way { id: "step", icon: "export", name: say!("Another CAD program or a machine shop"), say: say!("Exact faces, no steps"), label: say!("STEP"), end: "step" },
+    Way { id: "robot", icon: "motor", name: say!("A robot simulator"), say: say!("ROS, Gazebo, MuJoCo and Isaac Sim, with joints and masses"), label: say!("URDF"), end: "urdf" },
+    Way { id: "glb", icon: "turn", name: say!("A website or a presentation"), say: say!("Turns in a browser, PowerPoint or Blender"), label: Said::same("GLB"), end: "glb" },
+    Way { id: "usd", icon: "phone", name: say!("A phone, to see it in the room"), say: say!("In its true size through the camera"), label: Said::same("USDZ"), end: "usdz" },
+    Way { id: "drawing", icon: "drawing", name: say!("A workshop drawing"), say: say!("Views, sizes and tolerances on paper"), label: say!("PDF"), end: "pdf" },
+    Way { id: "fusion", icon: "export", name: say!("Fusion 360"), say: say!("Exact faces, with parameters and sketches"), label: say!("F3D"), end: "f3d" },
+    Way { id: "solidworks", icon: "export", name: say!("SolidWorks"), say: say!("Exact faces, with parameters and sketches"), label: say!("SLDPRT"), end: "sldprt" },
+    Way { id: "picture", icon: "image", name: say!("A picture"), say: say!("The view as it is now, twice as large"), label: say!("PNG"), end: "png" },
+    Way { id: "text", icon: "script", name: say!("Backup or Git"), say: say!("All steps as text, readable in ten years"), label: say!("Text"), end: crate::files::END },
 ];
-const FINE: [(&str, f64, f64); 3] = [("Coarse", 0.1, 0.5), ("Fine", 0.02, 0.25), ("Finest", 0.005, 0.12)];
+const FINE: [(Said, f64, f64); 3] = [(say!("Coarse"), 0.1, 0.5), (say!("Fine"), 0.02, 0.25), (say!("Finest"), 0.005, 0.12)];
 /// Millimetres between two bodies on the plate of the printer.
 const GAP: f64 = 5.0;
 
 /// Triangles of one body with shared corners.
 pub struct Skin { pub name: String, pub material: String, /** Its own, if it does not look like its material. */ pub color: Option<[u8; 3]>, pub at: Vec<Vec3>, pub tri: Vec<[u32; 3]>, /** Direction and size of the flat faces it can lie on. */ pub rests: Vec<(Vec3, f64)> }
 
+/// The triangles for what was chosen: bare ones for a printer, or with everything one sees.
+#[derive(Clone)]
+enum Made { Skins(Arc<Vec<Skin>>), Scene(Arc<Scene>), Page(Arc<app_page::pack::Model>, /** How many bytes the file takes. */ usize) }
+impl Made { fn count(&self) -> usize { match self { Made::Skins(s) => s.iter().map(|s| s.tri.len()).sum(), Made::Scene(s) => s.triangles(), Made::Page(m, _) => m.stands.iter().map(|s| m.forms[s.form as usize].faces.iter().map(|f| f.tri.len()).sum::<usize>()).sum() } } }
+/// Which of the two a way needs, if any.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Needs { Skins, Scene, Page }
+fn needs(id: &str) -> Option<Needs> { match id { "print" | "stl" => Some(Needs::Skins), "glb" | "usd" => Some(Needs::Scene), "page" => Some(Needs::Page), _ => None } }
 /// What was chosen, and the triangles for it.
-pub struct Export { way: usize, fine: usize, lay: bool, asked: Option<(u32, u64, usize)>, skins: Option<Result<Arc<Vec<Skin>>, String>> }
+pub struct Export { way: usize, fine: usize, lay: bool, /** All sizes of the part, one file each. */ every: bool, /** The sizes of the drawing go into a STEP file. */ sizes: bool, /** What goes into a page for the browser. */ page: Wish, asked: Option<(u32, u64, usize, Needs, Wish)>, made: Option<Result<Made, Said>>, /** For a simulator. */ pub robot: crate::robots::Choice }
 
 /// Corners of neighbouring faces become one, which every slicer wants. The same corner can come a hair apart from each face, when they
 /// were moved there on different ways: what is no farther apart than a millionth of a millimetre is the same.
 pub fn join(at: &[Vec3], tri: &[[u32; 3]]) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+    let (out, to) = same(at);
+    let t = tri.iter().map(|t| t.map(|i| to[i as usize])).filter(|t| t[0] != t[1] && t[1] != t[2] && t[2] != t[0]).collect();
+    (out, t)
+}
+/// The places without those that are the same, and which of them each one is.
+pub fn same(at: &[Vec3]) -> (Vec<Vec3>, Vec<u32>) {
     const NEAR: f64 = 1e-6;
     const CELL: f64 = 64.0 * NEAR;
     // the last corner in each box, and for each corner the one in its box before it
@@ -56,8 +78,7 @@ pub fn join(at: &[Vec3], tri: &[[u32; 3]]) -> (Vec<Vec3>, Vec<[u32; 3]>) {
         before.push(of.insert([p.x, p.y, p.z].map(|v| (v / CELL).floor() as i64), me).unwrap_or(u32::MAX));
         me
     }).collect();
-    let t = tri.iter().map(|t| t.map(|i| to[i as usize])).filter(|t| t[0] != t[1] && t[1] != t[2] && t[2] != t[0]).collect();
-    (out, t)
+    (out, to)
 }
 /// Along every edge as many triangles run one way as the other.
 pub fn closed(tri: &[[u32; 3]]) -> bool {
@@ -118,9 +139,9 @@ fn rests(at: &[Vec3], tri: &[[u32; 3]], face: &[u32], sits: &[Option<(Vec3, Vec3
 
 /// A body that goes out.
 #[derive(Clone)]
-struct Goes { name: String, material: String, color: Option<[u8; 3]>, /** Faces that look different, and how many there are. */ faces: Vec<(usize, [u8; 3])>, count: usize, body: kern_occt::Body, /** Where it still has to be moved to. */ place: Option<kern_math::Transform> }
+pub struct Goes { name: String, material: String, color: Option<[u8; 3]>, /** Faces that look different, and how many there are. */ faces: Vec<(usize, [u8; 3])>, count: usize, /** The same with everything one sees of it. */ look: Wear, skins: Vec<(usize, Wear)>, body: kern_occt::Body, /** Where it still has to be moved to. */ place: Option<kern_math::Transform> }
 
-fn skins(bodies: &[Goes], chord: f64, turn: f64) -> Result<Vec<Skin>, String> {
+fn skins(bodies: &[Goes], chord: f64, turn: f64) -> Result<Vec<Skin>, Said> {
     bodies.iter().map(|g| {
         let s = show(&g.body, Fine { chord, turn, small: 0.0 }).map_err(|e| e.message)?;
         let sits: Vec<Option<(Vec3, Vec3)>> = s.faces.iter().map(|f| if let kern_occt::show::Sits::Plane { o, n } = f.sits { Some((o, n)) } else { None }).collect();
@@ -142,11 +163,13 @@ fn stl(skins: &[Skin], to: &[Place]) -> Vec<u8> {
     out
 }
 
-/// One body as 3MF, just as it lies on the plate of a printer.
-pub fn placed(name: &str, material: &str, color: Option<[u8; 3]>, s: app_print::Shape, m: &app_print::Place) -> Vec<u8> {
-    let skin = Skin { name: name.into(), material: material.into(), color, at: s.points.iter().map(|p| Vec3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]))).collect(), tri: s.tri.to_vec(), rests: vec![] };
-    let row = |k: usize| Vec3::new(m[k], m[k + 1], m[k + 2]);
-    three_mf(name, &[skin], &[([row(0), row(4), row(8)], Vec3::new(-m[3], -m[7], -m[11]))])
+/// A body as it lies on the plate of a printer.
+pub struct Laid<'a> { pub name: &'a str, pub material: &'a str, pub color: Option<[u8; 3]>, pub shape: app_print::Shape<'a>, pub place: app_print::Place }
+/// Bodies as 3MF, just as they lie there.
+pub fn placed(title: &str, all: &[Laid]) -> Vec<u8> {
+    let skins: Vec<Skin> = all.iter().map(|l| Skin { name: l.name.into(), material: l.material.into(), color: l.color, at: l.shape.points.iter().map(|p| Vec3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]))).collect(), tri: l.shape.tri.to_vec(), rests: vec![] }).collect();
+    let to: Vec<Place> = all.iter().map(|l| { let m = &l.place; let row = |k: usize| Vec3::new(m[k], m[k + 1], m[k + 2]); ([row(0), row(4), row(8)], Vec3::new(-m[3], -m[7], -m[11])) }).collect();
+    three_mf(title, &skins, &to)
 }
 
 fn xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
@@ -211,51 +234,94 @@ fn zip(files: &[(&str, &[u8])]) -> Vec<u8> {
     out
 }
 
+/// A surface: there is nothing of it to print. A mesh with holes is still a mesh, and can be saved.
+/// A robot is an assembly. Other programs get a whole assembly as STEP.
+fn fits(w: &crate::work::Work, q: &Way) -> bool { if w.asm.is_some() { crate::foreign::other(q.end).is_none() } else { q.id != "robot" } }
+fn bare(b: &kern_occt::Body) -> bool { b.sheet && b.mesh().is_none() }
 pub fn sheet(v: &mut V<'_>) -> Vec<El> {
     let (a, t) = (v.a, v.t);
     let (Some(w), Some(e)) = (a.work(), &a.export) else { return vec![] };
     let mut list = col().grow(1.0).gap(2.0).margin(0.0, 0.0, 0.0, -12.0);
+    // In a low window everything still has to be seen at once, so only the chosen one says more.
+    let low = a.size.y < 760.0;
     for (i, q) in WAYS.iter().enumerate() {
         // other programs get a whole assembly as STEP
-        if w.asm.is_some() && crate::foreign::other(q.end).is_some() { continue; }
+        if !fits(w, q) { continue; }
         let on = i == e.way;
-        let r = row().id(("way", q.id)).pad(12.0, 6.0).gap(13.0).round(9.0).cursor(Cursor::Hand).click(act(move |a| { if let Some(e) = &mut a.export { e.way = i; } a.prepare_export(); }))
-            .kid(icon(q.icon, 25.0).ink(if on { t.blue_ink } else { t.ink2 })).kid(col().grow(1.0).kid(para(q.name, bold(), t.ink)).kid(para(q.say, size(14.0), t.ink2))).kid(text(q.label, if on { bold() } else { body() }).ink(if on { t.blue_ink } else { t.ink2 }));
+        let r = row().id(("way", q.id)).pad(12.0, if low { 3.0 } else { 6.0 }).gap(13.0).round(9.0).cursor(Cursor::Hand).click(act(move |a| { if let Some(e) = &mut a.export { e.way = i; } a.prepare_export(); }))
+            .kid(icon(q.icon, 25.0).ink(if on { t.blue_ink } else { t.ink2 })).kid(col().grow(1.0).kid(para(&q.name, bold(), t.ink)).kids((on || !low).then(|| para(&q.say, size(14.0), t.ink2)))).kid(text(if q.id == "robot" { Said::known(e.robot.form.name()) } else { q.label.clone() }, if on { bold() } else { body() }).ink(if on { t.blue_ink } else { t.ink2 }));
         list = list.kid(if on { r.fill(t.blue_soft).ring(1.5, t.blue) } else { r.hover(t.hover) });
     }
     let way = &WAYS[e.way];
     let mut side = col().w(260.0).shrink(0.0);
-    let tri = matches!(way.id, "print" | "stl");
-    if tri {
-        side = side.kid(row().h(30.0).kid(line("Fineness", body(), t.ink2))).kid(seg(t, "fineness", true, FINE.iter().enumerate().map(|(i, f)| (None, f.0.to_string(), i == e.fine, act(move |a| { if let Some(e) = &mut a.export { e.fine = i; } a.prepare_export(); }))).collect()));
-        let on = e.lay;
-        let apart = a.work().is_some_and(|w| w.cases().next().is_some() || w.asm.is_some());
-        side = side.kid(switch(t, if apart { "Laid out for printing" } else { "Put it on its best side" }, on, act(move |a| { if let Some(e) = &mut a.export { e.lay = !on; } a.dirty = true; })).min_h(38.0)).kid(row().h(1.0).fill(t.line2).margin(8.0, 0.0, 8.0, 0.0));
-        side = match &e.skins {
-            Some(Ok(s)) => side.kid(kv(t, "Triangles", value(t, wide(s.iter().map(|s| s.tri.len()).sum::<usize>() as f64)))),
+    let tri = needs(way.id);
+    let every = e.every && goes_every(way.id, w);
+    if goes_every(way.id, w) {
+        let on = e.every;
+        side = side.kid(switch(t, say!("All {} sizes", w.part.variants.len()), on, act(move |a| { if let Some(e) = &mut a.export { e.every = !on; } a.dirty = true; })).min_h(38.0))
+            .kid(para(if on { say!("One file for each size, named after it") } else { say!("Only the size that shows") }, size(14.0), t.ink3)).kid(row().h(1.0).fill(t.line2).margin(8.0, 0.0, 8.0, 0.0));
+    }
+    if tri == Some(Needs::Page) { side = page_side(v, e, side); }
+    else if let Some(tri) = tri {
+        side = side.kid(row().h(30.0).kid(line(say!("Fineness"), body(), t.ink2))).kid(seg(t, "fineness", true, FINE.iter().enumerate().map(|(i, f)| (None, f.0.clone(), i == e.fine, act(move |a| { if let Some(e) = &mut a.export { e.fine = i; } a.prepare_export(); }))).collect()));
+        if tri == Needs::Skins {
+            let on = e.lay;
+            let apart = a.work().is_some_and(|w| w.cases().next().is_some() || w.built.as_ref().is_some_and(|b| !b.moulds.is_empty()) || w.asm.is_some());
+            side = side.kid(switch(t, if apart { say!("Laid out for printing") } else { say!("Put it on its best side") }, on, act(move |a| { if let Some(e) = &mut a.export { e.lay = !on; } a.dirty = true; })).min_h(38.0));
+        }
+        side = side.kid(row().h(1.0).fill(t.line2).margin(8.0, 0.0, 8.0, 0.0));
+        side = match &e.made {
+            Some(Ok(s)) => side.kid(kv(t, say!("Triangles"), value(t, wide(s.count() as f64)))),
             Some(Err(why)) => side.kid(note(t, Mood::Bad, why, vec![])),
-            None => side.kid(kv(t, "Triangles", text("Counting", body()).ink(t.ink3))),
+            None => side.kid(kv(t, say!("Triangles"), text(say!("Counting"), body()).ink(t.ink3))),
         };
-        let out = w.asm.as_ref().map_or_else(|| bodies(w).iter().filter(|g| g.body.sheet).count(), |a| a.placed().iter().filter(|p| p.body.sheet).count());
-        if out > 0 && matches!(e.skins, Some(Ok(_))) { side = side.kid(note(t, Mood::Warn, &if out == 1 { "The surface is left out, it has no thickness".to_string() } else { format!("{out} surfaces are left out, they have no thickness") }, vec![])); }
-        side = side.kid(kv(t, "Off by at most", value(t, format!("{} mm", fmt(FINE[e.fine].1, 3)))));
+        let out = w.asm.as_ref().map_or_else(|| bodies(w).iter().filter(|g| bare(&g.body)).count(), |a| a.placed().iter().filter(|p| bare(&p.body)).count());
+        if out > 0 && matches!(e.made, Some(Ok(Made::Skins(_)))) { side = side.kid(note(t, Mood::Warn, &if out == 1 { say!("The surface is left out, it has no thickness") } else { say!("{out} surfaces are left out, they have no thickness") }, vec![])); }
+        if matches!(e.made, Some(Ok(Made::Skins(_)))) && bodies(w).iter().any(|g| g.body.sheet && !bare(&g.body)) { side = side.kid(note(t, Mood::Warn, say!("The mesh has holes, so a printer does not know its inside. Repair mesh closes them."), vec![])); }
+        side = side.kid(kv(t, say!("Off by at most"), value(t, say!("{} mm", fmt(FINE[e.fine].1, 3)))));
     }
-    if way.id != "picture" && way.id != "text" { let n = w.asm.as_ref().map_or_else(|| bodies(w).len(), |a| a.pieces.len()); if n > 1 { side = side.kid(kv(t, "Bodies", value(t, n.to_string()))); } let s = w.bounds().size(); side = side.kid(kv(t, "Size", value(t, format!("{} × {} × {}", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1))))); }
+    if !matches!(way.id, "picture" | "text" | "robot") { let n = w.asm.as_ref().map_or_else(|| bodies(w).len(), |a| a.pieces.len()); if n > 1 { side = side.kid(kv(t, say!("Bodies"), value(t, n.to_string()))); } let s = w.bounds().size(); side = side.kid(kv(t, say!("Size"), value(t, format!("{} × {} × {}", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1))))); }
     if let Some(o) = crate::foreign::other(way.end) { side = side.kid(row().h(1.0).fill(t.line2).margin(8.0, 0.0, 10.0, 0.0)).kid(para(o.keeps(), size(14.0), t.ink2)).kid(note(t, Mood::Warn, &o.untried(), vec![]).margin(12.0, 0.0, 0.0, 0.0)); }
-    if way.id == "picture" { side = side.kid(para("For a page or a shop, with real light and real surfaces:", size(14.0), t.ink2).margin(0.0, 0.0, 10.0, 0.0)).kid(btn(t, Some("sun"), "Make a real picture", Look::Plain, act(|a| a.open_picture()))); }
-    if way.id == "drawing" { side = side.kid(para(if w.sheets().is_empty() { "It is laid out by itself, and you can change everything on it before you save it." } else { if w.asm.is_some() { "This assembly has one already. It follows its parts." } else { "This part has one already. It follows the part." } }, size(14.0), t.ink2).margin(10.0, 0.0, 0.0, 0.0)); }
-    if way.id == "text" { side = side.kid(kv(t, "Parts", value(t, a.works.len().to_string()))); }
-    if w.asm.is_none() && w.failed() > 0 && way.id != "text" {
-        let say = if w.pale { "A step does not fit. The file would hold the last shape that worked." } else { "A step does not fit. The file would be without it." };
-        side = side.kid(note(t, Mood::Warn, say, vec![chip(t, None, "Show the step", act(|a| { a.sheet = None; a.dirty = true; a.show_trouble(); }))]).margin(12.0, 0.0, 0.0, 0.0));
+    if way.id == "step" && w.asm.is_none() {
+        let (n, on) = (w.sheets().iter().map(|s| s.sizes.len()).sum::<usize>(), e.sizes);
+        side = side.kid(row().h(1.0).fill(t.line2).margin(8.0, 0.0, 8.0, 0.0));
+        side = if n > 0 && every { side.kid(para(say!("The sizes and tolerances of its drawing go only into the file of a single size."), size(14.0), t.ink2)) }
+            else if n > 0 { side.kid(switch(t, say!("Sizes and tolerances"), on, act(move |a| { if let Some(e) = &mut a.export { e.sizes = !on; } a.dirty = true; })).id("step-sizes").min_h(38.0)).kid(para(say!("Those of its drawing, tied to the faces, so that machines and measuring programs can read them (AP242)."), size(14.0), t.ink2)) }
+            else { side.kid(para(say!("Sizes and tolerances go along if the part has a drawing."), size(14.0), t.ink2)).kid(row().margin(10.0, 0.0, 0.0, 0.0).kid(btn(t, Some("drawing"), say!("Make a drawing"), Look::Plain, act(|a| a.open_paper())))) };
     }
-    let ready = !tri || matches!(e.skins, Some(Ok(_)));
-    let foot = row().pads(12.0, 24.0, 16.0, 24.0).gap(10.0).line_top(t.line2).kid(off(btn(t, Some(if way.id == "drawing" { "drawing" } else { "export" }), if way.id == "drawing" { "Open the drawing" } else { "Save file" }, Look::Main, act(|a| a.ask_export())), !ready)).kid(line("The next export starts with this choice", size(14.0), t.ink3));
-    over(v, 760.0, &format!("Export {}", w.part.name), col().shrink(1.0).kid(para("What is it for?", body(), t.ink2).margin(-6.0, 24.0, 10.0, 24.0)).kid(row().align(Put::Start).gap(20.0).pads(4.0, 24.0, 14.0, 24.0).scroll().kid(list).kid(side)).kid(foot.shrink(0.0)))
+    if way.id == "usd" { side = side.kid(para(say!("It stands with its middle on the floor. Send it to an iPhone or iPad and open it there. Android takes the GLB."), size(14.0), t.ink2).margin(10.0, 0.0, 0.0, 0.0)); }
+    if way.id == "picture" { side = side.kid(para(say!("For a page or a shop, with real light and real surfaces:"), size(14.0), t.ink2).margin(0.0, 0.0, 10.0, 0.0)).kid(btn(t, Some("sun"), say!("Make a real picture"), Look::Plain, act(|a| a.open_picture()))); }
+    if way.id == "drawing" { side = side.kid(para(if w.sheets().is_empty() { say!("It is laid out by itself, and you can change everything on it before you save it.") } else { if w.asm.is_some() { say!("This assembly has one already. It follows its parts.") } else { say!("This part has one already. It follows the part.") } }, size(14.0), t.ink2).margin(10.0, 0.0, 0.0, 0.0)); }
+    if way.id == "text" { side = side.kid(kv(t, say!("Parts"), value(t, a.works.len().to_string()))); }
+    if way.id == "robot" && let Some(m) = &w.asm { side = side.kid(crate::robots::side(a, t, m, &e.robot)); }
+    if w.asm.is_none() && w.failed() > 0 && way.id != "text" {
+        let say = if w.pale { say!("A step does not fit. The file would hold the last shape that worked.") } else { say!("A step does not fit. The file would be without it.") };
+        side = side.kid(note(t, Mood::Warn, say, vec![chip(t, None, say!("Show the step"), act(|a| { a.sheet = None; a.dirty = true; a.show_trouble(); }))]).margin(12.0, 0.0, 0.0, 0.0));
+    }
+    let ready = (tri.is_none() || matches!(e.made, Some(Ok(_)))) && (way.id != "robot" || e.robot.ready());
+    let foot = row().pads(12.0, 24.0, 16.0, 24.0).gap(10.0).line_top(t.line2).kid(off(btn(t, Some(if way.id == "drawing" { "drawing" } else { "export" }), if way.id == "drawing" { say!("Open the drawing") } else { say!("Save file") }, Look::Main, act(|a| a.ask_export())), !ready)).kid(line(say!("The next export starts with this choice"), size(14.0), t.ink3));
+    over(v, 760.0, &say!("Export {}", if every { w.part.name.clone() } else { w.part.called() }), col().shrink(1.0).kid(para(say!("What is it for?"), body(), t.ink2).margin(-6.0, 24.0, 10.0, 24.0)).kid(row().align(Put::Start).gap(20.0).pads(4.0, 24.0, 14.0, 24.0).scroll().kid(list).kid(side)).kid(foot.shrink(0.0)))
 }
 
+/// What one should know before a page for the browser leaves the house, and what goes into it.
+fn page_side(v: &V<'_>, e: &Export, mut side: El) -> El {
+    let (t, p) = (v.t, e.page);
+    let wish = |f: fn(&mut Wish)| act(move |a| { if let Some(e) = &mut a.export { f(&mut e.page); } a.prepare_export(); });
+    let pinned = v.a.work().map_or(0, |w| w.remarks().len());
+    let off = v.a.work().map_or(0.1, |w| Load::off(w.bounds().size().norm()));
+    side = side.kid(row().h(30.0).kid(line(say!("Shape"), body(), t.ink2))).kid(seg(t, "page-shape", true, vec![(None, say!("Exact"), p.exact, wish(|p| p.exact = true)), (None, say!("Rounded"), !p.exact, wish(|p| p.exact = false))]));
+    side = side.kid(if p.exact { note(t, Mood::Warn, say!("Whoever gets this file can measure the exact shape and rebuild it. Choose “Rounded” if they should only look at it."), vec![]) } else { note(t, Mood::Plain, &say!("Only to look at: the shape is off by up to {} mm, and there is no measuring.", fmt(off, 2)), vec![]) }.margin(8.0, 0.0, 6.0, 0.0));
+    side = side.kid(switch(t, say!("Names and materials"), p.names, wish(|p| p.names = !p.names)).id("page-names").min_h(38.0)).kid(if pinned > 0 { switch(t, say!("Notes ({pinned})"), p.notes, wish(|p| p.notes = !p.notes)).id("page-notes").min_h(38.0) } else { row().min_h(38.0).justify(Put::Between).kid(line(say!("Notes"), body(), t.ink)).kid(link(t, say!("Pin one to a place"), act(|a| { a.sheet = None; a.open_remarks(); }))) }).kid(para(say!("What is hidden stays out of the file."), size(14.0), t.ink2)).kid(row().h(1.0).fill(t.line2).margin(8.0, 0.0, 8.0, 0.0));
+    match &e.made {
+        Some(Ok(Made::Page(m, n))) => side.kid(kv(t, say!("Parts"), value(t, m.parts().to_string()))).kid(kv(t, say!("File"), value(t, mega(*n)))),
+        Some(Err(why)) => side.kid(note(t, Mood::Bad, why, vec![])),
+        _ => side.kid(kv(t, say!("File"), text(say!("Working it out"), body()).ink(t.ink3))),
+    }
+}
+fn mega(n: usize) -> String { let m = n as f64 / 1e6; format!("{} MB", fmt(m, if m < 10.0 { 1 } else { 0 })) }
+
 /// Moves every body to its place. That takes a while for a large assembly, so it is not done where the window waits for it.
-fn settle(list: &[Goes]) -> Result<Vec<Goes>, String> {
+fn settle(list: &[Goes]) -> Result<Vec<Goes>, Said> {
     let cx = Ctx::new(0, Cancel::default());
     list.iter().map(|g| {
         let body = match &g.place {
@@ -268,92 +334,217 @@ fn settle(list: &[Goes]) -> Result<Vec<Goes>, String> {
             }
             _ => g.body.clone(),
         };
-        Ok(Goes { name: g.name.clone(), material: g.material.clone(), color: g.color, faces: g.faces.clone(), count: g.count, body, place: None })
+        Ok(Goes { name: g.name.clone(), material: g.material.clone(), color: g.color, faces: g.faces.clone(), count: g.count, look: g.look, skins: g.skins.clone(), body, place: None })
     }).collect()
+}
+fn scene(title: &str, list: &[Goes], chord: f64, turn: f64) -> Result<Scene, String> {
+    let things: Vec<Thing<'_>> = list.iter().map(|g| Thing { name: &g.name, body: &g.body, place: g.place.unwrap_or(kern_math::Transform::IDENTITY), look: g.look, faces: &g.skins }).collect();
+    Scene::new(title, &things, chord, turn)
 }
 pub fn painted(l: &[(u32, app_doc::Wear)]) -> Vec<(usize, [u8; 3])> { l.iter().map(|(f, w)| (*f as usize, w.rgb())).collect() }
 /// Exact shapes with their names, and what they look like. A material shows by its colour, unless nobody has chosen one.
-fn step(list: &[Goes]) -> Result<Vec<u8>, String> {
+pub fn step(list: &[Goes]) -> Result<Vec<u8>, Said> {
     let list = settle(list)?;
     let parts: Vec<Named<'_, kern_occt::Body>> = list.iter().map(|b| Named { name: &b.name, bodies: std::slice::from_ref(&b.body) }).collect();
     let bytes = Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &parts).map_err(|e| e.message)?;
     let looks: Vec<_> = list.iter().map(|g| app_doc::stepfile::Paint { color: g.color.or_else(|| crate::picture::chosen(&g.material).then(|| material(&g.material).look.rgb())), faces: g.faces.clone(), count: g.count, stuff: Some(material(&g.material)).filter(|m| crate::picture::chosen(m.id) && m.density > 0.0).map(|m| (m.name.to_string(), m.density)) }).collect();
     Ok(match String::from_utf8(bytes) { Ok(t) => app_doc::stepfile::paint(&t, &looks).into_bytes(), Err(e) => e.into_bytes() })
 }
-fn bodies(w: &crate::work::Work) -> Vec<Goes> {
+/// The same file with the sizes and tolerances of the drawing, and what there is to say about them.
+fn with_sizes(b: Vec<u8>, of: Option<(crate::paper::Made, Vec<app_engine::Solid>)>, sheets: &[Arc<app_paper::Sheet>]) -> (Vec<u8>, Said) {
+    let Some((made, bodies)) = of else { return (b, say!("The part was still being built, so its sizes stayed out")) };
+    let (told, left) = crate::paper::carried(&made, &bodies, sheets);
+    let text = match String::from_utf8(b) { Ok(t) => t, Err(e) => return (e.into_bytes(), say!("Its sizes stayed out")) };
+    let (text, n) = app_doc::pmi::write(&text, &told);
+    let left = left + told.len() - n;
+    let note = say!("{n} size or tolerance is in it|{n} sizes and tolerances are in it"); (text.into_bytes(), if left > 0 { note.then(say!("{left} has no word in STEP|{left} have no word in STEP"), ", ") } else { note })
+}
+pub fn bodies(w: &crate::work::Work) -> Vec<Goes> {
     if let Some(a) = &w.asm {
-        return a.placed().into_iter().map(|p| Goes { body: p.body, place: Some(p.place), name: p.name, material: p.material, color: p.color, count: p.count, faces: p.faces })
-            .chain(a.cable_bodies().0.iter().map(|c| Goes { count: 0, body: c.body.clone(), place: None, name: c.name.clone(), material: String::new(), color: Some(c.color), faces: vec![] })).collect();
+        return a.placed().into_iter().map(|p| Goes { body: p.body, place: Some(p.place), name: p.name, material: p.material, color: p.color, count: p.count, faces: p.faces, look: p.look, skins: p.skins })
+            .chain(a.cable_bodies().0.iter().map(|c| Goes { count: 0, body: c.body.clone(), place: None, name: c.name.clone(), material: String::new(), color: Some(c.color), faces: vec![], look: app_doc::Wear::Paint(c.color), skins: vec![] })).collect();
     }
     let all = w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).count();
-    w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).map(|s| Goes { name: if all == 1 { w.part.name.clone() } else { w.body_name(s.solid.id) }, material: w.part.material_of(s.solid.id).to_string(), color: w.part.look(s.solid.id).rgb(), faces: painted(&crate::wear::faces_of(&w.part, &s.solid)), count: s.solid.faces.len(), body: s.solid.body.clone(), place: None }).collect()
+    w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).map(|s| Goes { name: if all == 1 { w.part.called() } else { String::from(w.body_name(s.solid.id)) }, material: w.part.material_of(s.solid.id).to_string(), color: w.part.look(s.solid.id).rgb(), faces: painted(&crate::wear::faces_of(&w.part, &s.solid)), count: s.solid.faces.len(), look: crate::work::shows(&w.part, s.solid.id), skins: crate::wear::faces_of(&w.part, &s.solid).into_iter().map(|(f, w)| (f as usize, w)).collect(), body: s.solid.body.clone(), place: None }).collect()
+}
+
+/// Whether a part has several sizes that can go out this way.
+fn goes_every(way: &str, w: &crate::work::Work) -> bool { w.asm.is_none() && w.part.variants.len() > 1 && matches!(way, "print" | "stl" | "step") }
+/// The bodies of a size that was built beside the window.
+fn bodies_of(p: &app_doc::Part, b: &app_engine::Built) -> Vec<Goes> {
+    let all: Vec<_> = b.bodies.iter().filter(|s| !p.look(s.id).hide).collect();
+    all.iter().enumerate().map(|(i, s)| Goes {
+        name: Some(p.look(s.id).name).filter(|n| !n.is_empty()).or_else(|| p.norm_name(s.id).map(String::from)).unwrap_or_else(|| if all.len() == 1 { p.called() } else { format!("{} {}", p.called(), i + 1) }),
+        material: p.material_of(s.id).to_string(), color: p.look(s.id).rgb(), faces: painted(&crate::wear::faces_of(p, s)), count: s.faces.len(), look: crate::work::shows(p, s.id), skins: crate::wear::faces_of(p, s).into_iter().map(|(f, w)| (f as usize, w)).collect(), body: s.body.clone(), place: None,
+    }).collect()
+}
+/// One size as a file of this kind.
+pub fn size_bytes(way: &str, fine: usize, lay: bool, p: &app_doc::Part, b: &app_engine::Built) -> Result<Vec<u8>, Said> {
+    if let Some((step, why)) = b.trouble(p) { return Err(say!("{step}: {why}")); }
+    let list = bodies_of(p, b);
+    if way == "step" { return step(&list); }
+    let list: Vec<Goes> = list.into_iter().filter(|g| !g.body.sheet).collect();
+    if list.is_empty() { return Err(say!("a surface has no thickness to print")); }
+    let f = &FINE[fine.min(FINE.len() - 1)];
+    let s = skins(&list, f.1, f.2)?;
+    let to = places(&s, lay, p.steps.iter().any(|s| matches!(s.does, app_doc::Does::Case(_)) && !s.off));
+    Ok(if way == "stl" { stl(&s, &to) } else { three_mf(&p.called(), &s, &to) })
+}
+/// Every size in a file of its own beside `to`, named after it. Gives what was written, and what was not with the reason.
+pub fn write_sizes(engine: &app_engine::Engine, rows: &[app_doc::Part], way: &str, fine: usize, lay: bool, to: &Path) -> (Vec<PathBuf>, Vec<(String, Said)>) {
+    let (stem, end) = (to.file_stem().unwrap_or_default().to_string_lossy().into_owned(), to.extension().unwrap_or_default().to_string_lossy().into_owned());
+    // two names can be the same once they are names of files
+    let mut had = std::collections::HashSet::new();
+    let files: Vec<PathBuf> = rows.iter().map(|p| { let n = crate::files::safe(&format!("{stem} {}", p.variant.and_then(|i| p.variants.get(i)).map_or("", |q| &q.name))); let n = (1..).map(|i| if i == 1 { n.clone() } else { format!("{n} {i}") }).find(|n| had.insert(n.to_lowercase())).unwrap_or_default(); to.with_file_name(format!("{n}.{end}")) }).collect();
+    let r = app_engine::family::family(engine, rows, &Cancel::default(), |i, b| size_bytes(way, fine, lay, &rows[i], &b).and_then(|b| app_doc::file::replace(&files[i], &b)));
+    let (mut out, mut bad) = (vec![], vec![]);
+    for ((r, f), p) in r.into_iter().zip(files).zip(rows) { match r.unwrap_or_else(|| Err(say!("it could not be built"))) { Ok(()) => out.push(f), Err(e) => bad.push((p.variant.and_then(|i| p.variants.get(i)).map_or(String::new(), |q| q.name.clone()), e)) } }
+    (out, bad)
+}
+
+/// The pieces of a mould, each as a file of its own: exact, and as triangles on the side on which it is printed.
+pub fn mould_files(w: &crate::work::Work, step_no: u32, to: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>, Said> {
+    let (dir, stem) = (to.parent().unwrap_or(Path::new("")), to.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned()));
+    let tri = to.extension().is_some_and(|e| e.eq_ignore_ascii_case("stl"));
+    w.shown.iter().filter(|s| s.solid.id.step == step_no).map(|s| {
+        let name = w.body_name(s.solid.id);
+        let g = [Goes { name: name.english().to_string(), material: String::new(), color: None, faces: vec![], count: s.solid.faces.len(), body: s.solid.body.clone(), look: crate::work::shows(&w.part, s.solid.id), skins: vec![], place: None }];
+        let bytes = if tri { let k = skins(&g, FINE[1].1, FINE[1].2)?; stl(&k, &places(&k, true, true)) } else { step(&g)? };
+        Ok((dir.join(format!("{stem} {}.{}", crate::files::safe(&name.english().to_lowercase()), if tri { "stl" } else { "step" })), bytes))
+    }).collect()
 }
 
 impl App {
+    /// All sizes as files beside this one.
+    pub fn write_every(&mut self, p: PathBuf) {
+        let (Some(w), Some(e)) = (self.work(), &self.export) else { return };
+        let way = &WAYS[e.way];
+        let p = if p.extension().is_some() { p } else { p.with_extension(way.end) };
+        let (rows, id, fine, lay): (Vec<_>, _, _, _) = ((0..w.part.variants.len()).filter_map(|i| w.part.row(i)).collect(), way.id, e.fine, e.lay);
+        self.sheet = None;
+        self.dirty = true;
+        let hold = self.long(say!("Writing {} sizes", rows.len()));
+        self.worker.later(move |engine| {
+            let (out, bad) = write_sizes(engine, &rows, id, fine, lay, &p);
+            move |a: &mut App| {
+                drop(hold);
+                let mut why: Vec<Said> = bad.iter().take(2).map(|b| say!("{} ({})", Said::name(b.0.clone()), b.1)).collect();
+                if bad.len() > 2 { why.push(say!("and {} more", bad.len() - 2)); }
+                let why = Said::join(why, ", ");
+                let Some(first) = out.first().cloned() else { a.tell(say!("No size could be written: {why}"), None); return };
+                let mut s = say!("{n} file is in {}|{n} files are in {}", first.parent().map_or(String::new(), crate::files::short), n = out.len());
+                if !bad.is_empty() { s = s.then(say!("Not written: {why}"), ". "); }
+                a.tell(s, Some((say!("Show them"), act(move |a| a.show_file(&first)))));
+            }
+        });
+    }
+    /// Every piece of the mould that is being looked at, beside each other in one folder.
+    pub fn save_mould(&mut self) {
+        let Some((id, app_doc::steps::Does::Mould(q))) = self.tool_step().map(|s| (s.id, &s.does)) else { return };
+        let way = if q.cast == app_doc::mould::Cast::Inject { (Said::same("STEP"), "step") } else { (say!("STL for a 3D printer"), "stl") };
+        let Some(w) = self.work() else { return };
+        let name = Said::from(format!("{} mould.{}", crate::files::safe(&w.part.called()), way.1));
+        crate::dialog::save(self, say!("Save each piece"), name, way, move |a, p| {
+            let Some(w) = a.work() else { return };
+            let r = mould_files(w, id, &p).and_then(|l| { for (p, b) in &l { app_doc::file::replace(p, b)?; } l.first().map(|f| (f.0.clone(), l.len())).ok_or(say!("there is no mould yet")) });
+            match r { Err(e) => a.tell(say!("The pieces could not be written: {e}"), None), Ok((f, n)) => { let place = f.parent().map_or(String::new(), crate::files::short); a.tell(say!("{n} piece is in {place}|{n} pieces are in {place}"), Some((say!("Show them"), act(move |a| a.show_file(&f))))); } }
+        });
+    }
     pub fn open_export(&mut self) {
         self.leave_open();
         if self.tool().is_some() { self.leave_tool(true); }
-        let Some(w) = self.work() else { self.tell("Open a part first", None); return };
-        if w.bounds().is_empty() { self.tell("There is nothing solid to export yet", None); return; }
-        let way = WAYS.iter().position(|q| q.id == self.set.export && !(w.asm.is_some() && crate::foreign::other(q.end).is_some())).unwrap_or(0);
-        self.export = Some(Export { way, fine: (self.set.fine as usize).min(FINE.len() - 1), lay: self.set.lay, asked: None, skins: None });
+        let Some(w) = self.work() else { self.tell(say!("Open a part first"), None); return };
+        if w.bounds().is_empty() { self.tell(say!("There is nothing solid to export yet"), None); return; }
+        let way = WAYS.iter().position(|q| q.id == self.set.export && fits(w, q)).unwrap_or(0);
+        self.export = Some(Export { way, fine: (self.set.fine as usize).min(FINE.len() - 1), lay: self.set.lay, every: false, sizes: true, page: Wish { exact: self.set.page_exact, names: self.set.page_names, notes: self.set.page_notes }, asked: None, made: None, robot: crate::robots::Choice::new(&self.set.robot) });
         self.sheet = Some(Sheet::Export);
         self.prepare_export();
     }
+    /// The same with the page for the browser chosen.
+    pub fn export_page(&mut self) { self.open_export(); if let (Some(e), Some(i)) = (&mut self.export, WAYS.iter().position(|w| w.id == "page")) { e.way = i; } self.prepare_export(); }
     /// Works out the triangles as soon as it is known how fine they should be.
     fn prepare_export(&mut self) {
         self.dirty = true;
         let Some(w) = self.work() else { return };
         let Some(e) = &self.export else { return };
-        let now = (w.id, w.no, e.fine);
-        if !matches!(WAYS[e.way].id, "print" | "stl") || e.asked == Some(now) { return; }
+        if WAYS[e.way].id == "robot" { self.prepare_robot(); return; }
+        let Some(what) = needs(WAYS[e.way].id) else { return };
+        let now = (w.id, w.no, e.fine, what, e.page);
+        if e.asked == Some(now) { return; }
+        if what == Needs::Page {
+            let names = self.names_of_parts();
+            let Some(w) = self.work_mut() else { return };
+            let l = Load::new(w, now.4, &names);
+            if let Some(e) = &mut self.export { (e.asked, e.made) = (Some(now), None); }
+            self.worker.later(move |_| { let r = l.model().map(|m| { let n = app_page::html::page(&m, Some(&app_page::poster::png(&m))).len(); Made::Page(Arc::new(m), n) }).map_err(Said::known); move |a: &mut App| if let Some(e) = &mut a.export && e.asked == Some(now) { e.made = Some(r); a.dirty = true; } });
+            return;
+        }
+        let (all, fine, title) = (bodies(w), FINE[e.fine].clone(), w.part.name.clone());
+        if what == Needs::Scene {
+            if let Some(e) = &mut self.export { (e.asked, e.made) = (Some(now), None); }
+            self.worker.later(move |_| { let r = scene(&title, &all, fine.1, fine.2).map(|s| Made::Scene(Arc::new(s))).map_err(Said::known); move |a: &mut App| if let Some(e) = &mut a.export && e.asked == Some(now) { e.made = Some(r); a.dirty = true; } });
+            return;
+        }
         // a surface has no thickness, so there is nothing of it to print
-        let (all, fine) = (bodies(w), FINE[e.fine]);
-        let list: Vec<Goes> = all.iter().filter(|g| !g.body.sheet).cloned().collect();
-        if list.is_empty() && !all.is_empty() { if let Some(e) = &mut self.export { (e.asked, e.skins) = (Some(now), Some(Err("A surface cannot be printed. Give it a thickness first.".into()))); } return; }
-        if let Some(e) = &mut self.export { (e.asked, e.skins) = (Some(now), None); }
-        self.worker.later(move |_| { let r = settle(&list).and_then(|l| skins(&l, fine.1, fine.2)).map(Arc::new); move |a: &mut App| if let Some(e) = &mut a.export && e.asked == Some(now) { e.skins = Some(r); a.dirty = true; } });
+        let list: Vec<Goes> = all.iter().filter(|g| !bare(&g.body)).cloned().collect();
+        if list.is_empty() && !all.is_empty() { if let Some(e) = &mut self.export { (e.asked, e.made) = (Some(now), Some(Err(say!("A surface cannot be printed. Give it a thickness first.")))); } return; }
+        if let Some(e) = &mut self.export { (e.asked, e.made) = (Some(now), None); }
+        self.worker.later(move |_| { let r = settle(&list).and_then(|l| skins(&l, fine.1, fine.2)).map(|s| Made::Skins(Arc::new(s))); move |a: &mut App| if let Some(e) = &mut a.export && e.asked == Some(now) { e.made = Some(r); a.dirty = true; } });
     }
     pub fn ask_export(&mut self) {
-        let (Some(w), Some(e)) = (self.work(), &self.export) else { return };
+        let (Some(_), Some(e)) = (self.work(), &self.export) else { return };
         let way = &WAYS[e.way];
         // the triangles are still being made
-        if matches!(way.id, "print" | "stl") && !matches!(e.skins, Some(Ok(_))) { return; }
+        if needs(way.id).is_some() && !matches!(e.made, Some(Ok(_))) { return; }
         if way.id == "drawing" { self.set.export = way.id.into(); self.keep_settings(); self.open_paper(); return; }
-        let name = format!("{}.{}", crate::files::safe(if way.id == "text" && !self.file.name.is_empty() { &self.file.name } else { &w.part.name }), way.end);
-        (self.set.export, self.set.fine, self.set.lay) = (way.id.into(), e.fine as u32, e.lay);
+        let (label, end) = if way.id == "robot" { (Said::known(e.robot.form.name()), e.robot.form.end()) } else { (way.label.clone(), way.end) };
+        if way.id == "robot" { if !e.robot.ready() { return; } self.set.robot = end.into(); }
+        let (Some(w), Some(e)) = (self.work(), &self.export) else { return };
+        let every = e.every && goes_every(way.id, w);
+        let called = if every { w.part.name.clone() } else { w.part.called() };
+        let name = format!("{}.{}", crate::files::safe(if way.id == "text" && !self.file.name.is_empty() { Said::from(&self.file.name) } else { Said::from(&called) }), end);
+        (self.set.export, self.set.fine, self.set.lay, self.set.page_exact, self.set.page_names, self.set.page_notes) = (way.id.into(), e.fine as u32, e.lay, e.page.exact, e.page.names, e.page.notes);
         self.keep_settings();
-        crate::dialog::save(self, "Export", &name, (way.label, way.end), |a, p| a.write_export(p));
+        if every { crate::dialog::save(self, say!("Every size gets a file, and its name behind this one"), Said::from(&name), (way.label.clone(), way.end), |a, p| a.write_every(p)); return; }
+        crate::dialog::save(self, say!("Export"), Said::from(&name), (label.clone(), end), |a, p| a.write_export(p));
     }
     pub fn write_export(&mut self, p: PathBuf) {
         let (Some(w), Some(e)) = (self.work(), &self.export) else { return };
         let way = &WAYS[e.way];
+        if way.id == "robot" { self.write_robot(p); return; }
         let p = if p.extension().is_some() { p } else { p.with_extension(way.end) };
-        let (list, title, lay, apart) = (bodies(w), w.part.name.clone(), e.lay, w.cases().next().is_some() || w.asm.is_some());
-        let tri = match &e.skins { Some(Ok(s)) => Some(s.clone()), _ => None };
+        let (list, title, lay, apart) = (bodies(w), w.part.called(), e.lay, w.cases().next().is_some() || w.asm.is_some());
+        let tri = match &e.made { Some(Ok(s)) => Some(s.clone()), _ => None };
+        // a USD file can also be text, for those who look into it
+        let as_text = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("usda"));
         let text = (way.id == "text").then(|| self.project());
         let id = way.id;
+        let sizes = (id == "step" && e.sizes && w.asm.is_none() && !w.sheets().is_empty()).then(|| (self.paper_of(), w.sheets().clone()));
         let away = crate::foreign::other(way.end).map(|o| (o, w.part.clone()));
         self.sheet = None;
         self.dirty = true;
         if id == "picture" { self.wants.push(Want::Picture(p)); return; }
         if let Some((o, part)) = away { self.send_foreign(o, part, p); return; }
-        let hold = self.long(format!("Writing {}", p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned())));
+        let hold = self.long(say!("Writing {}", p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned())));
         self.worker.later(move |_| {
+            let mut more = None;
             let bytes = match (id, tri, text) {
-                ("print", Some(s), _) => Ok(three_mf(&title, &s, &places(&s, lay, apart))),
-                ("stl", Some(s), _) => Ok(stl(&s, &places(&s, lay, apart))),
+                ("print", Some(Made::Skins(s)), _) => Ok(three_mf(&title, &s, &places(&s, lay, apart))),
+                ("stl", Some(Made::Skins(s)), _) => Ok(stl(&s, &places(&s, lay, apart))),
+                ("glb", Some(Made::Scene(s)), _) => crate::show3d::glb(&s).map_err(Said::known),
+                ("usd", Some(Made::Scene(s)), _) => if as_text { Ok(crate::show3d::usda(&s, false).into_bytes()) } else { crate::show3d::usdz(&s).map_err(Said::known) },
+                ("page", Some(Made::Page(m, _)), _) => Ok(app_page::html::page(&m, Some(&app_page::poster::png(&m))).into_bytes()),
                 ("text", _, Some(t)) => Ok(t.write().into_bytes()),
-                ("step", ..) => step(&list),
-                _ => Err("the triangles are not ready".into()),
+                ("step", ..) => step(&list).map(|b| match sizes { Some((of, sheets)) => { let (b, s) = with_sizes(b, of, &sheets); more = Some(s); b } None => b }),
+                _ => Err(say!("the triangles are not ready")),
             };
             let r = bytes.and_then(|b| app_doc::file::replace(&p, &b));
-            move |a: &mut App| { drop(hold); a.exported(&p, r) }
+            move |a: &mut App| { drop(hold); let good = r.is_ok(); a.exported(&p, r); if let (true, Some(s), Some(say)) = (good, more, &mut a.say) { say.text = std::mem::take(&mut say.text).then(s, ". "); say.until += 3000.0; } }
         });
     }
-    pub fn exported(&mut self, p: &Path, r: Result<(), String>) {
+    pub fn exported(&mut self, p: &Path, r: Result<(), Said>) {
         let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
-        match r { Err(e) => self.tell(&format!("{name} could not be written: {e}"), None), Ok(()) => { let q = p.to_path_buf(); let s = format!("{name} is in {}", p.parent().map_or(String::new(), crate::files::short)); self.tell(&s, Some(("Show it", act(move |a| a.show_file(&q))))); } }
+        match r { Err(e) => self.tell(&say!("{name} could not be written: {e}"), None), Ok(()) => { let q = p.to_path_buf(); let s = say!("{name} is in {}", p.parent().map_or(String::new(), crate::files::short)); self.tell(&s, Some((say!("Show it"), act(move |a| a.show_file(&q))))); } }
     }
 }
 

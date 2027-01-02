@@ -111,7 +111,7 @@ fn sheet(b: &[Body], through: &[Ref], half: Option<Half>) -> (Solids, Sheet, Vie
     let s = Solids::new(b);
     let mut p = Sheet::new(Paper::A3, false);
     let v = p.add(What::From(Look::ABOVE), v2(150.0, 200.0));
-    let c = p.add(What::Section { of: v, from: v2(0.0, -1.0), cut: Cutting { through: through.iter().map(|r| Pass { at: *r, until: None }).collect(), half } }, v2(150.0, 80.0));
+    let c = p.add(What::Section { of: v, from: v2(0.0, -1.0), cut: Cutting { through: through.iter().map(|r| Pass { at: *r, until: None }).collect(), half, way: vec![] } }, v2(150.0, 80.0));
     (s, p, c)
 }
 fn hatch(d: &Drawing, v: ViewId) -> Vec<(Vec2, Vec2)> { d.items.iter().filter(|i| i.layer == Layer::Hatch && i.of == Tag::View(v)).filter_map(|i| if let Draw::Line { trace: Trace::Line { a, b }, .. } = i.draw { Some((a, b)) } else { None }).collect() }

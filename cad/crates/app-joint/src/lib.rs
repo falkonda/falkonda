@@ -72,7 +72,7 @@ mod thread;
 mod ways;
 mod words;
 
-pub use assembly::Assembly;
+pub use assembly::{Assembly, Tree};
 pub use drag::{Drag, Dragged, Target};
 pub use drive::{Leg, Range, Shot, Track};
 pub use gear::{Moves, Pair};

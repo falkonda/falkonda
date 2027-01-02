@@ -1,4 +1,5 @@
 //! What can be changed about a free curve after it was drawn: its points, the way it runs at each of them, and how full a conic is.
+use ecad_say::{Said, say};
 use super::Thing;
 use super::alter::half_axes;
 use super::draw::{FULL, FULL_FROM, FULL_TO};
@@ -9,7 +10,7 @@ use app_doc::app_sketch::{ConKind, Entity, EntityId, PointId, Refusal, Sketch, S
 use app_doc::steps::Kind;
 use std::sync::Arc;
 
-pub const HALF: [&str; 2] = ["sk half a", "sk half b"];
+pub const HALF: [&str; 2] = [ecad_say::code("sk half a"), ecad_say::code("sk half b")];
 pub const FULLNESS: &str = "sk full";
 
 pub fn spline(sk: &Sketch, id: EntityId) -> Option<Arc<Spline>> { if let Some(Entity::Spline(s)) = sk.entity(id) { Some(s) } else { None } }
@@ -26,12 +27,12 @@ pub fn bend_of(sk: &Sketch, tip: PointId) -> Option<(EntityId, PointId)> {
     sk.entities().iter().find_map(|e| { let Entity::Spline(s) = &e.what else { return None }; s.bends().find(|h| h[2] == tip).map(|h| (e.id, h[0])) })
 }
 /// How a curve is called on its card.
-pub fn sort(sk: &Sketch, id: EntityId) -> &'static str {
-    if let Some(b) = sk.entity(id).as_ref().and_then(Entity::beside) { return if b.of.is_some() { "A copy at a distance. It follows the first one. " } else { "A copy at a distance. What it was copied from is gone. " }; }
+pub fn sort(sk: &Sketch, id: EntityId) -> Said {
+    if let Some(b) = sk.entity(id).as_ref().and_then(Entity::beside) { return if b.of.is_some() { say!("A copy at a distance. It follows the first one.") } else { say!("A copy at a distance. What it was copied from is gone.") }; }
     match (spline(sk, id), sk.rho(id)) {
-        (Some(_), Some(r)) => if (r - 0.5).abs() < 1e-9 { "A parabola. " } else if r < 0.5 { "A part of an ellipse. " } else { "A hyperbola. " },
-        (Some(s), None) => if s.is_through() { "It runs through its points. " } else { "Its points pull it. " },
-        _ => "",
+        (Some(_), Some(r)) => if (r - 0.5).abs() < 1e-9 { say!("A parabola.") } else if r < 0.5 { say!("A part of an ellipse.") } else { say!("A hyperbola.") },
+        (Some(s), None) => if s.is_through() { say!("It runs through its points.") } else { say!("Its points pull it.") },
+        _ => Said::default(),
     }
 }
 
@@ -41,8 +42,8 @@ impl App {
     /// The length of a half axis of the picked ellipse.
     pub fn half_kind(&self, k: &str) -> Option<ConKind> { let i = HALF.iter().position(|h| *h == k)?; Some(ConKind::Len(half_axes(&self.session()?.sk, self.picked_curve()?)?[i])) }
     pub fn full_info(&self) -> Option<Info> { let v = self.session()?.sk.rho(self.picked_curve()?)?; Some(Info { value: v, sign: "", kind: Kind::Length, min: FULL_FROM, max: FULL_TO, sum: None, drives: None, name: FULL.into() }) }
-    pub fn full_set(&mut self, v: f64, done: bool) -> Result<(), String> {
-        let (Some(id), Some(s)) = (self.picked_curve(), self.session()) else { return Err("This is not there any more".into()) };
+    pub fn full_set(&mut self, v: f64, done: bool) -> Result<(), Said> {
+        let (Some(id), Some(s)) = (self.picked_curve(), self.session()) else { return Err(say!("This is not there any more")) };
         let mut t = s.sk.clone();
         t.set_rho(id, v).map_err(|r| r.why)?;
         self.commit(t, done);

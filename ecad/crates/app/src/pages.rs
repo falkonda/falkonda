@@ -47,6 +47,8 @@ pub struct Pages {
     /// Net 1 is the first of these. 0 stands for none.
     pub nets: Arc<Nets>,
     classes: Arc<Classes>,
+    /// The settings that the board gave the net classes last.
+    ruled: Option<Arc<str>>,
     whats: HashMap<NodeId, What>,
 }
 
@@ -62,7 +64,24 @@ pub(crate) fn sheet_name(design: &Design, sheet: usize) -> &str {
 impl Pages {
     pub fn new(design: Design) -> Pages {
         let (nets, classes) = connect(&design);
-        Pages { design, sheet: 0, nets, classes, whats: HashMap::new() }
+        Pages { design, sheet: 0, nets, classes, ruled: None, whats: HashMap::new() }
+    }
+
+    /// Goes by the net classes that were changed on the board. Tells whether there is something new.
+    pub(crate) fn go_by(&mut self, settings: &Arc<str>) -> bool {
+        if self.ruled.as_ref() == Some(settings) {
+            return false;
+        }
+        self.ruled = Some(settings.clone());
+        let Ok(json) = serde_json::from_str::<serde_json::Value>(settings) else { return false };
+        self.design.project.classes = ecad_project::NetClasses::read(&json["net_settings"]);
+        self.classes = Arc::new(Classes::new(&self.design, &self.nets));
+        true
+    }
+
+    /// The colour that its class gives a net, if there is one.
+    pub fn color_of_net(&self, name: &str) -> Option<[u8; 4]> {
+        self.classes.nets.iter().find(|n| n.0 == name)?.1.wire_color.map(|c| c.0)
     }
 
     /// Changes the design and works out the nets again.

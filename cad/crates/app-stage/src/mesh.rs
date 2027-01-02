@@ -1,6 +1,6 @@
 //! A shape as triangles and edge lines. Every triangle knows its face, so that a face can be coloured and picked.
 use kern_math::{Aabb3, Point3, Transform, Vec3};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// A corner as the graphics card takes it.
@@ -25,7 +25,13 @@ pub struct Mesh {
     pub(crate) order: Vec<u32>,
     /// The triangles by their face, made when somebody asks: where those of each face begin, and which they are.
     by: OnceLock<(Vec<u32>, Vec<u32>)>,
+    /// The same shape for when it is small in the picture, if somebody made that: made of fewer pieces, and as `kin.0` stands. All of one
+    /// kind share them.
+    pub far: Arc<Far>,
 }
+/// First for what is less than [`FAR`]`[0]` points wide, then for what is less than `FAR[1]`.
+pub type Far = [OnceLock<Mesh>; 2];
+pub const FAR: [f64; 2] = [64.0, 16.0];
 
 /// A box in the search tree; `n` triangles from `at`, or two boughs from `at` if `n` is 0.
 #[derive(Clone, Copy, Debug)]
@@ -55,14 +61,14 @@ impl Mesh {
         let mut bounds = Aabb3::from_points(v.iter().map(at));
         for e in &edges { bounds = bounds.union(Aabb3::from_points(e.pts.iter().copied())); }
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        Self { id, kin: (id, Transform::IDENTITY), v, tri, faces, edges, bounds, tree: vec![], order: vec![], by: OnceLock::new() }
+        Self { id, kin: (id, Transform::IDENTITY), v, tri, faces, edges, bounds, tree: vec![], order: vec![], by: OnceLock::new(), far: Arc::default() }
     }
     /// The same shape in another place. `t` may turn and shift, nothing else.
     pub fn moved(&self, t: &Transform) -> Self {
         let p = |p: [f32; 3]| { let q = t.point(Point3::new(p[0] as f64, p[1] as f64, p[2] as f64)); [q.x as f32, q.y as f32, q.z as f32] };
         let v = self.v.iter().map(|c| { let (p, n) = (p([c[0], c[1], c[2]]), t.direction(Vec3::new(c[3] as f64, c[4] as f64, c[5] as f64))); [p[0], p[1], p[2], n.x as f32, n.y as f32, n.z as f32, c[6]] }).collect();
         let edges = self.edges.iter().map(|e| EdgeLine { pts: e.pts.iter().map(|p| t.point(*p)).collect(), ..*e }).collect();
-        let mut m = Self { kin: (self.kin.0, self.kin.1.then(t)), tree: self.tree.clone(), order: self.order.clone(), ..Self::bare(v, self.tri.clone(), self.faces, edges) };
+        let mut m = Self { kin: (self.kin.0, self.kin.1.then(t)), far: self.far.clone(), tree: self.tree.clone(), order: self.order.clone(), ..Self::bare(v, self.tri.clone(), self.faces, edges) };
         m.fit();
         m
     }

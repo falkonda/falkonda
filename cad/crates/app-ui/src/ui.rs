@@ -10,7 +10,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 /// Colours the library needs by itself.
 #[derive(Clone, Copy, Debug)]
-pub struct Look { pub ink: Color, pub new: Color, pub gone: Color, pub focus: Color, pub thumb: Color }
+pub struct Look { pub ink: Color, pub new: Color, pub gone: Color, pub focus: Color, pub thumb: Color, /** What lies behind a thing that is chosen. Screen readers are told of it. */ pub chosen: Color }
 
 /// Cut, copy and paste, given by the program.
 pub trait Clipboard { fn get(&mut self) -> Option<String>; fn set(&mut self, t: String); }
@@ -78,11 +78,15 @@ pub struct Ui<M> {
     pub lit: Option<u64>,
     /// Has to be painted again.
     pub dirty: bool,
+    /// The letters of the field with the keyboard, for screen readers.
+    pub(crate) letters: Vec<ecad_access::Letter>,
+    /// Nothing moves by itself, not even the caret.
+    pub calm: bool,
 }
 
 impl<M: Clone> Ui<M> {
     pub fn new(studio: Studio, look: Look, clip: Box<dyn Clipboard>) -> Self {
-        Self { tree: Tree::default(), studio, scrolls: Scrolls::new(), size: (0.0, 0.0), scale: 1.0, look, at: pt(-1.0, -1.0), mods: Mods::default(), here: false, hot: vec![], press: None, focus: None, by_key: false, under: None, edit: None, left_at: None, twice: Duration::from_millis(400), tip: TipState::None, last_tip: None, click: None, moving: None, bar: None, clip, lit: None, dirty: true }
+        Self { tree: Tree::default(), studio, scrolls: Scrolls::new(), size: (0.0, 0.0), scale: 1.0, look, at: pt(-1.0, -1.0), mods: Mods::default(), here: false, hot: vec![], press: None, focus: None, by_key: false, under: None, edit: None, left_at: None, twice: Duration::from_millis(400), tip: TipState::None, last_tip: None, click: None, moving: None, bar: None, clip, lit: None, dirty: true, letters: vec![], calm: false }
     }
 
     /// Takes a new view. What is focused, pressed or scrolled stays if it is still there.
@@ -93,7 +97,7 @@ impl<M: Clone> Ui<M> {
         let mut out = vec![];
         if self.focus.is_some_and(|k| self.tree.find(k).is_none()) { self.focus = None; self.edit = None; }
         if self.above() > 0 { self.under.get_or_insert(self.focus); }
-        else if let Some(k) = self.under.take() && self.focus.is_none() && self.by_key { self.focus = k.filter(|k| self.tree.find(*k).is_some_and(|i| self.tree.n[i].on.focus && !matches!(self.tree.n[i].kind, Kind::Field(_)))); }
+        else if let Some(k) = self.under.take() && self.focus.is_none() && self.by_key { self.focus = k.filter(|k| self.tree.find(*k).is_some_and(|i| self.reach(i) && !matches!(self.tree.n[i].kind, Kind::Field(_)))); }
         if self.press.as_ref().is_some_and(|p| self.tree.find(p.key).is_none()) { self.press = None; }
         if self.press.is_none() { self.point(&mut out); }
         // a hint never comes because something new appeared under a resting pointer
@@ -144,7 +148,7 @@ impl<M: Clone> Ui<M> {
     fn hit(&self, p: Pt) -> Option<Id> { if self.tree.n.is_empty() { None } else { self.under(0, p) } }
     /// Whether the pointer finds this element at its middle, and nothing that lies over it.
     pub fn in_front(&self, id: Id) -> bool { self.hit(self.tree.n[id].r.meet(self.tree.n[id].seen).mid()).is_some_and(|h| self.up(id).any(|i| i == h)) }
-    fn up(&self, from: Id) -> impl Iterator<Item = Id> + '_ { let mut i = from; std::iter::from_fn(move || if i == NONE { None } else { let c = i; i = self.tree.n[c].up; Some(c) }) }
+    pub(crate) fn up(&self, from: Id) -> impl Iterator<Item = Id> + '_ { let mut i = from; std::iter::from_fn(move || if i == NONE { None } else { let c = i; i = self.tree.n[c].up; Some(c) }) }
 
     /// Looks what the pointer is over, and tells those it came to and left.
     fn point(&mut self, out: &mut Vec<M>) {
@@ -210,7 +214,8 @@ impl<M: Clone> Ui<M> {
     pub fn left(&mut self) -> Vec<M> { let mut out = vec![]; self.here = false; if self.press.is_none() { self.point(&mut out); } self.no_tip(); out }
 
     pub fn down(&mut self, button: u8) -> Vec<M> {
-        let mut out = vec![];
+        // one button at a time: what the one before holds is let go, also when its release never came
+        let mut out = match self.press.as_ref().map(|p| p.button) { Some(b) => self.release(b), None => vec![] };
         self.no_tip();
         self.by_key = false;
         self.point(&mut out);
@@ -267,6 +272,12 @@ impl<M: Clone> Ui<M> {
         if let Some(f) = &n.on.raw { f(Raw::Up(d), n.r).into_iter().collect() } else if p.moved && let Some(f) = &n.on.drag { f(d).into_iter().collect() } else { vec![] }
     }
 
+    /// The first thing below the pointer that wants the wheel: its key, and whether it is a list. `None` if nothing does.
+    pub fn over(&self) -> Option<(u64, bool)> {
+        let h = self.hit(self.at)?;
+        self.up(h).find_map(|i| { let n = &self.tree.n[i]; if n.on.raw.is_some() { Some((n.key, false)) } else { (n.s.scroll && n.inside > n.r.h + 0.5).then_some((n.key, true)) } })
+    }
+
     pub fn wheel(&mut self, by: f32) -> Vec<M> {
         self.no_tip();
         let Some(h) = self.hit(self.at) else { return vec![] };
@@ -293,7 +304,10 @@ impl<M: Clone> Ui<M> {
 
     /// Brings a thing into view inside the box that scrolls it.
     pub fn reveal(&mut self, key: u64) {
-        let Some(i) = self.tree.find(key) else { return };
+        if let Some(i) = self.tree.find(key) { self.reveal_at(i); }
+    }
+    /// The same for something without a name of its own, by its place in the tree.
+    pub fn reveal_at(&mut self, i: Id) {
         let r = self.tree.n[i].r;
         let Some(s) = self.up(i).find(|s| self.tree.n[*s].s.scroll) else { return };
         let (b, k) = (self.tree.n[s].r, self.tree.n[s].key);
@@ -323,8 +337,15 @@ impl<M: Clone> Ui<M> {
     }
 
     pub fn copy(&mut self, t: String) { self.clip.set(t); }
+    pub fn pasted(&mut self) -> Option<String> { self.clip.get().filter(|t| !t.trim().is_empty()) }
 
     // ---- keys ----
+
+    fn focused_node(&self) -> Option<Id> { self.focus.and_then(|f| self.tree.find(f)).filter(|i| *i >= self.above()) }
+    /// Whether the thing with the keyboard can be pulled, and where its middle is.
+    pub fn can_pull(&self) -> Option<Pt> { self.focused_node().filter(|i| { let o = &self.tree.n[*i].on; o.drag.is_some() || o.raw.is_some() }).map(|i| { let n = &self.tree.n[i]; n.r.meet(n.seen).mid() }) }
+    /// What the thing with the keyboard does on the right button, and its middle.
+    pub fn menu_here(&mut self) -> Option<(M, Pt)> { let i = self.focused_node()?; let m = self.up(i).find_map(|i| self.tree.n[i].on.menu.clone().filter(|_| !self.tree.n[i].on.at_once))?; let n = &self.tree.n[i]; Some((m, n.r.meet(n.seen).mid())) }
 
     /// What was typed last goes to its field, as when Enter is pressed or something else is clicked.
     pub fn finish(&mut self) -> Option<M> {
@@ -356,7 +377,13 @@ impl<M: Clone> Ui<M> {
         if self.edit.is_some() && k != Key::Tab { return self.edit_key(k, out); }
         match k {
             Key::Tab => { out.extend(self.finish()); self.by_key = true; self.next_focus(self.mods.shift); true }
-            Key::Enter | Key::Space if self.by_key => { let m = self.focus.and_then(|f| self.tree.find(f)).filter(|i| *i >= self.above()).and_then(|i| self.tree.n[i].on.click.clone()); let used = m.is_some(); out.extend(m); used }
+            Key::Enter | Key::Space if self.by_key => { let m = self.focus.and_then(|f| self.tree.find(f)).filter(|i| *i >= self.above()).and_then(|i| { let o = &self.tree.n[i].on; o.click.clone().or(o.double.clone()) }); let used = m.is_some(); out.extend(m); used }
+            Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown if self.by_key && let Some(f) = self.focused_node().and_then(|i| self.tree.n[i].on.step.clone()) => {
+                let big = if self.mods.shift { 10.0 } else if self.mods.alt { 0.1 } else { 1.0 };
+                out.extend(f(match k { Key::Left | Key::Down => -big, Key::PageDown => -10.0, Key::PageUp => 10.0, _ => big }));
+                self.dirty = true;
+                true
+            }
             Key::Left | Key::Right | Key::Up | Key::Down if self.by_key && self.focus.is_some() => { self.step_focus(k); true }
             // what is open above everything closes at once
             Key::Escape if self.by_key && self.focus.is_some() && self.above() == 0 => { self.set_focus(None); self.by_key = false; true }
@@ -365,11 +392,31 @@ impl<M: Clone> Ui<M> {
     }
 
     /// Where the things begin that nothing lies over. A sheet or a list that is open covers the whole window, and the keyboard stays in it.
-    fn above(&self) -> Id { let (w, h) = self.size; self.tree.n.iter().rposition(|n| n.on.solid && n.r.x <= 0.5 && n.r.y <= 0.5 && n.r.right() >= w - 0.5 && n.r.bottom() >= h - 0.5).unwrap_or(0) }
+    pub(crate) fn above(&self) -> Id { let (w, h) = self.size; self.tree.n.iter().rposition(|n| n.on.solid && n.r.x <= 0.5 && n.r.y <= 0.5 && n.r.right() >= w - 0.5 && n.r.bottom() >= h - 0.5).unwrap_or(0) }
     /// Goes on to the next thing that can be pressed or typed into, as the Tab key does, or to the one before it.
     pub fn walk(&mut self, back: bool) -> Vec<M> { let v = self.finish().into_iter().collect(); self.by_key = true; self.next_focus(back); v }
+    /// The keyboard can stand on it.
+    pub(crate) fn reach(&self, i: Id) -> bool { self.tree.n[i].on.focus || self.tree.n[i].on.keys }
+    /// Everything in front that the keyboard can reach, area by area.
+    fn in_order(&self) -> Vec<Id> {
+        let mut l: Vec<(u8, Id)> = (self.above()..self.tree.n.len()).filter(|i| self.reach(*i) && !self.tree.n[*i].r.meet(self.tree.n[*i].seen).is_empty()).map(|i| (self.area_of(i), i)).collect();
+        l.sort();
+        l.into_iter().map(|q| q.1).collect()
+    }
+    fn area_of(&self, i: Id) -> u8 { self.up(i).find_map(|i| self.tree.n[i].on.about.as_ref().map(|a| a.area).filter(|a| *a > 0)).unwrap_or(u8::MAX) }
+    /// Goes on to the next area of the window, or to the one before it.
+    pub fn walk_area(&mut self, back: bool) -> Vec<M> {
+        let out = self.finish().into_iter().collect();
+        self.by_key = true;
+        let mut first: Vec<(u8, Id)> = self.in_order().into_iter().map(|i| (self.area_of(i), i)).collect();
+        first.dedup_by_key(|q| q.0);
+        let now = self.focus.and_then(|k| self.tree.find(k)).map(|i| self.area_of(i));
+        let to = if back { first.iter().rev().find(|q| now.is_some_and(|n| q.0 < n)).or(first.last()) } else { first.iter().find(|q| now.is_none_or(|n| q.0 > n)).or(first.first()) };
+        if let Some(k) = to.map(|q| self.tree.n[q.1].key) { self.set_focus(Some(k)); self.reveal(k); }
+        out
+    }
     fn next_focus(&mut self, back: bool) {
-        let list: Vec<Id> = (self.above()..self.tree.n.len()).filter(|i| self.tree.n[*i].on.focus && !self.tree.n[*i].r.meet(self.tree.n[*i].seen).is_empty()).collect();
+        let list = self.in_order();
         if list.is_empty() { return; }
         let now = self.focus.and_then(|k| list.iter().position(|i| self.tree.n[*i].key == k));
         let n = match now { None => if back { list.len() - 1 } else { 0 }, Some(i) => (i + if back { list.len() - 1 } else { 1 }) % list.len() };
@@ -381,7 +428,7 @@ impl<M: Clone> Ui<M> {
     fn step_focus(&mut self, k: Key) {
         let Some(from) = self.focus.and_then(|k| self.rect(k)) else { return };
         let (a, d) = (from.mid(), match k { Key::Left => pt(-1.0, 0.0), Key::Right => pt(1.0, 0.0), Key::Up => pt(0.0, -1.0), _ => pt(0.0, 1.0) });
-        let best = (self.above()..self.tree.n.len()).filter(|i| self.tree.n[*i].on.focus).filter_map(|i| { let v = self.tree.n[i].r.mid() - a; let along = v.dot(d); (along > 2.0).then(|| (along + 2.5 * v.dot(d.side()).abs(), self.tree.n[i].key)) }).min_by(|a, b| a.0.total_cmp(&b.0));
+        let best = (self.above()..self.tree.n.len()).filter(|i| self.reach(*i)).filter_map(|i| { let v = self.tree.n[i].r.mid() - a; let along = v.dot(d); (along > 2.0).then(|| (along + 2.5 * v.dot(d.side()).abs(), self.tree.n[i].key)) }).min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((_, k)) = best { self.set_focus(Some(k)); self.reveal(k); }
     }
 
@@ -448,6 +495,10 @@ impl<M: Clone> Ui<M> {
         self.changed(out);
         true
     }
+    /// The field with the keyboard: its text, the caret and the other end of what is picked.
+    pub(crate) fn edited(&self, key: u64) -> Option<(&str, usize, usize)> { self.edit.as_ref().filter(|e| e.key == key).map(|e| (e.text.as_str(), e.caret, e.other)) }
+    /// Puts the caret there and picks what lies between, in bytes.
+    pub fn pick_text(&mut self, other: usize, caret: usize) { if let Some(e) = &mut self.edit { let at = |v: usize| { let mut v = v.min(e.text.len()); while !e.text.is_char_boundary(v) { v -= 1; } v }; (e.other, e.caret) = (at(other), at(caret)); e.since = Instant::now(); self.dirty = true; } }
     /// Puts other text into the field that is being typed into.
     pub fn set_text(&mut self, t: String) { if let Some(e) = &mut self.edit { e.put(0, e.text.len(), &t, By::Other); self.dirty = true; } }
     pub fn text(&self) -> Option<&str> { self.edit.as_ref().map(|e| e.text.as_str()) }
@@ -467,12 +518,12 @@ impl<M: Clone> Ui<M> {
     pub fn wake(&self) -> Option<Instant> {
         let tip = if let TipState::Waits(_, t) = self.tip { Some(t) } else { None };
         let blink = self.edit.as_ref().map(|e| { let n = e.since.elapsed().as_millis() / 530 + 1; e.since + Duration::from_millis(530 * n as u64) });
-        [tip, blink, self.moving.map(|m| m.1)].into_iter().flatten().min()
+        [tip, blink.filter(|_| !self.calm), self.moving.map(|m| m.1)].into_iter().flatten().min()
     }
     /// Time has passed. True if a hint appeared, so that the view has to be made again.
     pub fn tick(&mut self) -> bool {
         let now = Instant::now();
-        if self.edit.is_some() { self.dirty = true; }
+        if self.edit.is_some() && !self.calm { self.dirty = true; }
         if self.moving.is_some_and(|m| m.1 <= now) { self.moving = None; self.dirty = true; }
         if let TipState::Waits(k, t) = self.tip && t <= now { self.tip = TipState::Shown(k); self.dirty = true; return true; }
         false
@@ -485,7 +536,7 @@ impl<M: Clone> Ui<M> {
             out.clear();
             self.studio.atlas.pics.begin();
             let mut b = Brush::new(out, &mut self.studio, self.scale);
-            let p = Painter { tree: &self.tree, scrolls: &self.scrolls, hot: if self.here || self.press.is_some() { &self.hot } else { &[] }, lit: self.lit, press: self.press.as_ref().map(|p| p.key), focus: self.focus.filter(|_| self.by_key), edit: self.edit.as_ref(), look: self.look, at: self.at, moving: self.moving.map(|m| m.0).or(self.bar.map(|b| b.0)), late: RefCell::default() };
+            let p = Painter { tree: &self.tree, scrolls: &self.scrolls, hot: if self.here || self.press.is_some() { &self.hot } else { &[] }, lit: self.lit, press: self.press.as_ref().map(|p| p.key), focus: self.focus.filter(|_| self.by_key), edit: self.edit.as_ref(), look: self.look, at: self.at, moving: self.moving.map(|m| m.0).or(self.bar.map(|b| b.0)), calm: self.calm, late: RefCell::default() };
             if !self.tree.n.is_empty() { p.node(0, self.look.ink, &mut b); }
             if !self.studio.atlas.renew() { break; }
         }
@@ -503,7 +554,7 @@ impl<M: Clone> Ui<M> {
 
 fn field_shift(p: Put, room: f32, w: f32) -> f32 { match p { Put::End => (room - w).max(0.0), Put::Center => ((room - w) / 2.0).max(0.0), _ => 0.0 } }
 
-struct Painter<'a, M> { tree: &'a Tree<M>, scrolls: &'a Scrolls, hot: &'a [u64], lit: Option<u64>, press: Option<u64>, focus: Option<u64>, edit: Option<&'a Edit>, look: Look, at: Pt, moving: Option<u64>, /** What hangs somewhere waits here until everything around it is painted. */ late: RefCell<Vec<(Id, Color)>> }
+struct Painter<'a, M> { tree: &'a Tree<M>, scrolls: &'a Scrolls, hot: &'a [u64], lit: Option<u64>, press: Option<u64>, focus: Option<u64>, edit: Option<&'a Edit>, look: Look, at: Pt, moving: Option<u64>, calm: bool, /** What hangs somewhere waits here until everything around it is painted. */ late: RefCell<Vec<(Id, Color)>> }
 
 impl<M: Clone> Painter<'_, M> {
     fn node(&self, id: Id, ink: Color, b: &mut Brush<'_>) {
@@ -531,14 +582,14 @@ impl<M: Clone> Painter<'_, M> {
             Kind::Field(f) => {
                 let e = self.edit.filter(|e| e.key == n.key);
                 let t = e.map_or(f.text.as_str(), |e| &e.text);
-                let l = b.studio.fonts.line(if t.is_empty() { &f.hint } else { t }, f.ty);
+                let l = b.studio.fonts.line(&if t.is_empty() { crate::tongue::shown(&f.hint) } else { t.to_string() }, f.ty);
                 let x = q.x + field_shift(f.put, q.w, if t.is_empty() { 0.0 } else { l.width }) - e.map_or(0.0, |e| e.left);
                 let y = q.y + (q.h - l.up - l.down) / 2.0 + l.up;
                 b.cut(q.grow(1.0), 0.0);
                 if let Some(e) = e.filter(|e| e.caret != e.other) { let (a, z) = (l.caret(e.caret.min(e.other)), l.caret(e.caret.max(e.other))); b.fill(rect(x + a, y - l.up, z - a, l.up + l.down), 2.0, f.mark); }
                 let hint_x = if t.is_empty() && f.put == Put::End { q.right() - l.width - 3.0 } else { x };
                 b.text(pt(hint_x, y), &l, Type { ..f.ty }, if t.is_empty() { f.hint_color } else { f.color });
-                if let Some(e) = e.filter(|e| (e.since.elapsed().as_millis() / 530).is_multiple_of(2)) { let c = if t.is_empty() { 0.0 } else { l.caret(e.caret) }; b.fill(rect((x + c).min(q.right() - 1.0), y - l.up, 1.5, l.up + l.down), 0.0, f.color); }
+                if let Some(e) = e.filter(|e| self.calm || (e.since.elapsed().as_millis() / 530).is_multiple_of(2)) { let c = if t.is_empty() { 0.0 } else { l.caret(e.caret) }; b.fill(rect((x + c).min(q.right() - 1.0), y - l.up, 1.5, l.up + l.down), 0.0, f.color); }
                 b.back();
             }
         }
@@ -561,10 +612,19 @@ impl<M: Clone> Painter<'_, M> {
             let wide = if self.moving == Some(n.key) && self.at.x > n.r.right() - 14.0 { 7.0 } else { 5.0 };
             b.fill(rect(n.r.right() - 3.0 - wide, n.r.y + 3.0 + (track - h) * at / (n.inside - n.r.h), wide, h), wide / 2.0, if hot || self.moving == Some(n.key) { self.look.thumb } else { self.look.thumb.fade(0.5) });
         }
-        if self.focus == Some(n.key) { b.ring(n.r.grow(1.0), s.radius + 1.0, 2.0, self.look.focus); }
+        if self.focus == Some(n.key) { self.ring(n, b); }
         b.set_fade(old);
     }
 
+    /// Where the keyboard is. In a large picture that one works in, a cross shows where its pointer stands.
+    fn ring(&self, n: &crate::layout::Node<M>, b: &mut Brush<'_>) {
+        let c = self.look.focus;
+        if !(n.on.keys && n.on.raw.is_some() && n.on.step.is_none()) { b.ring(n.r.grow(1.0), n.s.radius + 1.0, 2.0, c); return; }
+        b.ring(n.r, n.s.radius, 2.0, c);
+        if !n.r.has(self.at) { return; }
+        let p = self.at;
+        for d in [pt(1.0, 0.0), pt(-1.0, 0.0), pt(0.0, 1.0), pt(0.0, -1.0)] { for (w, c) in [(5.0, crate::geom::rgb(0xffffff)), (2.0, c)] { b.line(p + d * 5.0, p + d * 17.0, w, c); } }
+    }
     fn rest(&self, b: &mut Brush<'_>) { while let Some((k, ink)) = { let l = self.late.borrow_mut().pop(); l } { self.node(k, ink, b); } }
 
     fn text(&self, n: &crate::layout::Node<M>, put: Put, strike: bool, q: Rect, ink: Color, b: &mut Brush<'_>) {

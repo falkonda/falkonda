@@ -18,13 +18,14 @@ pub use print::{print, shape};
 pub use see::{Reached, See, Shown, see};
 pub use sheet::sheet;
 
+use ecad_say::{Said, say, word};
 use kern_math::Vec3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Way { Print, Mill, Sheet, Mould }
 impl Way {
     pub const ALL: [Self; 4] = [Self::Print, Self::Mill, Self::Sheet, Self::Mould];
-    pub fn name(self) -> &'static str { match self { Self::Print => "3D printing", Self::Mill => "Milling", Self::Sheet => "Sheet metal", Self::Mould => "Injection moulding" } }
+    pub fn name(self) -> &'static str { match self { Self::Print => word!("3D printing"), Self::Mill => word!("Milling"), Self::Sheet => word!("Sheet metal"), Self::Mould => word!("Injection moulding") } }
 }
 
 /// How bad it is. `Bad` cannot be made like this, `Warn` can, but it costs more or may look poor.
@@ -55,14 +56,14 @@ pub enum Fix {
 pub struct Point {
     pub grade: Grade, pub about: About,
     /// What it is, and why that matters.
-    pub say: String, pub why: String,
+    pub say: Said, pub why: Said,
     pub faces: Vec<usize>, pub edges: Vec<usize>,
     /// Where to look.
     pub at: Option<Vec3>,
     pub fix: Option<Fix>,
 }
 impl Point {
-    fn new(grade: Grade, about: About, say: impl Into<String>, why: impl Into<String>) -> Self { Self { grade, about, say: say.into(), why: why.into(), faces: vec![], edges: vec![], at: None, fix: None } }
+    fn new(grade: Grade, about: About, say: Said, why: Said) -> Self { Self { grade, about, say, why, faces: vec![], edges: vec![], at: None, fix: None } }
     fn faces(mut self, l: Vec<usize>) -> Self { self.faces = l; self }
     fn edges(mut self, l: Vec<usize>) -> Self { self.edges = l; self }
     fn at(mut self, p: Vec3) -> Self { self.at = Some(p); self }
@@ -76,7 +77,7 @@ pub struct Verdict {
     /// Worst first.
     pub points: Vec<Point>,
     /// Numbers that were chosen or found, each with what it is.
-    pub facts: Vec<(&'static str, String)>,
+    pub facts: Vec<(Said, Said)>,
     /// The triangles of the look that a point is about, 0 where nothing is.
     pub heat: Vec<Heat>,
     /// The directions it is made from: tools come from there, or a mould opens along the first.
@@ -100,18 +101,17 @@ impl Verdict {
         self
     }
     /// One sentence for the whole.
-    pub fn sum(&self) -> String {
+    pub fn sum(&self) -> Said {
         let bad = self.points.iter().filter(|p| p.grade == Grade::Bad).count();
         let warn = self.points.iter().filter(|p| p.grade == Grade::Warn).count();
-        match (bad, warn) { (0, 0) => "Can be made as it is".into(), (0, 1) => "Can be made. 1 thing to look at".into(), (0, n) => format!("Can be made. {n} things to look at"), (1, _) => "Not like this. 1 thing stands in the way".into(), (n, _) => format!("Not like this. {n} things stand in the way") }
+        match (bad, warn) { (0, 0) => say!("Can be made as it is"), (0, n) => say!("Can be made. {n} thing to look at|Can be made. {n} things to look at"), (n, _) => say!("Not like this. {n} thing stands in the way|Not like this. {n} things stand in the way") }
     }
 }
 
 /// A length as people write it.
-pub fn mm(v: f64) -> String { let v = if v < 10.0 { (v * 100.0).round() / 100.0 } else { (v * 10.0).round() / 10.0 }; format!("{v} mm") }
-fn count(n: usize, one: &str, many: &str) -> String { if n == 1 { format!("1 {one}") } else { format!("{n} {many}") } }
-/// How a direction is called.
-pub fn side(d: Vec3) -> String {
-    for (a, up, down) in [(Vec3::Z, "above", "below"), (Vec3::X, "the right", "the left"), (Vec3::Y, "the back", "the front")] { let k = d.dot(a); if k > 0.9999 { return up.into(); } if k < -0.9999 { return down.into(); } }
-    "a slant".into()
+pub fn mm(v: f64) -> String { let v = if v < 10.0 { (v * 100.0).round() / 100.0 } else { (v * 10.0).round() / 10.0 }; ecad_say::plain!("{v} mm") }
+/// How a direction is called. None if it is slanted.
+fn side(d: Vec3) -> Option<Said> {
+    for (a, up, down) in [(Vec3::Z, say!("above", as "side"), say!("below", as "side")), (Vec3::X, say!("the right", as "side"), say!("the left", as "side")), (Vec3::Y, say!("the back", as "side"), say!("the front", as "side"))] { let k = d.dot(a); if k > 0.9999 { return Some(up); } if k < -0.9999 { return Some(down); } }
+    None
 }

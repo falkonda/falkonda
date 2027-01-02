@@ -53,9 +53,9 @@ fn bores_and_nuts() {
     assert_eq!(d.coils(), 1, "{}", d.told());
     let was = d.volume();
     // a plain bore gets the thread that goes with it
-    d.go("key H; click Own size; click On top").hit(15.0, 0.0, 10.0).go("key Enter; key Esc");
+    d.go("key H; click Own size; click Simple").hit(15.0, 0.0, 10.0).go("key Enter; key Esc");
     let d5 = d.app().work().unwrap().part.steps.last().unwrap().id;
-    d.s.f.app.edit(|p| p.set_text(&app_doc::At::Step(d5, app_doc::Key::new("d")), "5")).unwrap();
+    d.s.f.app.edit(|p| p.set_text(&app_doc::At::Step(d5, app_doc::Key::new("d")), "5").map_err(Into::into)).unwrap();
     d.go("wait 300");
     assert!((was - d.volume() - PI * 6.25 * 10.0).abs() < 1e-6, "{}", was - d.volume());
     let f = d.app().work().unwrap().built.as_ref().unwrap().bodies[0].faces.iter().find(|f| f.step == d5 && f.side == app_doc::Side::Bore).copied().unwrap();
@@ -64,7 +64,7 @@ fn bores_and_nuts() {
     assert_eq!((d.thread().size.as_str(), d.coils()), ("M6", 2), "{}", d.told());
     // another size does not go with this bore: the sentence says so, and how to make it fit
     d.go("click All sizes; click M8; wait 400");
-    assert!(d.says("An M8 thread needs a bore of ⌀6.8, and this one has ⌀5"), "{}", d.told());
+    assert!(d.says("M8 needs a bore of ⌀6.8, and this one has ⌀5"), "{}", d.told());
     d.go("click Make the bore ⌀6.8; wait 400; key Enter");
     assert_eq!(d.coils(), 2);
     assert!((was - d.volume() - PI * 3.4 * 3.4 * 10.0).abs() < 1e-6);

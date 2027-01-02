@@ -4,6 +4,7 @@
 //! motions as there are freedoms: things that slide or turn as a whole come first, then sizes. For what no such motion explains, one
 //! thing is picked, as much of the rest as possible is held still, and what is left goes the shortest way.
 
+use ecad_say::Said;
 use crate::bites::bites;
 use crate::clash::view;
 use crate::equations::{Form, NONE, System, Thing};
@@ -32,9 +33,9 @@ pub enum Motion {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Way {
     /// `The slot can slide up and down`
-    pub say: String,
+    pub say: Said,
     /// What else goes along, as a second sentence. It may be empty.
-    pub also: String,
+    pub also: Said,
     pub kind: Motion,
     /// Everything that moves.
     pub ents: Vec<EntityId>,

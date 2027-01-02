@@ -27,7 +27,7 @@ fn on(b: &Built, step: u32, side: impl Fn(Side) -> bool) -> On { On::Face(*b.bod
 fn top(b: &Built, step: u32) -> On { on(b, step, |s| matches!(s, Side::End(_))) }
 fn wall(b: &Built, step: u32) -> On { on(b, step, |s| matches!(s, Side::Wall(_))) }
 fn fault(b: &Built, id: u32) -> Fault { match &b.step(id).unwrap().is { Is::Fails(f) => f.clone(), o => panic!("{o:?}") } }
-fn remarks(b: &Built, id: u32) -> Vec<String> { b.step(id).unwrap().remarks.iter().map(|f| f.why.clone()).collect() }
+fn remarks(b: &Built, id: u32) -> Vec<String> { b.step(id).unwrap().remarks.iter().map(|f| f.why.english().to_string()).collect() }
 fn alter(p: &mut Part, id: u32, f: impl Fn(&mut Letters)) { if let Does::Letters(q) = &mut p.step_mut(id).unwrap().does { f(q) } }
 /// Gives the part a parameter, or the one it has another value.
 fn param(p: &mut Part, name: &str, v: &str) {
@@ -97,7 +97,7 @@ fn a_text_goes_with_the_part() {
     assert_eq!(fault(&build(&e, &p), id).why, "Type the words first");
     alter(&mut p, id, |l| { l.words = "ok".into(); l.h = 0.0.into(); });
     let f = fault(&build(&e, &p), id);
-    assert_eq!((f.why.as_str(), f.fixes[0].does.clone()), ("The letters have no depth yet", Mend::Set(At::Step(id, Key("h", 0)), 0.4)));
+    assert_eq!((f.why.english(), f.fixes[0].does.clone()), ("The letters have no depth yet", Mend::Set(At::Step(id, Key("h", 0)), 0.4)));
 }
 
 /// What a letter takes away from a round face of radius `r`: a little less than on a flat one, as it gets narrower inside.

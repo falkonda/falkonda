@@ -34,10 +34,11 @@ pub struct Body<'a> { pub cells: &'a Cells, pub law: Law, pub start: usize }
 
 /// How a place is held.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Grip { /** In all directions. */ All, /** It can slide along the surface. */ Slides, /** It can only slide along this direction, one long. */ Along(P) }
+pub enum Grip { /** In all directions. */ All, /** It can slide along the surface. */ Slides, /** It can only slide along this direction, one long. */ Along(P), /** Two bodies that do not touch here now, but may: that nothing pushes there is asked for, so that touching and not touching go into each other without a step. */ Free }
 
 /// A place where the field is given, or where two bodies are one.
-pub struct Bond { pub a: (u32, Spot), /** Body, element, place in the cell. */ pub b: Option<(u32, u32, P)>, pub grip: Grip, /** What it is held at. */ pub to: [f64; 3], /** How far down in the material: 1 unless the joint lets heat through badly, mm² K/W. */ pub gap: f64 }
+#[derive(Clone, Debug)]
+pub struct Bond { pub a: (u32, Spot), /** Body, element, place in the cell. */ pub b: Option<(u32, u32, P)>, pub grip: Grip, /** What it is held at; between two bodies, how far the first one is past the second. */ pub to: [f64; 3], /** How far down in the material: 1 unless the joint lets heat through badly, mm² K/W. */ pub gap: f64, /** How stiffly friction holds along the face, N/mm³. It is counted from `to`, too. */ pub drags: f64 }
 /// A place where the air takes heat away: W/(mm² K).
 pub struct Film { pub body: u32, pub spot: Spot, pub air: f64 }
 
@@ -61,21 +62,25 @@ pub struct System<'a, const C: usize> {
     /// Elements by body, whole ones and cut ones, in pieces that one core does at once.
     jobs: Vec<Job>,
     patches: Vec<Patch>,
+    strips: Vec<Strip>,
 }
+/// A place where two bodies meet without being one, as rows of numbers: what moves it, and what flows straight through it. How it is held can change
+/// from one try to the next without anything being worked out again.
+struct Strip { bond: u32, nodes: Vec<u32>, value: Vec<f64>, flow: Vec<P>, pull: f64 }
 /// Many places of one element, or of two that are bound, written down as one matrix.
 struct Patch { sides: Vec<(u32, u32)>, nodes: Vec<usize>, k: Vec<f64>, films: Vec<u32> }
 /// From how many places on that pays.
-const MANY: usize = 24;
+const MANY: usize = 12;
 struct Job { body: usize, what: What, list: Vec<u32>, lo: usize, hi: usize }
 #[derive(Clone, Copy, PartialEq)]
-enum What { Full, Cut, Seams, Bonds, Films, Patches }
+enum What { Full, Cut, Seams, Bonds, Films, Patches, Strips }
 
 /// The functions of an element that a place sees: node, value, slope per mm.
 type Sees = Vec<(usize, f64, P)>;
 
 impl<'a, const C: usize> System<'a, C> {
     pub fn new(bodies: Vec<(&'a Cells, Law)>, bonds: Vec<Bond>, films: Vec<Film>) -> System<'a, C> {
-        let mut s = System { bodies: vec![], bonds, films, nodes: 0, pinned: vec![], cut: Line::new(), full: Line::new(), jobs: vec![], patches: vec![] };
+        let mut s = System { bodies: vec![], bonds, films, nodes: 0, pinned: vec![], cut: Line::new(), full: Line::new(), jobs: vec![], patches: vec![], strips: vec![] };
         for (cells, law) in bodies { s.bodies.push(Body { cells, law, start: s.nodes }); s.nodes += cells.nodes; }
         for (b, body) in s.bodies.iter().enumerate() {
             let e = &body.cells.elems;
@@ -90,7 +95,24 @@ impl<'a, const C: usize> System<'a, C> {
             add(What::Seams, (0..body.cells.seams.len() as u32).collect(), 1024, &|i| { let s = body.cells.seams[i as usize]; vec![s.0, s.1] });
         }
         // those of one cell together
-        let mut order: Vec<u32> = (0..s.bonds.len() as u32).collect();
+        let (loose, mut order): (Vec<u32>, Vec<u32>) = (0..s.bonds.len() as u32).partition(|i| { let b = &s.bonds[*i as usize]; C == 3 && b.b.is_some() && matches!(b.grip, Grip::Slides | Grip::Free) });
+        let strips: Vec<Strip> = loose.par_iter().map(|i| {
+            let b = &s.bonds[*i as usize];
+            let (p, pn, wa, wb, _) = s.pull(b);
+            let n = b.a.1.normal;
+            let mut o = Strip { bond: *i, nodes: Vec::with_capacity(54), value: Vec::with_capacity(54), flow: Vec::with_capacity(54), pull: p + pn };
+            for (k, (sign, body, sees)) in s.sides(b, false).into_iter().enumerate() { let (law, w) = (s.bodies[body as usize].law, if k == 0 { wa } else { wb }); for (m, f, d) in sees {
+                o.nodes.push(m as u32);
+                o.value.push(sign * f);
+                o.flow.push(std::array::from_fn(|c| { let mut e = [[0.0; 3]; C]; if c < C { e[c] = d; } let t = Self::through(law, &e, n); w * (0..C).map(|i| t[i] * n[i]).sum::<f64>() }));
+            } }
+            o
+        }).collect();
+        for part in (0..strips.len() as u32).collect::<Vec<_>>().chunks(256) {
+            let all = || part.iter().flat_map(|p| strips[*p as usize].nodes.iter().map(|n| *n as usize));
+            s.jobs.push(Job { body: 0, what: What::Strips, list: part.to_vec(), lo: all().min().unwrap(), hi: all().max().unwrap() + 1 });
+        }
+        s.strips = strips;
         let whose = |i: &u32| { let b = &s.bonds[*i as usize]; (b.a.0, b.a.1.elem, b.b.map(|b| (b.0, b.1))) };
         order.sort_by_key(whose);
         let mut air: Vec<u32> = (0..s.films.len() as u32).collect();
@@ -148,6 +170,10 @@ impl<'a, const C: usize> System<'a, C> {
                 let o = area * pn * na;
                 for (k, (jb, tb, nb)) in k[r * n..(r + 1) * n].iter_mut().zip(&list) { let mut v = o * nb; for i in 0..C { v += l[i] * jb[i] + m[i] * tb[i]; } *k += v; }
             }
+            if b.drags > 0.0 {
+                let u: Vec<([f64; C], usize)> = self.sides(b, false).into_iter().flat_map(|(sign, _, sees)| sees.into_iter().map(move |(_, f, _)| sign * f)).flat_map(|f| (0..C).map(move |c| (std::array::from_fn(|i| f * (f64::from(u8::from(i == c)) - normal[i] * normal[c])), c))).collect();
+                for (r, (ja, _)) in u.iter().enumerate() { for (k, (jb, _)) in k[r * n..(r + 1) * n].iter_mut().zip(&u) { *k += area * b.drags * (0..C).map(|i| ja[i] * jb[i]).sum::<f64>(); } }
+            }
         }
         for i in films { let f = &self.films[*i as usize]; let v = shape::all(f.spot.at).0; for a in 0..27 { for b in 0..27 { for c in 0..C { k[(a * C + c) * n + b * C + c] += v[a] * v[b] * f.air * f.spot.area; } } } }
         Patch { sides, nodes, k, films: films.to_vec() }
@@ -195,6 +221,10 @@ impl<'a, const C: usize> System<'a, C> {
             }
         }
     }
+    /// How stiffly a bond between two bodies stops them from going into each other, N/mm³.
+    pub fn stops(&self, b: &Bond) -> f64 { let q = self.pull(b); q.0 + q.1 }
+    /// A little softer than a bond that holds in all directions: what sticks.
+    pub fn sticks(&self, b: &Bond) -> f64 { self.pull(b).0 * 0.1 }
     /// The part of a value that a grip holds.
     #[inline(always)]
     fn held(grip: Grip, n: P, v: [f64; C]) -> [f64; C] {
@@ -202,10 +232,13 @@ impl<'a, const C: usize> System<'a, C> {
         match grip {
             _ if C == 1 => v,
             Grip::All => v,
-            Grip::Slides => { let l = along(n); std::array::from_fn(|c| l * n[c]) }
+            Grip::Slides | Grip::Free => { let l = along(n); std::array::from_fn(|c| l * n[c]) }
             Grip::Along(d) => { let l = along(d); std::array::from_fn(|c| v[c] - l * d[c]) }
         }
     }
+    /// What friction gives for a way along the face.
+    #[inline(always)]
+    fn across(k: f64, n: P, v: [f64; C]) -> [f64; C] { if k == 0.0 || C == 1 { return [0.0; C]; } let l: f64 = (0..C).map(|c| v[c] * n[c]).sum(); std::array::from_fn(|c| k * (v[c] - l * n[c])) }
     /// The direction out of the surface as far as a grip holds it.
     fn out(grip: Grip, n: P) -> [f64; C] { if C == 1 { [0.0; C] } else { Self::held(grip, n, std::array::from_fn(|c| n[c])) } }
     fn through(law: Law, g: &[P; C], n: P) -> [f64; C] { law.flow(g).map(|s| dot(s, n)) }
@@ -221,19 +254,19 @@ impl<'a, const C: usize> System<'a, C> {
     /// What the bonds need so that the field takes the value they name: goes into the right side.
     pub fn given(&self, out: &mut [[f64; C]]) {
         for b in &self.bonds {
-            if b.to == [0.0; 3] { continue; }
-            let (p, pn, wa, _, _) = self.pull(b);
+            if b.to == [0.0; 3] || b.grip == Grip::Free { continue; }
+            let (p, pn, wa, wb, _) = self.pull(b);
             let s = &b.a.1;
             let g = Self::held(b.grip, s.normal, std::array::from_fn(|c| b.to[c]));
             let o = Self::out(b.grip, s.normal);
             let along: f64 = (0..C).map(|c| g[c] * o[c]).sum();
-            let law = self.bodies[b.a.0 as usize].law;
-            for (n, f, d) in self.sees(b.a.0, s.elem, s.at) { for c in 0..C {
+            let k = Self::across(b.drags, s.normal, std::array::from_fn(|c| b.to[c]));
+            for (i, (sign, body, sees)) in self.sides(b, false).into_iter().enumerate() { let (law, w) = (self.bodies[body as usize].law, if i == 0 { wa } else { wb }); for (n, f, d) in sees { for c in 0..C {
                 let mut e = [[0.0; 3]; C];
                 e[c] = d;
                 let t = Self::through(law, &e, s.normal);
-                out[n][c] += s.area * (f * (p * g[c] + pn * along * o[c]) - wa * (0..C).map(|k| t[k] * g[k]).sum::<f64>());
-            } }
+                out[n][c] += s.area * (sign * f * (p * g[c] + pn * along * o[c] + k[c]) - w * (0..C).map(|k| t[k] * g[k]).sum::<f64>());
+            } } }
         }
     }
     /// What warmth changes at the bonds: `press` is the stress that warmth would make in a body that cannot grow.
@@ -257,6 +290,24 @@ impl<'a, const C: usize> System<'a, C> {
         let o = Self::out(b.grip, s.normal);
         let along: f64 = (0..C).map(|c| off[c] * o[c]).sum();
         std::array::from_fn(|c| p * off[c] + pn * along * o[c] - wa * (t[c] - press * o[c]))
+    }
+
+    /// What the first side of a bond between two bodies gives to the second, N/mm², if the bond held as `grip` says, and how far the first one is past the second.
+    pub fn carried(&self, x: &[[f64; C]], b: &Bond, grip: Grip) -> ([f64; C], [f64; C]) {
+        let (p, pn, wa, wb, _) = self.pull(b);
+        let n = b.a.1.normal;
+        let (mut jump, mut flow) = ([0.0; C], [0.0; C]);
+        for (i, (sign, body, sees)) in self.sides(b, false).into_iter().enumerate() {
+            let mut g = [[0.0; 3]; C];
+            for (m, f, d) in sees { for c in 0..C { jump[c] += sign * f * x[m][c]; for k in 0..3 { g[c][k] += d[k] * x[m][c]; } } }
+            let t = Self::through(self.bodies[body as usize].law, &g, n);
+            for c in 0..C { flow[c] += if i == 0 { wa } else { wb } * t[c]; }
+        }
+        let off = Self::held(grip, n, std::array::from_fn(|c| jump[c] - b.to[c]));
+        let o = Self::out(grip, n);
+        let along: f64 = (0..C).map(|c| off[c] * o[c]).sum();
+        let flow = Self::held(grip, n, flow);
+        (std::array::from_fn(|c| p * off[c] + pn * along * o[c] - flow[c]), jump)
     }
 
     /// Elements of a job, four at a time.
@@ -300,6 +351,7 @@ impl<'a, const C: usize> System<'a, C> {
     fn seam_size(&self, body: &Body, axis: u8) -> f64 { GHOST * body.law.size() * body.cells.cell_volume() / body.cells.h[axis as usize].powi(2) }
 
     fn job(&self, job: &Job, x: &[[f64; C]]) -> Vec<[f64; C]> {
+
         let mut out = vec![[0.0; C]; job.hi - job.lo];
         match job.what {
             What::Full => self.cells_of(job, &self.full, x, &mut out),
@@ -336,12 +388,14 @@ impl<'a, const C: usize> System<'a, C> {
                     let t = Self::through(self.bodies[*body as usize].law, &g, n);
                     for c in 0..C { flow[c] += if s == 0 { wa } else { wb } * t[c]; }
                 }
+                let side = Self::across(b.drags, n, jump);
                 let (jump, flow) = (Self::held(b.grip, n, jump), Self::held(b.grip, n, flow));
                 let o = Self::out(b.grip, n);
                 let along: f64 = (0..C).map(|c| jump[c] * o[c]).sum();
                 let area = b.a.1.area;
-                let force: [f64; C] = std::array::from_fn(|c| area * (p * jump[c] + pn * along * o[c] - flow[c]));
+                let force: [f64; C] = std::array::from_fn(|c| area * (p * jump[c] + pn * along * o[c] - flow[c] + side[c]));
                 let back: [f64; C] = std::array::from_fn(|c| -area * (jump[c] + soft * flow[c]));
+                let (force, back) = if b.grip == Grip::Free { ([0.0; C], flow.map(|v| -area * v / (p + pn))) } else { (force, back) };
                 for (s, (sign, body, sees)) in sides.iter().enumerate() {
                     let w = if s == 0 { wa } else { wb };
                     let law = self.bodies[*body as usize].law;
@@ -356,7 +410,22 @@ impl<'a, const C: usize> System<'a, C> {
                 let p = &self.patches[*i as usize];
                 let n = p.nodes.len() * C;
                 let v: Vec<f64> = p.nodes.iter().flat_map(|n| x[*n]).collect();
-                for (r, node) in p.nodes.iter().enumerate() { for c in 0..C { out[node - job.lo][c] += p.k[(r * C + c) * n..(r * C + c + 1) * n].iter().zip(&v).map(|(a, b)| a * b).sum::<f64>(); } }
+                // the same both ways round, so it goes by columns: those can be added many at a time
+                let mut o = vec![0.0; n];
+                for (k, v) in p.k.chunks_exact(4 * n).zip(v.chunks_exact(4)) { let (a, k) = k.split_at(n); let (b, k) = k.split_at(n); let (c, d) = k.split_at(n); for ((((o, a), b), c), d) in o.iter_mut().zip(a).zip(b).zip(c).zip(d) { *o += a * v[0] + b * v[1] + c * v[2] + d * v[3]; } }
+                for r in n / 4 * 4..n { for (o, k) in o.iter_mut().zip(&p.k[r * n..(r + 1) * n]) { *o += k * v[r]; } }
+                for (o, node) in o.chunks_exact(C).zip(&p.nodes) { for c in 0..C { out[node - job.lo][c] += o[c]; } }
+            },
+
+            What::Strips => for i in &job.list {
+                let s = &self.strips[*i as usize];
+                let b = &self.bonds[s.bond as usize];
+                let (n, area) = (b.a.1.normal, b.a.1.area);
+                let (mut jump, mut flow) = ([0.0; C], 0.0);
+                for ((m, f), t) in s.nodes.iter().zip(&s.value).zip(&s.flow) { let v = &x[*m as usize]; for c in 0..C { jump[c] += f * v[c]; flow += t[c] * v[c]; } }
+                let open: f64 = (0..C).map(|c| jump[c] * n[c]).sum();
+                let (force, back) = if b.grip == Grip::Free { ([0.0; C], -area * flow / s.pull) } else { let side = Self::across(b.drags, n, jump); (std::array::from_fn(|c| area * ((s.pull * open - flow) * n[c] + side[c])), -area * open) };
+                for ((m, f), t) in s.nodes.iter().zip(&s.value).zip(&s.flow) { let o = &mut out[*m as usize - job.lo]; for c in 0..C { o[c] += f * force[c] + back * t[c]; } }
             },
             What::Films => for i in &job.list {
                 let f = &self.films[*i as usize];
@@ -411,6 +480,14 @@ impl<'a, const C: usize> System<'a, C> {
                     }
                 }
                 What::Bonds => for i in &j.list { self.bond_blocks(&self.bonds[*i as usize], false, true, &mut |a, b, m| if a == b { add(&mut o[a - j.lo], m) }); },
+                What::Strips => for i in &j.list {
+                    let s = &self.strips[*i as usize];
+                    let b = &self.bonds[s.bond as usize];
+                    let (n, area) = (b.a.1.normal, b.a.1.area);
+                    for ((m, f), t) in s.nodes.iter().zip(&s.value).zip(&s.flow) { let o = &mut o[*m as usize - j.lo]; for a in 0..C { for c in 0..C {
+                        o[a][c] += area * if b.grip == Grip::Free { -t[a] * t[c] / s.pull } else { s.pull * f * f * n[a] * n[c] - t[a] * f * n[c] - f * n[a] * t[c] + b.drags * f * f * (f64::from(u8::from(a == c)) - n[a] * n[c]) };
+                    } } }
+                },
                 What::Patches => for i in &j.list { let p = &self.patches[*i as usize]; let n = p.nodes.len() * C; for (r, node) in p.nodes.iter().enumerate() { for a in 0..C { for b in 0..C { o[node - j.lo][a][b] += p.k[(r * C + a) * n + r * C + b]; } } } },
                 What::Films => for i in &j.list { let f = &self.films[*i as usize]; for (n, a, _) in self.sees(f.body, f.spot.elem, f.spot.at) { for c in 0..C { o[n - j.lo][c][c] += a * a * f.air * f.spot.area; } } },
             }
@@ -427,19 +504,20 @@ impl<'a, const C: usize> System<'a, C> {
         let area = b.a.1.area;
         let way = Self::out(b.grip, n);
         // for every node and direction: how it opens the bond, and what flows
-        let mut list: Vec<(usize, B<C, C>, B<C, C>)> = vec![];
+        let mut list: Vec<(usize, B<C, C>, B<C, C>, f64)> = vec![];
         for (s, (sign, body, sees)) in self.sides(b, straight).into_iter().enumerate() { let law = self.bodies[body as usize].law; for (m, f, d) in sees {
             let (mut j, mut t) = ([[0.0; C]; C], [[0.0; C]; C]);
             for c in 0..C { let (mut u, mut e) = ([0.0; C], [[0.0; 3]; C]); u[c] = sign * f; e[c] = d; j[c] = Self::held(b.grip, n, u); t[c] = Self::held(b.grip, n, Self::through(law, &e, n)).map(|v| v * if s == 0 { wa } else { wb }); }
-            list.push((m, j, t));
+            list.push((m, j, t, sign * f));
         } }
-        for (m, ja, ta) in &list { for (o, jb, tb) in &list {
+        for (m, ja, ta, fa) in &list { for (o, jb, tb, fb) in &list {
             if only_same && m != o { continue; }
+            if b.grip == Grip::Free { let q = -area / (p + pn); let mut k = [[0.0; C]; C]; for a in 0..C { for c in 0..C { k[a][c] = q * (0..C).map(|i| ta[a][i] * tb[c][i]).sum::<f64>(); } } put(*m, *o, &k); continue; }
             let mut k = [[0.0; C]; C];
             for a in 0..C { for c in 0..C {
                 let (mut v, mut na, mut nb) = (0.0, 0.0, 0.0);
                 for i in 0..C { v += p * ja[a][i] * jb[c][i] - ta[a][i] * jb[c][i] - ja[a][i] * tb[c][i] - soft * ta[a][i] * tb[c][i]; na += ja[a][i] * way[i]; nb += jb[c][i] * way[i]; }
-                k[a][c] = area * (v + pn * na * nb);
+                k[a][c] = area * (v + pn * na * nb + if b.drags > 0.0 { b.drags * fa * fb * (f64::from(u8::from(a == c)) - n[a] * n[c]) } else { 0.0 });
             } }
             put(*m, *o, &k);
         } }
@@ -517,7 +595,7 @@ impl<'a, const C: usize> System<'a, C> {
             } }
             debug_assert!(many % 27 == 0);
         }
-        for b in self.listed(What::Bonds).map(|i| &self.bonds[i]) { self.bond_blocks(b, true, false, &mut |x, y, m| add(&mut val[spot(id[x] as usize, id[y])], m)); }
+        for b in self.listed(What::Bonds).chain(self.listed(What::Strips).map(|i| self.strips[i].bond as usize)).map(|i| &self.bonds[i]) { self.bond_blocks(b, true, false, &mut |x, y, m| add(&mut val[spot(id[x] as usize, id[y])], m)); }
         for f in self.listed(What::Films).map(|i| &self.films[i]) { let s = self.sees_straight(f.body, f.spot.elem, f.spot.at); for a in &s { for b in &s { let m = &mut val[spot(id[a.0] as usize, id[b.0])]; for c in 0..C { m[c][c] += a.1 * b.1 * f.air * f.spot.area; } } } }
         m.val = val;
         (id, m)
@@ -574,6 +652,90 @@ impl<const C: usize> System<'_, C> {
         });
     }
 }
+/// The stress in a body as the points of its elements see it, for what a load does to its stiffness.
+pub struct Squeeze(Vec<Vec<[Four; 6]>>);
+impl System<'_, 3> {
+    /// Forces for being sped up: `dense` is t/mm³ for each body.
+    pub fn mass(&self, dense: &[f64], x: &[[f64; 3]], out: &mut [[f64; 3]]) {
+        self.gathered(out, |j| {
+            let body = &self.bodies[j.body];
+            if dense[j.body] <= 0.0 { return None; }
+            match j.what { What::Full => Some(self.heavy(j, &self.full, dense[j.body], body, x)), What::Cut => Some(self.heavy(j, &self.cut, dense[j.body], body, x)), _ => None }
+        });
+    }
+    fn heavy<const N: usize>(&self, job: &Job, line: &Line<N>, dense: f64, body: &Body, x: &[[f64; 3]]) -> Vec<[f64; 3]> {
+        let mut out = vec![[0.0; 3]; job.hi - job.lo];
+        let cells = body.cells;
+        let m = cells.cell_volume() * dense;
+        let points = N * N * N;
+        let whole: Vec<f64> = (0..points).map(|q| line.weight[q % N] * line.weight[q / N % N] * line.weight[q / N / N] * m).collect();
+        let mut one = vec![Four::default(); points];
+        for four in job.list.chunks(4) {
+            let w: Vec<Four> = (0..points).map(|q| if job.what == What::Full { Four([whole[q]; 4]) } else { Four(std::array::from_fn(|l| four.get(l).map_or(0.0, |e| cells.weights[cells.elems[*e as usize].cut.unwrap() as usize][q] * m))) }).collect();
+            for c in 0..3 {
+                let mut u = [Four::default(); 27];
+                for (l, e) in four.iter().enumerate() { let e = &cells.elems[*e as usize]; for i in 0..27 { u[i].0[l] = x[body.start + e.node[i] as usize][c]; } }
+                shape::values(line, &u, &mut one);
+                for q in 0..points { one[q] = one[q] * w[q]; }
+                let f = shape::spread(line, &one);
+                for (l, e) in four.iter().enumerate() { let e = &cells.elems[*e as usize]; for i in 0..27 { out[body.start + e.node[i] as usize - job.lo][c] += f[i].0[l]; } }
+            }
+        }
+        out
+    }
+    /// Writes down the stress at all points: `stress` gets body, element and place in it, and gives xx, yy, zz, xy, yz, xz.
+    pub fn squeeze(&self, stress: &(dyn Fn(usize, u32, P) -> [f64; 6] + Sync)) -> Squeeze {
+        Squeeze(self.jobs.par_iter().map(|j| {
+            let n = match j.what { What::Full => FULL, What::Cut => CUT, _ => return vec![] };
+            let at = |i: usize| if n == FULL { self.full.at[i] } else { self.cut.at[i] };
+            j.list.chunks(4).flat_map(|four| (0..n * n * n).map(|q| {
+                let mut s = [Four::default(); 6];
+                for (l, e) in four.iter().enumerate() { let t = stress(j.body, *e, [at(q % n), at(q / n % n), at(q / n / n)]); for c in 0..6 { s[c].0[l] = t[c]; } }
+                s
+            }).collect::<Vec<_>>()).collect()
+        }).collect())
+    }
+    /// Forces that come from a stress turning with the material: what makes a pulled string stiff and a pressed ruler soft.
+    pub fn turned(&self, s: &Squeeze, x: &[[f64; 3]], out: &mut [[f64; 3]]) {
+        let all: Vec<Option<Vec<[f64; 3]>>> = self.jobs.par_iter().zip(&s.0).map(|(j, s)| match j.what { What::Full => Some(self.tight(j, &self.full, s, x)), What::Cut => Some(self.tight(j, &self.cut, s, x)), _ => None }).collect();
+        self.joined(out, &all);
+    }
+    fn tight<const N: usize>(&self, job: &Job, line: &Line<N>, stress: &[[Four; 6]], x: &[[f64; 3]]) -> Vec<[f64; 3]> {
+        let mut out = vec![[0.0; 3]; job.hi - job.lo];
+        let body = &self.bodies[job.body];
+        let cells = body.cells;
+        let (h, m, points) = (cells.h, cells.cell_volume(), N * N * N);
+        let whole: Vec<f64> = (0..points).map(|q| line.weight[q % N] * line.weight[q / N % N] * line.weight[q / N / N] * m).collect();
+        let mut one = vec![[Four::default(); 3]; points];
+        for (n, four) in job.list.chunks(4).enumerate() {
+            let stress = &stress[n * points..(n + 1) * points];
+            let w: Vec<Four> = (0..points).map(|q| if job.what == What::Full { Four([whole[q]; 4]) } else { Four(std::array::from_fn(|l| four.get(l).map_or(0.0, |e| cells.weights[cells.elems[*e as usize].cut.unwrap() as usize][q] * m))) }).collect();
+            for c in 0..3 {
+                let mut u = [Four::default(); 27];
+                for (l, e) in four.iter().enumerate() { let e = &cells.elems[*e as usize]; for i in 0..27 { u[i].0[l] = x[body.start + e.node[i] as usize][c]; } }
+                shape::slopes(line, &u, &mut one);
+                for q in 0..points {
+                    let (g, s, w) = ([one[q][0] * (1.0 / h[0]), one[q][1] * (1.0 / h[1]), one[q][2] * (1.0 / h[2])], &stress[q], w[q]);
+                    one[q] = [(s[0] * g[0] + s[3] * g[1] + s[5] * g[2]) * w * (1.0 / h[0]), (s[3] * g[0] + s[1] * g[1] + s[4] * g[2]) * w * (1.0 / h[1]), (s[5] * g[0] + s[4] * g[1] + s[2] * g[2]) * w * (1.0 / h[2])];
+                }
+                let mut f = [Four::default(); 27];
+                shape::gather(line, &one, &mut f);
+                for (l, e) in four.iter().enumerate() { let e = &cells.elems[*e as usize]; for i in 0..27 { out[body.start + e.node[i] as usize - job.lo][c] += f[i].0[l]; } }
+            }
+        }
+        out
+    }
+    fn gathered(&self, out: &mut [[f64; 3]], f: impl Fn(&Job) -> Option<Vec<[f64; 3]>> + Sync + Send) { let all: Vec<_> = self.jobs.par_iter().map(f).collect(); self.joined(out, &all); }
+    fn joined(&self, out: &mut [[f64; 3]], parts: &[Option<Vec<[f64; 3]>>]) {
+        const BIT: usize = 16384;
+        out.par_chunks_mut(BIT).enumerate().for_each(|(b, out)| {
+            out.fill([0.0; 3]);
+            let (lo, hi) = (b * BIT, b * BIT + out.len());
+            for (j, p) in self.jobs.iter().zip(parts) { let Some(p) = p else { continue }; let (a, z) = (j.lo.max(lo), j.hi.min(hi)); if a < z { for (o, v) in out[a - lo..z - lo].iter_mut().zip(&p[a - j.lo..z - j.lo]) { for c in 0..3 { o[c] += v[c]; } } } }
+        });
+        for (n, p) in self.pinned.iter().enumerate() { if *p { out[n] = [0.0; 3]; } }
+    }
+}
 impl<const C: usize> Turns<C> for System<'_, C> {
     fn turn(&self, x: &[[f64; C]], out: &mut [[f64; C]]) {
         if self.pinned.is_empty() { return self.whole(x, out); }
@@ -585,9 +747,11 @@ impl<const C: usize> Turns<C> for System<'_, C> {
 
 pub struct Ready<const C: usize, const K: usize> { smooth: Smooth<C>, up: Matrix<C, C>, down: Matrix<C, C>, ladder: Ladder<C, K> }
 impl<const C: usize, const K: usize> Ready<C, K> {
-    pub fn solve(&self, s: &System<C>, b: &[[f64; C]], x: &mut [[f64; C]], hear: &mut dyn FnMut(f64) -> bool) -> Option<usize> {
-        blocks::solve(s, |r| blocks::cycle(s, &self.smooth, 3, &self.down, &self.up, r, |c| self.ladder.solve(c)), b, x, 1e-8, 400, hear)
+    pub fn solve(&self, s: &System<C>, b: &[[f64; C]], x: &mut [[f64; C]], close: f64, most: usize, hear: &mut dyn FnMut(f64) -> bool) -> Option<usize> {
+        blocks::solve(s, |r| blocks::cycle(s, &self.smooth, 3, &self.down, &self.up, r, |c| self.ladder.solve(c)), b, x, close, most, hear)
     }
+    /// About what the movement is for these forces, in one go.
+    pub fn guess(&self, s: &System<C>, b: &[[f64; C]]) -> Vec<[f64; C]> { blocks::cycle(s, &self.smooth, 3, &self.down, &self.up, b, |c| self.ladder.solve(c)) }
     pub fn sizes(&self) -> Vec<usize> { self.ladder.sizes() }
 }
 /// The six ways in which a stiff body moves.
@@ -605,8 +769,8 @@ mod tests {
         let s = made::moved(made::block([0.0; 3], [7.0, 3.0, 2.0]), turned);
         let o = made::moved(made::block([7.0, 0.0, 0.0], [10.0, 3.0, 2.0]), turned);
         let (c, d) = (Cells::new(&s, 1.3), Cells::new(&o, 0.9));
-        let mut bonds: Vec<Bond> = c.spots(&s, &[0]).into_iter().map(|s| Bond { a: (0, s), b: None, grip: Grip::Slides, to: [0.0; 3], gap: 0.0 }).collect();
-        for s in c.spots(&s, &[1]) { let (e, at) = d.find(s.place, s.normal.map(|v| -v)); bonds.push(Bond { a: (0, s), b: Some((1, e, at)), grip: Grip::All, to: [0.0; 3], gap: 1e-6 }); }
+        let mut bonds: Vec<Bond> = c.spots(&s, &[0]).into_iter().map(|s| Bond { a: (0, s), b: None, grip: Grip::Slides, to: [0.0; 3], gap: 0.0, drags: 0.0 }).collect();
+        for s in c.spots(&s, &[1]) { let (e, at) = d.find(s.place, s.normal.map(|v| -v)); bonds.push(Bond { a: (0, s), b: Some((1, e, at)), grip: Grip::All, to: [0.0; 3], gap: 1e-6, drags: 0.0 }); }
         let films = c.spots(&s, &[3]).into_iter().map(|s| Film { body: 0, spot: s, air: 50.0 }).collect();
         let sys = System::<3>::new(vec![(&c, Law::elastic(1000.0, 0.3)), (&d, Law::elastic(3000.0, 0.2))], bonds, films);
         let r = sys.ready(rigid);

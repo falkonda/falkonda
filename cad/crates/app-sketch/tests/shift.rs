@@ -132,7 +132,7 @@ fn everything_can_be_moved() {
         let m = Shift { by: r.place(80.0), turn: [0.0, 90.0, 180.0, r.between(-180.0, 180.0)][round % 4], size: if r.next() < 0.5 { 1.0 } else { r.between(0.2, 3.0) }, about: r.place(50.0) };
         let copy = r.next() < 0.5;
         let before: Vec<_> = ids.iter().map(|&e| s.piece(e)).collect();
-        let out = s.shift(&ids, &m, copy).unwrap_or_else(|e| panic!("{m:?} {copy}: {}", e.why));
+        let out = s.shift(&ids, &m, copy).unwrap_or_else(|e| panic!("{m:?} {copy}: {}", e.why.english()));
         whole(&mut s);
         assert!(s.state().clash.is_none());
         for (g, &e) in before.iter().zip(&out.ents) {

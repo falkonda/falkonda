@@ -16,7 +16,7 @@ const PLATE: &str = "0\nLWPOLYLINE\n8\nCUT\n90\n8\n70\n1\n10\n5\n20\n0\n10\n95\n
 fn a_plate_from_a_dxf_file_is_exact() {
     let d = dxf("9\n$INSUNITS\n70\n4\n", PLATE);
     assert_eq!(d.unit, Some(1.0));
-    assert_eq!(d.layers.iter().map(|l| (l.name.as_str(), l.count)).collect::<Vec<_>>(), [("CUT", 8), ("HOLES", 1), ("MID", 1)]);
+    assert_eq!(d.layers.iter().map(|l| (l.name.english(), l.count)).collect::<Vec<_>>(), [("CUT", 8), ("HOLES", 1), ("MID", 1)]);
     let (s, p) = sketch(&d, &way(&d));
     assert_eq!((p.doubles, p.tiny, p.lost), (0, 0, 0));
     assert!(p.rules >= 12, "{p:?}");
@@ -91,7 +91,7 @@ fn svg_with_sizes_groups_and_turns() {
         <g inkscape:groupmode="layer" inkscape:label="Outline"><rect class="cut" x="0" y="0" width="200" height="100" rx="20"/></g>
         <g inkscape:groupmode="layer" inkscape:label="Holes" transform="translate(50 50)"><circle r="10"/><circle cx="100" r="10" class="no"/><g transform="rotate(90) scale(2 1)"><rect x="-2" y="-60" width="4" height="8"/></g></g>
     </svg>"#);
-    assert_eq!(d.layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Outline", "Holes"]);
+    assert_eq!(d.layers.iter().map(|l| l.name.english()).collect::<Vec<_>>(), ["Outline", "Holes"]);
     let (s, p) = sketch(&d, &way(&d));
     assert_eq!((p.lost, p.doubles), (0, 0));
     let a = areas(&s);
@@ -126,7 +126,7 @@ fn circles_of_bezier_curves_become_circles() {
 fn what_can_not_be_read_says_so() {
     for (k, t) in [(Kind::Dxf, "hello"), (Kind::Dxf, ""), (Kind::Svg, "<html/>"), (Kind::Svg, "<svg"), (Kind::Dxf, "0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n"), (Kind::Svg, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>")] {
         let e = read(k, t.as_bytes()).unwrap_err();
-        assert!(e.len() > 10 && !e.contains("unwrap"), "{e}");
+        assert!(e.english().len() > 10 && !e.contains("unwrap"), "{e:?}");
     }
 }
 
@@ -308,4 +308,46 @@ fn a_frame_from_an_svg_file_keeps_the_edge_of_its_paper() {
     assert_eq!(d.words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>(), ["{title}", "One", "Two"]);
     near(d.words[1].turn, PI / 2.0, 1e-9);
     assert!(d.words[2].at.dist(Point2::new(11.0, -100.0)) < 1e-6, "{:?}", d.words[2].at);
+}
+
+/// Drawings with wild numbers and words in them: read and put into a sketch, or refused, and always soon. `cargo test` tries a few, `WILD=50000` more.
+#[test]
+fn drawings_with_wild_numbers() {
+    let blocks = format!("0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nCUT\n70\n0\n62\n7\n6\nCONTINUOUS\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n2\nA\n10\n0\n20\n0\n{PLATE}0\nENDBLK\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n{PLATE}0\nINSERT\n2\nA\n10\n5\n20\n6\n41\n2\n42\n1\n50\n30\n70\n3\n71\n2\n44\n200\n45\n90\n0\nELLIPSE\n10\n0\n20\n0\n11\n30\n21\n0\n40\n0.5\n41\n0\n42\n3\n0\nARC\n10\n1\n20\n2\n40\n9\n50\n10\n51\n200\n0\nSPLINE\n70\n8\n71\n3\n72\n8\n73\n4\n40\n0\n40\n0\n40\n0\n40\n0\n40\n1\n40\n1\n40\n1\n40\n1\n10\n0\n20\n0\n10\n5\n20\n9\n10\n9\n20\n9\n10\n15\n20\n0\n0\nTEXT\n10\n3\n20\n4\n40\n5\n1\nHello\n0\nENDSEC\n0\nEOF\n");
+    let page = "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"100mm\" height=\"50mm\" viewBox=\"0 0 200 100\"><style>.a{fill:none;stroke:#000;stroke-width:2}</style><defs><g id=\"g\"><rect x=\"1\" y=\"2\" width=\"30\" height=\"20\" rx=\"3\"/></g></defs><g transform=\"translate(10 5) rotate(30) scale(2,1.5)\"><use xlink:href=\"#g\" x=\"4\" y=\"5\"/><circle class=\"a\" cx=\"9\" cy=\"9\" r=\"4\"/></g><ellipse cx=\"50\" cy=\"40\" rx=\"20\" ry=\"10\" transform=\"matrix(1 .2 .3 1 5 6)\"/><path d=\"M10 10 L40 10 A 15 15 0 0 1 40 40 C 30 50 20 50 10 40 S 0 20 10 10 Z m5 5 h 9 v 9 q 3 4 5 6 t 7 8\"/><polygon points=\"1,2 30,4 20,30\"/><line x1=\"0\" y1=\"0\" x2=\"99\" y2=\"1\" stroke-dasharray=\"4 2\"/></svg>".to_string();
+    let good = [(Kind::Dxf, blocks), (Kind::Svg, page)];
+    let mut seed = 1u64;
+    let mut any = move |n: usize| { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); ((seed >> 33) % n.max(1) as u64) as usize };
+    let wild = ["0", "-1", "1e300", "-1e300", "1e-300", "NaN", "inf", "2147483647", "4294967296", "-2147483648", "99999999999999999999", "1000000", "0.000001", "", " ", "\n", "g", "A", "ß漢"];
+    for (k, t) in &good { assert!(!read(*k, t.as_bytes()).unwrap().lines.is_empty()); }
+    // a curve that goes to 1e300 ended the program; it is left out, and that is said
+    let d = svg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9mm\" height=\"9mm\"><path d=\"M0 0 C 3 5 2 5 1e300 4\"/><circle r=\"3\"/></svg>");
+    assert!(d.lines.len() == 1 && d.notes.iter().any(|n| n.english().contains("damaged curve")), "{:?}", d.notes);
+    for i in 0..std::env::var("WILD").ok().and_then(|n| n.parse().ok()).unwrap_or(600) {
+        let (k, t) = &good[i % 2];
+        let mut b = t.clone().into_bytes();
+        for _ in 0..=any(4) {
+            let n = b.len();
+            if n < 99 { break; }
+            let at = any(n - 1);
+            match any(8) {
+                0 => b.truncate(at),
+                1 => b[at] = any(256) as u8,
+                2 => { let to = (at + any(200)).min(n); let w = b[at..to].to_vec(); let to = any(n); b.splice(to..to, w); }
+                3 => { let to = (at + any(30)).min(n); b.drain(at..to); }
+                _ => { let word = |c: &u8| c.is_ascii_digit() || matches!(c, b'.' | b'-'); if let Some(a) = b[at..].iter().position(word).map(|a| a + at) { let e = b[a..].iter().position(|c| !word(c)).map_or(n, |e| e + a); b.splice(a..e, wild[any(wild.len())].bytes()); } }
+            }
+        }
+        let from = std::time::Instant::now();
+        let done = std::panic::catch_unwind(|| {
+            let Ok(d) = read(*k, &b) else { return };
+            assert!(d.lines.len() <= app_bring::MOST && d.lines.iter().all(|l| { let (a, b) = l.shape.bounds(); a.is_finite() && b.is_finite() }), "lines without measure");
+            let _ = app_bring::sheet(*k, &b);
+            let mut s = Sketch::default();
+            if d.lines.len() < 500 && d.put(&mut s, &way(&d)).is_ok() { let _ = s.regions(); }
+        });
+        let took = from.elapsed();
+        if let Some(to) = std::env::var_os("KEEP").filter(|_| done.is_err() || took.as_secs() > 5) { let _ = std::fs::write(std::path::Path::new(&to).join(format!("wild-{i}.{k:?}")), &b); eprintln!("number {i}: {took:?}"); continue; }
+        assert!(done.is_ok() && took.as_secs() < 30, "{k:?} number {i}: {took:?}");
+    }
 }

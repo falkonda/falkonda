@@ -15,7 +15,7 @@ The form stands. Now it gets its finish: round edges that feel good, thin walls 
 
 - **Smooth** makes light run over the edge without a break, as on a phone.
 - **Variable** gives it another size along the way.
-- It goes on along edges that run into each other smoothly. With **Go on along smooth edges** off, only the edges you clicked are taken. The
+- It goes on along edges that run into each other smoothly. With **Tangent chain** off, only the edges you clicked are taken. The
   same switch is on the card of the chamfer.
 
 **What works best:** the largest radius first, then the smaller ones. If it fails, try a smaller number, or round first and make holes afterwards.
@@ -121,4 +121,4 @@ Marks a part of a face so that it can be chosen by itself: to move it with **Off
 A line that ends inside the face goes on straight to the border or to the next line. From a sketch beside the part the lines go **Both ways**, or
 **One way** if only the near side should be divided.
 
-Next: [Repeat, mirror, split and move](copies.md).
+Next: [Repeat, mirror, split, move and bend](copies.md).

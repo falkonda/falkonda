@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 rayon = "1"
+app-bear = { path = "../app-bear" }
 app-build = { path = "../app-build" }
 app-board = { path = "../app-board" }
 app-cable = { path = "../app-cable" }
@@ -14,23 +15,36 @@ app-bring = { path = "../app-bring" }
 app-make = { path = "../app-make" }
 app-mesh = { path = "../app-mesh" }
 app-case = { path = "../app-case" }
+app-cog = { path = "../app-cog" }
+app-chain = { path = "../app-chain" }
+app-differ = { path = "../app-differ" }
 app-doc = { path = "../app-doc" }
+app-robot = { path = "../app-robot" }
 app-run = { path = "../app-run" }
 app-draw = { path = "../app-draw" }
 app-engine = { path = "../app-engine" }
+app-wood = { path = "../app-wood" }
+app-flat = { path = "../app-flat" }
 app-film = { path = "../app-film" }
 app-gear = { path = "../app-gear" }
 app-mill = { path = "../app-mill" }
 app-nest = { path = "../app-nest" }
+app-pad = { path = "../app-pad" }
+app-page = { path = "../app-page" }
 app-paper = { path = "../app-paper" }
 app-picture = { path = "../app-picture" }
+app-puck = { path = "../app-puck" }
 app-print = { path = "../app-print" }
 app-sketch = { path = "../app-sketch" }
 app-clip = { path = "../app-clip" }
 app-sound = { path = "../app-sound" }
 app-stage = { path = "../app-stage" }
 app-trial = { path = "../app-trial" }
+app-lighter = { path = "../app-lighter" }
 app-ui = { path = "../app-ui" }
+ecad-access = { workspace = true, features = ["window"] }
+ecad-say.workspace = true
+ecad-count.workspace = true
 ecad-tell.workspace = true
 kern-math.workspace = true
 kern-form.workspace = true

@@ -6,7 +6,7 @@ use crate::features::Features;
 use crate::known::Solid;
 use crate::needs::axes;
 use crate::refs::Ref;
-use crate::sheet::{Cutting, Paper, Pass, SCALES, Sheet, What};
+use crate::sheet::{Cutting, Paper, Pass, SCALES, Sheet, ViewId, What};
 use crate::solid::Sits;
 use crate::solids::{Lay, Solids};
 use crate::space::Look;
@@ -17,9 +17,9 @@ use kern_math::{Vec2, Vec3};
 
 /// What a proposal has to keep to. Everything that is left open is chosen.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Wish { pub paper: Option<Paper>, pub upright: Option<bool>, pub scale: Option<f64>, /** Third angle, as in America. */ pub third: bool, /** Without the picture of the whole part. */ pub flat: bool, /** In what sizes are written. With inches paper is that of America. */ pub unit: Unit, /** The frame and the title block of a company. */ pub template: Option<std::sync::Arc<crate::template::Template>> }
+pub struct Wish { pub paper: Option<Paper>, pub upright: Option<bool>, pub scale: Option<f64>, /** Third angle, as in America. */ pub third: bool, /** Without the picture of the whole part. */ pub flat: bool, /** In what sizes are written. With inches paper is that of America. */ pub unit: Unit, /** The frame and the title block of a company. */ pub template: Option<std::sync::Arc<crate::template::Template>>, /** What it wants to see on it. Fields it asks for take their room. */ pub rules: Option<std::sync::Arc<crate::rules::Rules>> }
 
-impl Wish { fn sheet(&self, paper: Paper, upright: bool) -> Sheet { let mut s = Sheet::new(paper, upright); s.use_unit(self.unit); s.template.clone_from(&self.template); s } }
+impl Wish { fn sheet(&self, paper: Paper, upright: bool) -> Sheet { let mut s = Sheet::new(paper, upright); s.use_unit(self.unit); s.template.clone_from(&self.template); s.rules.clone_from(&self.rules); s } }
 
 /// A parts list with more rows than this gets sheets of its own.
 const LISTED: usize = 16;
@@ -135,7 +135,56 @@ fn cutting(l: &[Inner], from: Vec2) -> Option<Cutting> {
         through.push(Pass { at: r0, until: None });
         last = Some((x, r, y));
     }
-    Some(Cutting { through, half: None })
+    Some(Cutting { through, ..Cutting::default() })
+}
+
+impl Wish {
+    /// The papers it may be, the smallest first: what is wanted, else those that the company uses.
+    fn papers(&self) -> Vec<Paper> {
+        if let Some(p) = self.paper { return vec![p]; }
+        let all = Paper::of(self.unit);
+        let own: Vec<Paper> = self.rules.as_ref().map_or(vec![], |r| all.iter().copied().filter(|p| r.papers.contains(p)).collect());
+        if own.is_empty() { all.to_vec() } else { own }
+    }
+}
+
+/// How far a part is the same all the way, and how long what is left gets on the paper: the direction, and the scale it can have then.
+struct Long { up: bool, scale: f64, size: f64 }
+/// A part so long and thin that nobody could read it whole. A piece of it is left out then.
+fn long_one(all: &Solids, l: &Look, start: f64) -> Option<Long> {
+    let size = extent(all, l);
+    let deep = extent(all, &l.beside(Vec2::new(1.0, 0.0))).x;
+    let up = size.y > size.x;
+    let (long, wide) = (size.x.max(size.y), size.x.min(size.y).max(deep.min(size.x.max(size.y))));
+    if long < 6.0 * wide || wide * start >= 12.0 { return None; }
+    let list: Vec<f64> = crate::views::plain_stretches(all, if up { l.up } else { l.right }).into_iter().map(|(a, b)| b - a).filter(|x| *x >= crate::views::MOST * long).collect();
+    // at every scale only what is longer than its gap needs is left out
+    let left = |k: f64| { let keep = crate::views::LEFT.max(crate::views::END * size.x.min(size.y) * k); let gap = 2.0 * keep + 4.0; let out: f64 = list.iter().filter(|x| **x * k > 4.0 * keep).map(|x| x * k - gap).sum(); long * k - out };
+    let scale = SCALES.into_iter().find(|k| wide * k <= 60.0 && left(*k) <= 190.0)?;
+    (scale >= 2.0 * start * (1.0 - 1e-9)).then(|| Long { up, scale, size: left(scale) / scale })
+}
+
+/// The cut through a round part whose holes do not lie in one line: from a hole to the middle, and on to another one, unfolded.
+fn around(s: &Solid, f: &Features, l: &Look, from: Vec2) -> Option<Cutting> {
+    let (o, d) = f.turned?;
+    let (c, side) = (l.at(o), from.perp());
+    let face = |w: usize| { let i = f.walls[w].faces[0] as usize; Ref::face(s.id, s.faces[i].id, s.faces[i].mid) };
+    // every hole with its direction from the middle, equal ones together
+    let holes: Vec<(usize, Vec2)> = (0..f.holes.len()).filter(|h| f.holes[*h].axis.cross(d).norm() < 1e-6).filter_map(|h| Some((h, (l.at(f.holes[h].o) - c).normalized().filter(|_| l.at(f.holes[h].o).dist(c) > 1e-4)?))).collect();
+    let mut groups: Vec<Vec<(usize, Vec2)>> = vec![];
+    for h in holes { match groups.iter_mut().find(|g| f.alike(g[0].0, h.0)) { Some(g) => g.push(h), None => groups.push(vec![h]) } }
+    let hit = |h: &(usize, Vec2)| h.1.dot(from).abs() < 1e-4;
+    let lost: Vec<&Vec<(usize, Vec2)>> = groups.iter().filter(|g| !g.iter().any(hit)).collect();
+    if lost.is_empty() || lost.len() > 2 { return None; }
+    let level = |h: &&(usize, Vec2)| h.1.dot(side).abs();
+    let a = lost[0].iter().max_by(|x, y| level(x).total_cmp(&level(y)))?;
+    // on the other side of the middle, and not back beside itself
+    let far = |h: &&(usize, Vec2)| h.1.dot(a.1) < -0.17;
+    let b = match lost.get(1) { Some(g) => Some(g.iter().filter(far).max_by(|x, y| level(x).total_cmp(&level(y)))?), None => groups.iter().flatten().filter(far).max_by(|x, y| level(x).total_cmp(&level(y))) };
+    let wall = |h: usize| face(f.core(&f.holes[h]).map_or(f.holes[h].steps[0].wall, |c| c.wall));
+    let middle = f.shafts.iter().filter(|k| k.axis.cross(d).norm() < 1e-6).flat_map(|k| &k.walls).chain(f.holes.iter().filter(|h| h.axis.cross(d).norm() < 1e-6 && l.at(h.o).dist(c) < 1e-4).flat_map(|h| h.steps.iter().map(|s| &s.wall))).find(|w| f.walls[**w].full()).map(|w| face(*w))?;
+    let end = match b { Some(b) => wall(b.0), None => Ref::place(o - (l.right * side.x + l.up * side.y) * (a.1.dot(side).signum() * 0.5 * s.bounds.size().norm())) };
+    Some(Cutting { way: vec![wall(a.0), middle, end], ..Cutting::default() })
 }
 
 /// Better a view in which up is up, and better one from above than one from below.
@@ -152,7 +201,7 @@ impl Sheet {
         let n = Self::rows(all).len();
         if n >= OPENED { out.extend(Self::propose_apart(all, wish)); }
         if all.len() > 1 && n > LISTED { out.extend(Self::propose_list(all, wish)); }
-        if !all.at(Lay::Flat).guess && all.at(Lay::Flat).creases.iter().any(|c| !c.at.is_empty()) { out.extend(Self::propose_flat(all, wish)); }
+        if !all.at(Lay::Flat).guess && (all.at(Lay::Flat).creases.iter().any(|c| !c.at.is_empty()) || !all.at(Lay::Flat).forms.is_empty()) { out.extend(Self::propose_flat(all, wish)); }
         let n = out.len() as u32;
         for (s, i) in out.iter_mut().zip(1..) { (s.title.page, s.title.pages) = (i, n); }
         out
@@ -187,7 +236,7 @@ impl Sheet {
         }
         let b = far.view(&iso, crate::solids::How { hidden: false, crumb: 0.0 }).bounds?;
         let listed = n <= LISTED;
-        let papers: Vec<Paper> = wish.paper.map_or(Paper::of(wish.unit).to_vec(), |p| vec![p]);
+        let papers: Vec<Paper> = wish.papers();
         let mut found = None;
         // as sheets are filed, and the other way round before a larger one is taken
         for (p, up) in papers.into_iter().flat_map(|p| wish.upright.map_or(vec![p.least(), !p.least()], |u| vec![u]).into_iter().map(move |u| (p, u))) {
@@ -216,7 +265,7 @@ impl Sheet {
     pub fn propose_flat(all: &Solids, wish: &Wish) -> Option<Sheet> {
         if !all.unfolds() { return None; }
         let b = all.at(Lay::Flat).view(&Look::ABOVE, crate::solids::How { hidden: false, crumb: 0.0 }).bounds?;
-        let papers: Vec<Paper> = wish.paper.map_or(Paper::of(wish.unit).to_vec(), |p| vec![p]);
+        let papers: Vec<Paper> = wish.papers();
         let mut found: Option<(usize, Sheet)> = None;
         for (p, up) in papers.into_iter().flat_map(|p| wish.upright.map_or(vec![p.least(), !p.least()], |u| vec![u]).into_iter().map(move |u| (p, u))) {
             let s = wish.sheet(p, up);
@@ -256,7 +305,7 @@ impl Sheet {
                     let more = round || !f.slots.is_empty() || f.holes.iter().any(|h| h.axis.cross(d).norm() > 1e-6) || s.faces.iter().any(|k| matches!(k.sits, Sits::Plane { n, .. } if n.cross(d).norm() > 1e-6));
                     let end = Look::new(d, if d.cross(Vec3::Z).norm() < 1e-6 { Vec3::Y } else { Vec3::Z }).unwrap_or(Look::ABOVE);
                     let from = v(if wish.third { -1.0 } else { 1.0 }, 0.0);
-                    if more { let cut = cutting(&inside(s, f, &end, from), from); (end, vec![Plan { what: cut, from }], axes) } else { (end.beside(v(-1.0, 0.0)), vec![], axes) }
+                    if more { let cut = around(s, f, &end, from).or_else(|| cutting(&inside(s, f, &end, from), from)); (end, vec![Plan { what: cut, from }], axes) } else { (end.beside(v(-1.0, 0.0)), vec![], axes) }
                 }
                 None => {
                     let main = main_look(s, f, axes);
@@ -264,7 +313,8 @@ impl Sheet {
                     let mut sides: Vec<(Vec2, f64)> = vec![];
                     let mut need = |d: Vec3, w: f64, both: bool| {
                         let p = v(d.dot(main.right), d.dot(main.up));
-                        if p.norm() < 0.999 { return; }
+                        // what is slanted gets a view of its own
+                        if p.norm() < 0.999 || p.x.abs().min(p.y.abs()) > 1e-6 { return; }
                         let mut q = if p.x.abs() > 0.5 { v(p.x.signum(), 0.0) } else { v(0.0, p.y.signum()) };
                         // what looks the same from both ends is shown where it stands upright, and at the right side of the sheet
                         if both { q = if q.x != 0.0 { v(if wish.third { 1.0 } else { -1.0 }, 0.0) } else if nice(&main, -q, axes[2]) > nice(&main, q, axes[2]) + 1e-6 { -q } else { q }; }
@@ -303,18 +353,24 @@ impl Sheet {
         let many = all.len() > 1;
         let iso = turned_to(space, &Look::iso());
         let looks: Vec<Look> = plans.iter().map(|p| main.beside(p.from)).collect();
-        let sizes: Vec<Vec2> = std::iter::once(&main).chain(&looks).map(|l| extent(all, l)).collect();
+        let mut sizes: Vec<Vec2> = std::iter::once(&main).chain(&looks).map(|l| extent(all, l)).collect();
         let sides: Vec<Vec2> = plans.iter().map(|p| if wish.third { p.from } else { -p.from }).collect();
 
         // the largest usual scale at which the views fit on the smallest sheet
         let longest = sizes.iter().map(|s| s.x.max(s.y)).fold(1e-9, f64::max);
-        let start = usual(190.0 / longest).max(1e-5);
+        let mut start = usual(190.0 / longest).max(1e-5);
+        let long = if many || wish.scale.is_some() { None } else { long_one(all, &main, start) };
+        if let Some(l) = &long {
+            start = l.scale;
+            if l.up { sizes[0].y = l.size; } else { sizes[0].x = l.size; }
+            for (z, p) in sizes[1..].iter_mut().zip(&plans) { if l.up && p.from.y.abs() < 1e-9 { z.y = l.size; } else if !l.up && p.from.x.abs() < 1e-9 { z.x = l.size; } }
+        }
         let from = SCALES.iter().position(|s| *s <= start).unwrap_or(0);
         let count = Self::rows(all).len();
         let listed = many && count <= LISTED;
         let rows = if listed { count as f64 * 7.0 + 7.0 } else { 0.0 };
         let mut ways: Vec<(Paper, bool, f64, Vec<Vec2>)> = vec![];
-        let papers: Vec<Paper> = wish.paper.map_or(Paper::of(wish.unit).to_vec(), |p| vec![p]);
+        let papers: Vec<Paper> = wish.papers();
         for papers in [papers.iter().copied().filter(|p| *p <= p.kind()[1] || papers.len() == 1).collect::<Vec<_>>(), papers.clone()] {
             for step in 0..SCALES.len() {
                 let Some(scale) = wish.scale.or_else(|| SCALES.get(from + step).copied()) else { break };
@@ -329,15 +385,15 @@ impl Sheet {
             }
             if !ways.is_empty() { break; }
         }
-        if ways.is_empty() { let p = wish.paper.unwrap_or(Paper::of(wish.unit)[4]); let up = wish.upright.unwrap_or(false); let s = wish.scale.unwrap_or(start); ways.push((p, up, s, squeeze(p.size(up), &sizes, &sides, s))); }
+        if ways.is_empty() { let p = papers.last().copied().unwrap_or_default(); let up = wish.upright.unwrap_or(false); let s = wish.scale.unwrap_or(start); ways.push((p, up, s, squeeze(p.size(up), &sizes, &sides, s))); }
         // the first one on which every size finds a free place
         let mut best: Option<(usize, Sheet)> = None;
         let filled = |(paper, upright, scale, at): (Paper, bool, f64, Vec<Vec2>)| {
             let mut s = sheet.clone();
             (s.paper, s.upright, s.scale, s.parts) = (paper, upright, scale, many);
-            s.fill(all, main, &plans, &at);
+            let lost = s.fill(all, main, &plans, &at, long.is_some());
             s.parts = listed;
-            (s.draw(all).sizes.iter().filter(|q| q.tight).count(), s)
+            (s.draw(all).sizes.iter().filter(|q| q.tight).count() + 5 * lost, s)
         };
         for w in ways.iter().take(4) {
             let (tight, s) = filled(w.clone());
@@ -355,15 +411,27 @@ impl Sheet {
     }
 
     /// The views in their places with all sizes the part needs.
-    fn fill(&mut self, all: &Solids, main: Look, plans: &[Plan], at: &[Vec2]) {
+    /// Tells for how many views there was no room.
+    fn fill(&mut self, all: &Solids, main: Look, plans: &[Plan], at: &[Vec2], long: bool) -> usize {
         let first = self.add(What::From(main), at[0]);
         for (p, at) in plans.iter().zip(&at[1..]) {
-            self.add(match &p.what { Some(cut) => What::Section { of: first, from: p.from, cut: cut.clone() }, None => What::Beside { of: first, from: p.from } }, *at);
+            self.add(match &p.what { Some(cut) => What::Section { of: first, from: p.from, cut: cut.clone() }, None => What::Beside { of: first, from: p.from, onto: None } }, *at);
         }
         let numbered = Self::rows(all).len() <= NUMBERED;
         // a section explains what is inside, so that the other views stay clean
         if self.views.iter().any(|v| matches!(v.what, What::Section { .. })) { for v in &mut self.views { v.hidden = false; } }
         if self.parts { for v in &mut self.views { v.hidden = false; v.numbers = numbered && (v.id == first || matches!(v.what, What::Section { .. })); } }
+        if self.parts && numbered { self.number_rest(all); }
+        // where nothing can be left out at this scale all of it is shown
+        if long { let _ = self.shorten(all, first); }
+        let mut lost = 0;
+        if let [s] = &all.all[..] {
+            let f = all.features(0);
+            for (n, r) in crate::needs::slanted(s, f, axes(s, f)).into_iter().take(3) {
+                if self.stands(all).iter().any(|v| v.look.to.cross(n).norm() < 1e-6) { continue; }
+                if let Ok((_, room)) = self.straight(all, first, &r, true) { lost += usize::from(!room); }
+            }
+        }
         for _ in 0..3 {
             let l = self.missing(all);
             let mut any = false;
@@ -376,6 +444,21 @@ impl Sheet {
             for k in self.missing(all) { self.cure(&k); }
         }
         self.arrange(all, Arrange::All);
+        lost
+    }
+
+    /// Parts that no view with numbers shows get theirs in the view that shows most of them. No part has its number twice.
+    pub fn number_rest(&mut self, all: &Solids) {
+        let stands = self.stands(all);
+        let shows: Vec<(ViewId, Vec<usize>)> = stands.iter().filter_map(|s| Some((self.views.get(s.no)?.id, self.spots_of(all, s).into_iter().map(|p| p.0).collect()))).collect();
+        let mut left: Vec<usize> = (0..Self::rows(all).len()).filter(|n| !shows.iter().any(|(v, l)| self.view(*v).is_some_and(|v| v.numbers) && l.contains(n))).collect();
+        while !left.is_empty() {
+            let new = |l: &[usize]| l.iter().filter(|n| left.contains(n)).count();
+            // the first of those that show as many
+            let Some((v, l)) = shows.iter().rev().max_by_key(|x| new(&x.1)).filter(|x| new(&x.1) > 0) else { return };
+            left.retain(|n| !l.contains(n));
+            if let Some(v) = self.view_mut(*v) { v.numbers = true; }
+        }
     }
 
     /// The whole part in a corner that is free, seen from the front, the right and above, half as large. Where there is no such corner all

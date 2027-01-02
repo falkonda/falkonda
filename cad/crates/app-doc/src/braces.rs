@@ -20,7 +20,7 @@ fn bits(text: &str) -> Vec<Bit<'_>> {
 }
 
 /// The text as it is read, with an answer in the place of every sum.
-pub fn fill(text: &str, mut ask: impl FnMut(&str) -> Result<String, String>) -> Result<String, String> {
+pub fn fill<E>(text: &str, mut ask: impl FnMut(&str) -> Result<String, E>) -> Result<String, E> {
     let mut out = String::new();
     for b in bits(text) { match b { Bit::Say(s) | Bit::Twice(s) => out.push_str(s), Bit::Sum(s) => out.push_str(&ask(s.trim())?) } }
     Ok(out)

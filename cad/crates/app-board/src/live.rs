@@ -1,6 +1,7 @@
 //! A circuit board that runs, for the simulation of a whole product: its program works, its motors have the joints of an assembly on
 //! their shafts, and joints press its buttons.
 
+use ecad_say::{Said, say};
 use app_run::{Burden, Port, Power, Shaft};
 pub use ecad_bench::Touch;
 use ecad_bench::{Bench, Doing, Live, Settings, Sort, Work, all_pins, filled};
@@ -57,7 +58,7 @@ pub struct Seen {
     pub lights: Vec<(String, [u8; 3], f64)>,
     pub said: String,
     /// Why a program does not run, if one does not.
-    pub trouble: Vec<String>,
+    pub trouble: Vec<Said>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Turns { pub id: String, /** Turns a minute; degrees for a servo. */ pub speed: f64, pub amps: f64, pub lost: u32, pub stuck: bool, pub servo: bool }
@@ -67,13 +68,13 @@ fn bare(t: &str) -> String { t.to_lowercase().replace(|c: char| !c.is_alphanumer
 impl Desk {
     /// Plugs a board in. `joined` are the motors that move something outside of it. A processor without a program of its own gets the
     /// newest one that lies near the board and fits.
-    pub fn open(path: &Path, joined: &[String], programs: &[(String, PathBuf)]) -> Result<Self, String> {
-        let board = filled(Board::open(path).map_err(|e| format!("{}: {e}", path.display()))?)?;
+    pub fn open(path: &Path, joined: &[String], programs: &[(String, PathBuf)]) -> Result<Self, Said> {
+        let board = filled(Board::open(path).map_err(|e| Said::name(path.display().to_string()).then(crate::unread(&e), ": "))?)?;
         let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, None));
         let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
         let mut bench = Bench::new(&board, &roles, &intent, &Settings::default());
         let names: Vec<String> = roles.parts.iter().map(|p| p.reference.to_string()).collect();
-        let motors = joined.iter().map(|n| names.iter().position(|r| r == n).map(|i| i as u32).ok_or_else(|| format!("There is no {n} on the board any more"))).collect::<Result<Vec<u32>, _>>()?;
+        let motors = joined.iter().map(|n| names.iter().position(|r| r == n).map(|i| i as u32).ok_or_else(|| say!("There is no {n} on the board any more"))).collect::<Result<Vec<u32>, _>>()?;
         bench.joined.clone_from(&motors);
         let (rest, most) = (bench.run(Work::Normal)?, bench.run(Work::Most)?);
         let story = bench.story(&rest, &most).ok();
@@ -83,12 +84,12 @@ impl Desk {
         d.load(path, programs)?;
         Ok(d)
     }
-    fn load(&mut self, board: &Path, named: &[(String, PathBuf)]) -> Result<(), String> {
+    fn load(&mut self, board: &Path, named: &[(String, PathBuf)]) -> Result<(), Said> {
         let all = self.live.processors();
         for p in &all {
             let id = self.names[p.part as usize].clone();
             if let Some((_, file)) = named.iter().find(|(n, _)| *n == id) {
-                self.begin(p.part, p.name, file).map_err(|e| format!("{}: {e}", file.display()))?;
+                self.begin(p.part, p.name, file).map_err(|e| Said::name(file.display().to_string()).then(e, ": "))?;
             } else if all.len() == 1 {
                 let near = ecad_bench::programs_near(board.parent().unwrap_or(Path::new("")));
                 for f in near { if self.begin(p.part, p.name, &f).is_ok() { break; } }
@@ -96,13 +97,13 @@ impl Desk {
         }
         Ok(())
     }
-    fn begin(&mut self, part: u32, chip: &str, file: &Path) -> Result<(), String> {
-        let p = ecad_bench::Program::open(file, chip).map_err(|e| match e { ecad_bench::Lack::Python(_) => "It needs MicroPython. Open the board and load it there once.".to_string(), ecad_bench::Lack::Other(why) => why })?;
+    fn begin(&mut self, part: u32, chip: &str, file: &Path) -> Result<(), Said> {
+        let p = ecad_bench::Program::open(file, chip).map_err(|e| match e { ecad_bench::Lack::Python(_) => say!("It needs MicroPython. Open the board and load it there once."), ecad_bench::Lack::Other(why) => why.into() })?;
         self.live.begin(part, &p)?;
         self.programs.push((self.names[part as usize].clone(), file.to_path_buf()));
         Ok(())
     }
-    fn hand_name(&self, h: &ecad_bench::Hand) -> String { let n = h.part.map_or("Supply", |p| &self.names[p as usize][..]); h.place.map_or_else(|| n.to_string(), |k| format!("{n}.{k}")) }
+    fn hand_name(&self, h: &ecad_bench::Hand) -> String { let n = h.part.map_or(ecad_say::code("Supply"), |p| &self.names[p as usize][..]); h.place.map_or_else(|| n.to_string(), |k| format!("{n}.{k}")) }
     fn value(&self, part: u32) -> String { self.values.get(part as usize).cloned().unwrap_or_default() }
 
     /// What is on it, as far as it is known by now.
@@ -114,7 +115,7 @@ impl Desk {
         Kit { motors, hands, feels, chips }
     }
     /// Looks at a board without anything around it: what can be tied to joints there.
-    pub fn look(path: &Path, programs: &[(String, PathBuf)]) -> Result<Kit, String> {
+    pub fn look(path: &Path, programs: &[(String, PathBuf)]) -> Result<Kit, Said> {
         let mut d = Self::open(path, &[], programs)?;
         d.live.run(WARMS)?;
         Ok(d.kit())
@@ -145,9 +146,9 @@ impl Desk {
             self.said.push_str(&String::from_utf8_lossy(&raw).replace('\r', ""));
             let n = &self.names[p.part as usize];
             match p.does {
-                Doing::Nothing => trouble.push(format!("{n} has no program")),
-                Doing::Held => trouble.push(format!("{n} is held in reset or has too little supply")),
-                Doing::Lost(why) => trouble.push(format!("{n} failed: {why}")),
+                Doing::Nothing => trouble.push(say!("{n} has no program")),
+                Doing::Held => trouble.push(say!("{n} is held in reset or has too little supply")),
+                Doing::Lost(why) => trouble.push(say!("{n} failed: {why}")),
                 _ => {}
             }
         }

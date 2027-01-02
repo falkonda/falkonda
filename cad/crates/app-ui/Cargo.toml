@@ -6,11 +6,16 @@ license.workspace = true
 publish = false
 description = "Small interface library: elements, layout, text, icons, input. Knows neither the graphics card nor CAD."
 
+[dev-dependencies]
+ecad-say = { workspace = true, features = ["tool"] }
+
 [lints]
 workspace = true
 
 [dependencies]
 ecad-keys = { workspace = true }
+ecad-access = { workspace = true }
+ecad-say = { workspace = true }
 fontdb = { version = "0.23", default-features = false, features = ["std", "fs", "memmap", "fontconfig"] }
 harfrust = "0.7"
 skrifa = "0.42"

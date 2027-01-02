@@ -1,4 +1,5 @@
 //! Works out flat shapes from the words of the language, exactly and without a kernel.
+use ecad_say::{Said, say};
 use kern_math::{Aabb3, Frame, Point3, Transform, Vec3};
 use kern_script::kernel::{BoolOp, By, Chamfer, Ctx, EdgeInfo, FaceInfo, Format, Join, KResult, Kernel, Law, Mass, Part, Path, Profile, Rail, Seam, Strip};
 use kern_script::{Options, Recorder, Runner, Solid};
@@ -49,6 +50,7 @@ impl Kernel for Pencil {
     fn stretch(&self, cx: &Ctx, l: &[Path], ruled: bool) -> KResult<Solid> { self.hand.stretch(cx, l, ruled) }
     fn flat(&self, cx: &Ctx, p: &Profile) -> KResult<Solid> { self.hand.flat(cx, p) }
     fn take(&self, cx: &Ctx, b: &Solid, f: &[usize]) -> KResult<Vec<Solid>> { self.hand.take(cx, b, f) }
+    fn mesh(&self, cx: &Ctx, b: &Solid, op: &kern_script::kernel::MeshOp) -> KResult<Solid> { self.hand.mesh(cx, b, op) }
     fn thicken(&self, cx: &Ctx, b: &Solid, front: f64, back: f64) -> KResult<Solid> { self.hand.thicken(cx, b, front, back) }
     fn sew(&self, cx: &Ctx, b: &[&Solid], gap: f64) -> KResult<Vec<Solid>> { self.hand.sew(cx, b, gap) }
     fn draft(&self, cx: &Ctx, b: &Solid, f: &[usize], n: &Frame, angle: f64) -> KResult<Solid> { self.hand.draft(cx, b, f, n, angle) }
@@ -67,10 +69,10 @@ impl Kernel for Pencil {
 }
 
 /// The flat shapes that `words` stand for. `before` are lines that give the names in them a value. An error is a sentence.
-pub fn shapes(before: &str, words: &str) -> Result<Vec<Profile>, String> {
+pub fn shapes(before: &str, words: &str) -> Result<Vec<Profile>, ecad_say::Said> {
     let mut run = Runner::new(Pencil::default());
     let r = run.run(&format!("{before}\nshape__=({words}).extrude(1)\n"), &Options::default());
-    if let Some(e) = r.errors.first() { return Err(super::sentence(&e.msg, e.fix.as_deref())); }
+    if let Some(e) = r.errors.first() { return Err(super::told(&e.msg, e.fix.as_deref())); }
     drop(r);
     let mut l = run.kernel().seen.lock().map(|mut l| std::mem::take(&mut *l)).unwrap_or_default();
     // they are worked out side by side, so their order says nothing
@@ -80,11 +82,11 @@ pub fn shapes(before: &str, words: &str) -> Result<Vec<Profile>, String> {
 }
 
 /// The cage of a soft form in the words of the language.
-pub fn cage(before: &str, words: &str) -> Result<Arc<kern_form::Cage>, String> {
+pub fn cage(before: &str, words: &str) -> Result<Arc<kern_form::Cage>, Said> {
     let mut run = Runner::new(Pencil::default());
     let r = run.run(&format!("{before}\nform__=({words})\n"), &Options::default());
-    if let Some(e) = r.errors.first() { return Err(super::sentence(&e.msg, e.fix.as_deref())); }
-    r.forms.iter().find(|f| f.0 == "form__").map(|f| f.1.clone()).ok_or_else(|| format!("{words} is no soft form"))
+    if let Some(e) = r.errors.first() { return Err(super::sentence(&e.msg, e.fix.as_deref()).into()); }
+    r.forms.iter().find(|f| f.0 == "form__").map(|f| f.1.clone()).ok_or_else(|| say!("{words} is no soft form"))
 }
 
 #[cfg(test)]

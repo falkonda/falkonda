@@ -3,6 +3,7 @@
 use crate::fits::fit;
 use crate::refs::Ref;
 use crate::sheet::{SizeId, ViewId};
+use ecad_say::{Said, word};
 use kern_math::Vec2;
 
 /// In which direction of the view a distance is measured.
@@ -102,14 +103,14 @@ pub struct Size {
 impl Form {
     pub const ALL: [Form; 14] = [Form::Straight, Form::Flat, Form::Round, Form::Cylinder, Form::Line, Form::Surface, Form::Angle, Form::Square, Form::Parallel, Form::Position, Form::Coaxial, Form::Symmetric, Form::Runout, Form::FullRunout];
     pub fn sign(self) -> char { ['⏤', '▱', '○', '⌭', '⌒', '⌓', '∠', '⟂', '∥', '⌖', '◎', '⌯', '↗', '⌰'][self as usize] }
-    pub fn name(self) -> &'static str { ["Straightness", "Flatness", "Roundness", "Cylindricity", "Shape of a line", "Shape of a surface", "Angularity", "Squareness", "Parallelism", "Position", "Coaxiality", "Symmetry", "Runout", "Total runout"][self as usize] }
+    pub fn name(self) -> &'static str { [word!("Straightness"), word!("Flatness"), word!("Roundness"), word!("Cylindricity"), word!("Shape of a line"), word!("Shape of a surface"), word!("Angularity"), word!("Squareness"), word!("Parallelism"), word!("Position"), word!("Coaxiality"), word!("Symmetry"), word!("Runout"), word!("Total runout")][self as usize] }
     /// Whether it means anything without a datum.
     pub fn needs_datum(self) -> bool { !matches!(self, Form::Straight | Form::Flat | Form::Round | Form::Cylinder | Form::Line | Form::Surface) }
 }
 
 impl Tolerance {
     /// What it allows at a size, in millimetres up and down. Nothing if the sheet's own tolerance holds.
-    pub fn limits(&self, d: f64) -> Result<Option<(f64, f64)>, String> {
+    pub fn limits(&self, d: f64) -> Result<Option<(f64, f64)>, Said> {
         Ok(match self {
             Tolerance::Fit { code, .. } => { let l = fit(code, d)?; Some((l.up, l.lo)) }
             Tolerance::Both(t) => Some((t.abs(), -t.abs())),
@@ -140,9 +141,9 @@ impl Measure {
     /// What it is called in a list.
     pub fn name(&self) -> &'static str {
         match self {
-            Measure::Distance { .. } => "Distance", Measure::Coordinate { .. } => "Coordinate", Measure::Diameter { .. } => "Diameter", Measure::Radius { .. } => "Radius", Measure::Angle { .. } => "Angle", Measure::Arc { .. } => "Arc length",
-            Measure::Chamfer { .. } => "Chamfer", Measure::Hole { .. } => "Hole", Measure::Circle { .. } => "Bolt circle", Measure::Turn { .. } => "Angle of the bolt circle", Measure::Frame { form, .. } => form.name(),
-            Measure::Datum { .. } => "Reference face", Measure::Finish { .. } => "Surface", Measure::Note { .. } => "Note",
+            Measure::Distance { .. } => word!("Distance"), Measure::Coordinate { .. } => word!("Coordinate"), Measure::Diameter { .. } => word!("Diameter"), Measure::Radius { .. } => word!("Radius"), Measure::Angle { .. } => word!("Angle"), Measure::Arc { .. } => word!("Arc length"),
+            Measure::Chamfer { .. } => word!("Chamfer"), Measure::Hole { .. } => word!("Hole"), Measure::Circle { .. } => word!("Bolt circle"), Measure::Turn { .. } => word!("Angle of the bolt circle"), Measure::Frame { form, .. } => form.name(),
+            Measure::Datum { .. } => word!("Reference face"), Measure::Finish { .. } => word!("Surface"), Measure::Note { .. } => word!("Note"),
         }
     }
 }

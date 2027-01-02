@@ -1,4 +1,5 @@
 //! What a face or an edge is called, and which number drives it.
+use ecad_say::{Said, say};
 use crate::kit::fmt;
 use crate::num::N;
 use crate::work::{Sel, Work};
@@ -14,28 +15,28 @@ use kern_script::kernel::EdgeKind;
 
 /// A number that moves a face, and how much of it one millimetre along the face's direction is.
 #[derive(Clone, Debug)]
-pub struct Drive { pub n: N, pub gain: f64, pub say: String }
+pub struct Drive { pub n: N, pub gain: f64, pub say: Said }
 
 /// The size of a sketch that says how large or how far away a line of it is.
-fn size_of_line(w: &Work, sketch: u32, line: u32) -> Option<(Key, f64, String)> {
+fn size_of_line(w: &Work, sketch: u32, line: u32) -> Option<(Key, f64, Said)> {
     let s = w.part.step(sketch)?.sketch()?;
     let e = EntityId::new(line);
     let c = s.constraints().iter().filter(|c| !c.driven).find_map(|c| match c.kind {
-        ConKind::Dia(x) if x == e => Some((c, 2.0, "Diameter")), ConKind::Rad(x) if x == e => Some((c, 1.0, "Radius")),
+        ConKind::Dia(x) if x == e => Some((c, 2.0, say!("Diameter"))), ConKind::Rad(x) if x == e => Some((c, 1.0, say!("Radius"))),
         _ => None,
     }).or_else(|| {
         // a straight wall: a distance between two parallel lines, or the length of a line square to it that ends on it
         let ends = |x: EntityId| -> Vec<PointId> { s.entity(x).map(|e| e.points().collect()).unwrap_or_default() };
         let mine = ends(e);
         s.constraints().iter().filter(|c| !c.driven).find_map(|c| match &c.kind {
-            ConKind::Apart(a, b) if *a == e || *b == e => Some((c, 1.0, "Distance")),
-            ConKind::Gap(p, l) if *l == e || mine.contains(p) => Some((c, 1.0, "Distance")),
-            ConKind::Len(x) if *x != e && ends(*x).iter().any(|p| mine.contains(p)) => Some((c, 1.0, "Distance")),
-            ConKind::Dist { p, q, along: Some(_) } if mine.contains(p) != mine.contains(q) => Some((c, 1.0, "Distance")),
+            ConKind::Apart(a, b) if *a == e || *b == e => Some((c, 1.0, say!("Distance"))),
+            ConKind::Gap(p, l) if *l == e || mine.contains(p) => Some((c, 1.0, say!("Distance"))),
+            ConKind::Len(x) if *x != e && ends(*x).iter().any(|p| mine.contains(p)) => Some((c, 1.0, say!("Distance"))),
+            ConKind::Dist { p, q, along: Some(_) } if mine.contains(p) != mine.contains(q) => Some((c, 1.0, say!("Distance"))),
             _ => None,
         })
     })?;
-    let name = c.0.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| c.2.into());
+    let name = c.0.name.clone().filter(|n| !n.is_empty()).map_or(c.2, Said::name);
     Some((Key("size", c.0.id.number()), c.1, name))
 }
 
@@ -57,14 +58,14 @@ pub fn sketch_of(d: &Does) -> Option<u32> { match d { Does::Extrude(e) => Some(e
 
 pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
     let s = w.part.step(f.step)?;
-    let own = |k: &'static str, gain: f64| -> Option<Drive> { s.numbers().iter().any(|n| n.0.0 == k).then(|| Drive { n: N::Doc(At::Step(f.step, Key::new(k))), gain, say: s.about(Key::new(k)).0.into() }) };
+    let own = |k: &'static str, gain: f64| -> Option<Drive> { s.numbers().iter().any(|n| n.0.0 == k).then(|| Drive { n: N::Doc(At::Step(f.step, Key::new(k))), gain, say: s.about(Key::new(k)).0 }) };
     // a cut goes the other way: its floor moves in when it gets deeper
     let deep = if s.cuts() { -1.0 } else { 1.0 };
     let pull = |to: &To| match to { To::Far => own("h", deep), To::Both => own("h", 2.0 * deep), To::Two(_) => own(if matches!(f.side, Side::Start(_)) { "h2" } else { "h" }, deep), _ => None };
     match (&s.does, f.side) {
-        (Does::Extrude(e), Side::End(_)) => pull(&e.to).map(|mut d| { if !s.cuts() { d.say = "Thickness".into(); } d }),
+        (Does::Extrude(e), Side::End(_)) => pull(&e.to).map(|mut d| { if !s.cuts() { d.say = say!("Thickness"); } d }),
         (Does::Extrude(e), Side::Start(_)) if matches!(e.to, To::Two(_)) => pull(&e.to),
-        (Does::Extrude(e), Side::Start(_)) if !s.cuts() && matches!(e.to, To::Far) && e.result == Blend::Join => own("h", 0.0).map(|d| Drive { say: "Thickness".into(), ..d }),
+        (Does::Extrude(e), Side::Start(_)) if !s.cuts() && matches!(e.to, To::Far) && e.result == Blend::Join => own("h", 0.0).map(|d| Drive { say: say!("Thickness"), ..d }),
         (Does::Simple(e), Side::End(_)) => pull(&e.to),
         (Does::Simple(e), Side::Start(_)) if !s.cuts() && matches!(e.to, To::Far) => own("h", 0.0),
         (Does::Simple(e), Side::Wall(_)) => match e.shape { Outline::Circle => own("d", 2.0), Outline::Rect => { let q = w.frame(&e.on)?; let n = w.find_face(f).map(|(b, i)| w.shown[b].seen.faces[i].out)?; if n.dot(q.x()).abs() > 0.99 { own("w", 2.0) } else if n.dot(q.y()).abs() > 0.99 { own("l", 2.0) } else { own("r", 0.0) } } Outline::Slot => own("d", 2.0) },
@@ -75,7 +76,7 @@ pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
             (Flank::Left, Stands::In) | (Flank::Right, Stands::Out) => own("t", deep),
             _ => own("t", 0.0),
         },
-        (Does::Extrude(_) | Does::Revolve(_), Side::Wall(l)) => { let of = sketch_of(&s.does)?; let l = w.part.step(of).and_then(|s| app_engine::repeat::origin(l, crate::sketch::many::repeats_of(s))).unwrap_or(l); if let Some(t) = app_engine::lettering::text_of(l) { return Some(Drive { n: N::Doc(At::Step(of, Key("tall", t))), gain: 0.0, say: "Letter height".into() }); } size_of_line(w, of, l).map(|(k, gain, say)| Drive { n: N::Doc(At::Step(of, k)), gain, say: up(&say) }) }
+        (Does::Extrude(_) | Does::Revolve(_), Side::Wall(l)) => { let of = sketch_of(&s.does)?; let l = w.part.step(of).and_then(|s| app_engine::repeat::origin(l, crate::sketch::many::repeats_of(s))).unwrap_or(l); if let Some(t) = app_engine::lettering::text_of(l) { return Some(Drive { n: N::Doc(At::Step(of, Key("tall", t))), gain: 0.0, say: say!("Letter height") }); } size_of_line(w, of, l).map(|(k, gain, say)| Drive { n: N::Doc(At::Step(of, k)), gain, say: up(&say) }) }
         (Does::Plate(e), Side::Wall(_)) if e.form == Form::Rect => { let q = w.frame(&e.on)?; let n = w.find_face(f).map(|(b, i)| w.shown[b].seen.faces[i].out)?; own(if n.dot(q.x()).abs() > 0.7 { "w" } else { "l" }, 2.0) }
         (Does::Plate(e), Side::Start(_) | Side::End(_)) => if e.form == Form::Path { own("wide", 2.0) } else { own("t", 0.0) },
         (Does::Plate(_), _) => own("t", 0.0),
@@ -83,6 +84,7 @@ pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
         (Does::Flange(_), Side::Wall(1 | 5)) => own("r", 0.0).or_else(|| own("angle", 0.0)),
         (Does::Flange(_), _) => own("h", 0.0),
         (Does::Hem(_), _) => own("l", 0.0).or_else(|| own("d", 0.0)),
+        (Does::Plastic(q), _) => q.sizes.iter().find(|s| q.keys().0.contains(&s.of.as_str())).and_then(|s| own(app_doc::plastic::key(&s.of), 0.0)),
         (Does::Fold(_), _) => own("jog", 0.0).or_else(|| own("angle", 0.0)),
         (Does::Rib(e), Side::Start(_) | Side::End(_)) if e.grows == Grows::Along => own("t", if e.stands == Stands::Middle { 2.0 } else { 1.0 }),
         (Does::Solid(_), _) => own("d", 2.0),
@@ -99,9 +101,10 @@ pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
         (Does::Case(c), q) => match (f.copy, q) {
             (0, Side::Wall(5..)) => own("corner", 0.0), (0, Side::Wall(_)) => own("wall", 1.0), (0, Side::End(_)) => own("above", 1.0), (0, _) | (1, Side::Start(_)) => own("floor", if f.copy == 1 { 1.0 } else { 0.0 }),
             (1, _) => own("gap", -1.0), (2, Side::End(_)) => own("lid", 1.0),
+            (3_000_000, Side::Wall(_)) => own("fan", -2.0),
             (n, Side::Wall(_)) if (64..1_000_000).contains(&n) => match n % 64 {
                 0 => own("post", 2.0),
-                4 | 5 => { let k = Key("room", if c.own.iter().any(|o| o.no == n / 64 && o.room.is_some()) { n / 64 } else { 0 }); Some(Drive { n: N::Doc(At::Step(f.step, k)), gain: -1.0, say: s.about(k).0.into() }) }
+                4 | 5 => { let k = Key("room", if c.own.iter().any(|o| o.no == n / 64 && o.room.is_some()) { n / 64 } else { 0 }); Some(Drive { n: N::Doc(At::Step(f.step, k)), gain: -1.0, say: s.about(k).0 }) }
                 6 if c.board.thing(n / 64).is_some_and(|t| t.kind == Kind::Light) => own("light", -2.0),
                 _ => None,
             },
@@ -111,9 +114,9 @@ pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
     }
 }
 
-pub fn up(s: &str) -> String { let mut c = s.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str()) }
+pub fn up(s: impl Into<Said>) -> Said { s.into().large() }
 
-fn looks(n: Vec3) -> &'static str { if n.z > 0.999 { "Top face" } else if n.z < -0.999 { "Bottom face" } else { "Side face" } }
+fn looks(n: Vec3) -> Said { if n.z > 0.999 { say!("Top face") } else if n.z < -0.999 { say!("Bottom face") } else { say!("Side face") } }
 
 /// Whether a round face goes all the way round, by itself or together with others that it was cut into.
 pub fn goes_round(seen: &app_engine::shown::Seen, i: usize) -> bool {
@@ -129,67 +132,70 @@ pub fn goes_round(seen: &app_engine::shown::Seen, i: usize) -> bool {
     all.windows(2).map(|w| w[1] - w[0]).fold(a + std::f64::consts::TAU - b, f64::max) < 0.8
 }
 
-pub fn face_name(w: &Work, f: &Face) -> String {
+pub fn face_name(w: &Work, f: &Face) -> Said {
     let found = w.find_face(f);
     let at = found.map(|(b, i)| &w.shown[b].seen.faces[i]);
     let (sits, out) = at.map_or((Sits::Other, Vec3::Z), |s| (s.sits, s.out));
-    let round = |hollow: bool| match sits { Sits::Cylinder { .. } => if !found.is_some_and(|(b, i)| goes_round(&w.shown[b].seen, i)) { "Round side" } else if hollow { "Bore" } else { "Round face" }, Sits::Cone { .. } => "Cone", Sits::Sphere { .. } => "Ball", Sits::Torus { .. } => "Rounded face", Sits::Plane { .. } => looks(out), Sits::Other => "Face" }.to_string();
+    let round = |hollow: bool| match sits { Sits::Cylinder { .. } => if !found.is_some_and(|(b, i)| goes_round(&w.shown[b].seen, i)) { say!("Round side") } else if hollow { say!("Bore") } else { say!("Round face") }, Sits::Cone { .. } => say!("Cone"), Sits::Sphere { .. } => say!("Ball"), Sits::Torus { .. } => say!("Rounded face"), Sits::Plane { .. } => looks(out), Sits::Other => say!("Face") };
     let hollow = at.is_some_and(|s| s.hollow);
+    if let Some(n) = w.beside_name(f.step) { return say!("Face of {n}"); }
     let Some(s) = w.part.step(f.step) else { return round(hollow) };
     let cut = s.cuts();
     match (&s.does, f.side) {
-        (Does::Hole(h), Side::Bore) if h.fit != Fit::Plain => format!("{} hole", h.screw), (Does::Hole(h), Side::Seat | Side::SeatFloor) if h.fit != Fit::Plain => format!("{} head pocket", h.screw),
-        (Does::Hole(_), Side::Bore) => "Bore".into(), (Does::Hole(_), Side::Piece(_)) => "Drill behind the thread".into(), (Does::Hole(_), Side::Seat) => "Seat".into(), (Does::Hole(_), Side::SeatFloor) => "Floor of the seat".into(), (Does::Hole(_), Side::Sink) => "Countersink".into(), (Does::Hole(_), _) => "Drill point".into(),
+        (Does::Hole(h), Side::Bore) if h.fit != Fit::Plain => say!("{} hole", h.screw), (Does::Hole(h), Side::Seat | Side::SeatFloor) if h.fit != Fit::Plain => say!("{} head pocket", h.screw),
+        (Does::Hole(_), Side::Bore) => say!("Bore"), (Does::Hole(_), Side::Piece(_)) => say!("Drill behind the thread"), (Does::Hole(_), Side::Seat) => say!("Seat"), (Does::Hole(_), Side::SeatFloor) => say!("Floor of the seat"), (Does::Hole(_), Side::Sink) => say!("Countersink"), (Does::Hole(_), _) => say!("Drill point"),
         (Does::Case(c), q) => case_face(c, f.copy, q).unwrap_or_else(|| round(hollow)),
-        (Does::Round(_), _) => "Fillet".into(), (Does::Chamfer(_), _) => "Chamfer".into(),
-        (Does::Letters(_), Side::End(_)) => if cut { "Floor of a letter" } else { "Top of a letter" }.into(), (Does::Letters(_), _) => "Side of a letter".into(),
-        (Does::Project(_), _) if f.copy != 0 => if cut { "Engraved floor" } else { "Raised face" }.into(), (Does::Project(_), _) => "Side of the shape".into(),
-        (_, Side::Wall(l)) if app_engine::lettering::is_letter(l) => "Side of a letter".into(),
-        (_, Side::End(_)) if cut => "Pocket floor".into(), (_, Side::Wall(_)) if cut && matches!(sits, Sits::Plane { .. }) => "Pocket wall".into(),
-        (Does::Flange(_) | Does::Hem(_) | Does::Fold(_), _) if matches!(sits, Sits::Cylinder { .. }) => "Bend".into(), (Does::Flange(_), Side::Wall(3)) => "End of the side".into(),
-        (Does::Shell(_), Side::Inside(_)) => "Inner wall".into(), (Does::Split(_), _) => "Cut face".into(),
+        (Does::Round(_), _) => say!("Fillet"), (Does::Chamfer(_), _) => say!("Chamfer"),
+        (Does::Letters(_), Side::End(_)) => if cut { say!("Floor of a letter") } else { say!("Top of a letter") }, (Does::Letters(_), _) => say!("Side of a letter"),
+        (Does::Project(_), _) if f.copy != 0 => if cut { say!("Engraved floor") } else { say!("Raised face") }, (Does::Project(_), _) => say!("Side of the shape"),
+        (_, Side::Wall(l)) if app_engine::lettering::is_letter(l) => say!("Side of a letter"),
+        (_, Side::End(_)) if cut => say!("Pocket floor"), (_, Side::Wall(_)) if cut && matches!(sits, Sits::Plane { .. }) => say!("Pocket wall"),
+        (Does::Flange(_) | Does::Hem(_) | Does::Fold(_), _) if matches!(sits, Sits::Cylinder { .. }) => say!("Bend"), (Does::Flange(_), Side::Wall(3)) => say!("End of the side"),
+        (Does::Shell(_), Side::Inside(_)) => say!("Inner wall"), (Does::Split(_), _) => say!("Cut face"),
+        // what was there before a later step took it away
+        _ if found.is_none() => say!("Face of {}", s.name),
         _ => round(hollow),
     }
 }
 
 /// What a face of a case is there for. The numbers are those of `app-engine`, `run/case.rs`.
-fn case_face(c: &Case, copy: u32, q: Side) -> Option<String> {
+fn case_face(c: &Case, copy: u32, q: Side) -> Option<Said> {
     let (no, k) = (copy / 64, copy % 64);
     Some(match (copy, q) {
-        (0, Side::Start(_)) => "Bottom".into(), (0, Side::End(_)) => "Upper edge".into(), (0, _) => "Outer wall".into(), (1, Side::Start(_)) => "Floor".into(), (1, _) => "Inner wall".into(),
-        (2, Side::Start(_)) => "Inside of the lid".into(), (2, Side::End(_)) => "Top of the lid".into(), (2, _) => "Edge of the lid".into(), (3, _) => "Foot".into(), (4, _) => "Rounded edge".into(), (1_000_000.., _) => "Rail below the lid".into(),
+        (0, Side::Start(_)) => say!("Bottom"), (0, Side::End(_)) => say!("Upper edge"), (0, _) => say!("Outer wall"), (1, Side::Start(_)) => say!("Floor"), (1, _) => say!("Inner wall"),
+        (2, Side::Start(_)) => say!("Inside of the lid"), (2, Side::End(_)) => say!("Top of the lid"), (2, _) => say!("Edge of the lid"), (3, _) => say!("Foot"), (4, _) => say!("Rounded edge"), (app_case::FAN, _) => say!("Opening for a fan"), (3_000_001.., _) => say!("Screw hole of the fan"), (2_000_000.., _) => say!("Slit for air"), (1_000_000.., _) => say!("Rail below the lid"),
         _ => {
-            if let Some(p) = c.board.pegs.iter().find(|p| p.no == no) { return Some(match k { 0 => format!("Post under {}", p.id), 2 => format!("Post above {}", p.id), _ => format!("Screw hole {}", p.id) }); }
+            if let Some(p) = c.board.pegs.iter().find(|p| p.no == no) { return Some(match k { 0 => say!("Post under {}", p.id), 2 => say!("Post above {}", p.id), _ => say!("Screw hole {}", p.id) }); }
             let t = c.board.thing(no)?;
-            let what = if t.name == "Part" { t.id.clone() } else { format!("{} {}", t.name, t.id) };
-            match (k, &t.kind) { (7, _) => format!("Button for {}", t.id), (8.., _) => format!("Screwdriver hole {}", t.id), (_, Kind::Light) => format!("Hole over {}", t.id), (_, Kind::Button) => format!("Hole for the button {}", t.id), _ => format!("Opening for {what}") }
+            let what = if t.name == "Part" { Said::name(t.id.clone()) } else { Said::from(t.name.clone()).then(Said::name(t.id.clone()), " ") };
+            match (k, &t.kind) { (7, _) => say!("Button for {}", t.id), (8.., _) => say!("Screwdriver hole {}", t.id), (_, Kind::Light) => say!("Hole over {}", t.id), (_, Kind::Button) => say!("Hole for the button {}", t.id), _ => say!("Opening for {what}") }
         }
     })
 }
 
 /// The kind and the length of an edge.
 pub fn edge_info(w: &Work, e: &Edge) -> Option<kern_script::kernel::EdgeInfo> { let (b, i) = w.find_edge(e)?; w.shown[b].solid.body.edges().ok()?.get(i).cloned() }
-pub fn edge_name(w: &Work, e: &Edge) -> String {
-    match edge_info(w, e).map(|i| i.kind) { Some(EdgeKind::Circle { r, .. }) => format!("Round edge ⌀{}", fmt(2.0 * r, 2)), Some(EdgeKind::Line { .. }) => "Straight edge".into(), _ => "Edge".into() }
+pub fn edge_name(w: &Work, e: &Edge) -> Said {
+    match edge_info(w, e).map(|i| i.kind) { Some(EdgeKind::Circle { r, .. }) => say!("Round edge ⌀{}", fmt(2.0 * r, 2)), Some(EdgeKind::Line { .. }) => say!("Straight edge"), _ => say!("Edge") }
 }
-pub fn plane_name(w: &Work, o: &On) -> String { match o { On::Top => "Top plane".into(), On::Front => "Front plane".into(), On::Right => "Right plane".into(), On::Plane(id) => w.part.step(*id).map_or("Plane".into(), |s| s.name.clone()), On::Face(f) => face_name(w, f) } }
+pub fn plane_name(w: &Work, o: &On) -> Said { match o { On::Top => say!("Top plane"), On::Front => say!("Front plane"), On::Right => say!("Right plane"), On::Plane(id) => w.part.step(*id).map_or(say!("Plane"), |s| Said::from(s.name.clone())), On::Face(f) => face_name(w, f) } }
 
 /// What a point is, in words that tell it from the others.
-pub fn spot_name(w: &Work, p: &app_doc::steps::Spot3) -> String {
+pub fn spot_name(w: &Work, p: &app_doc::steps::Spot3) -> Said {
     use app_doc::steps::Spot3::*;
-    let step = |id: &u32| w.part.step(*id).map_or("a sketch that is gone".to_string(), |s| s.name.clone());
+    let step = |id: &u32| w.part.step(*id).map_or(say!("a sketch that is gone"), |s| Said::name(s.name.clone()));
     match p {
-        Zero => "Middle of the space".into(), Start(e) | End(e) => match edge_info(w, e).map(|i| i.kind) { Some(EdgeKind::Line { .. }) | None => "Corner".into(), _ => "End of an edge".into() }, Middle(_) => "Middle of an edge".into(), Centre(_) => "Middle of a round edge".into(),
-        Face(f) => format!("Middle of {}", { let n = face_name(w, f); let mut c = n.chars(); c.next().map_or(String::new(), |f| f.to_lowercase().collect::<String>() + c.as_str()) }),
-        Dot((id, (_, which))) => format!("{} of {}", match which { 1 | 2 => "End of a line", 3 => "Middle of a line", _ => "Point" }, step(id)), Step(id) => step(id),
+        Zero => say!("Middle of the space"), Start(e) | End(e) => match edge_info(w, e).map(|i| i.kind) { Some(EdgeKind::Line { .. }) | None => say!("Corner"), _ => say!("End of an edge") }, Middle(_) => say!("Middle of an edge"), Centre(_) => say!("Middle of a round edge"),
+        Face(f) => say!("Middle of {}", face_name(w, f).inside()),
+        Dot((id, (_, which))) => say!("{} of {}", match which { 1 | 2 => say!("End of a line"), 3 => say!("Middle of a line"), _ => say!("Point") }, step(id)), Step(id) => step(id),
     }
 }
 
-pub fn name(w: &Work, s: &Sel) -> String {
+pub fn name(w: &Work, s: &Sel) -> Said {
     match s {
-        Sel::Face(f) => face_name(w, f), Sel::Edge(e) => edge_name(w, e), Sel::Step(id) => w.part.step(*id).map_or(String::new(), |s| s.name.clone()), Sel::Body(b) => w.body_name(*b), Sel::Plane(o) => plane_name(w, o),
+        Sel::Face(f) => face_name(w, f), Sel::Edge(e) => edge_name(w, e), Sel::Step(id) => w.part.step(*id).map_or(Said::default(), |s| Said::from(s.name.clone())), Sel::Body(b) => w.body_name(*b), Sel::Plane(o) => plane_name(w, o),
         Sel::Spot(p) => spot_name(w, p),
-        Sel::Shape(id, _) => w.part.step(*id).map_or("Shape".into(), |s| format!("Shape of {}", s.name)), Sel::Line(id, _) => w.part.step(*id).map_or("Line".into(), |s| format!("Line of {}", s.name)),
+        Sel::Shape(id, _) => w.part.step(*id).map_or(say!("Shape"), |s| say!("Shape of {}", s.name)), Sel::Line(id, _) => w.part.step(*id).map_or(say!("Line"), |s| say!("Line of {}", s.name)),
     }
 }
 

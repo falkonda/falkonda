@@ -43,7 +43,7 @@ fn a_gear_train() {
     near(r.hi.unwrap(), 7360.0, 1e-9, "up");
     assert_eq!(r.hi_stops, [j[3].val(0)]);
     let e = a.drive(j[0], 8000.0).unwrap_err();
-    assert_eq!((e.why.as_str(), e.reach), ("“Axle 1” only gets to 7360°: “Axle 4” is at its limit.", Some(7360.0)));
+    assert_eq!((e.why.english(), e.reach), ("“Axle 1” only gets to 7360°: “Axle 4” is at its limit.", Some(7360.0)));
 }
 
 #[test]

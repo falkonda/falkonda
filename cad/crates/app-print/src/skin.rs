@@ -26,6 +26,12 @@ pub fn dot(a: [f64; 3], b: [f64; 3]) -> f64 { a[0] * b[0] + a[1] * b[1] + a[2] *
 pub fn length(a: [f64; 3]) -> f64 { dot(a, a).sqrt() }
 
 impl Skin {
+    /// Several parts as one, each where its place puts it.
+    pub fn of(l: &[(Shape, Place)]) -> Self {
+        let (mut p, mut t) = (vec![], vec![]);
+        for (s, m) in l { let n = p.len() as u32; p.extend(s.points.iter().map(|q| placed(m, q.map(f64::from)))); t.extend(s.tri.iter().map(|q| q.map(|i| i + n))); }
+        Self::made(p, &t, l.first().map_or(AS_DRAWN, |l| l.1))
+    }
     /// It always ends up standing on the plate. Without a place it goes to the middle of it as it is drawn.
     pub fn new(s: Shape, place: Option<&Place>, plate: [f64; 3]) -> Self {
         let mut m = place.copied().unwrap_or(AS_DRAWN);
@@ -34,9 +40,15 @@ impl Skin {
         for t in s.tri { for i in t { for j in 0..3 { let v = used[*i as usize][j]; lo[j] = lo[j].min(v); hi[j] = hi[j].max(v); } } }
         if s.tri.is_empty() { (lo, hi) = ([0.0; 3], [0.0; 3]); }
         let d = if place.is_some() { [0.0, 0.0, -lo[2]] } else { [plate[0] / 2.0 - (lo[0] + hi[0]) / 2.0, plate[1] / 2.0 - (lo[1] + hi[1]) / 2.0, -lo[2]] };
-        for j in 0..3 { m[4 * j + 3] += d[j]; lo[j] += d[j]; hi[j] += d[j]; }
-        let (x, id) = weld(used.into_iter().map(|p| [p[0] + d[0], p[1] + d[1], p[2] + d[2]]));
-        let tri: Vec<[u32; 3]> = s.tri.iter().map(|t| t.map(|i| id[i as usize])).filter(|t| t[0] != t[1] && t[1] != t[2] && t[2] != t[0]).collect();
+        for j in 0..3 { m[4 * j + 3] += d[j]; }
+        Self::made(used.into_iter().map(|p| [p[0] + d[0], p[1] + d[1], p[2] + d[2]]).collect(), s.tri, m)
+    }
+    fn made(used: Vec<[f64; 3]>, tri: &[[u32; 3]], m: Place) -> Self {
+        let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+        for i in tri.iter().flatten() { for j in 0..3 { let v = used[*i as usize][j]; lo[j] = lo[j].min(v); hi[j] = hi[j].max(v); } }
+        if tri.is_empty() { (lo, hi) = ([m[3], m[7], m[11]], [m[3], m[7], m[11]]); }
+        let (x, id) = weld(used.into_iter());
+        let tri: Vec<[u32; 3]> = tri.iter().map(|t| t.map(|i| id[i as usize])).filter(|t| t[0] != t[1] && t[1] != t[2] && t[2] != t[0]).collect();
         // edges by the corner they start at
         let mut first = vec![0u32; x.len() + 1];
         for t in &tri { for a in t { first[*a as usize + 1] += 1; } }

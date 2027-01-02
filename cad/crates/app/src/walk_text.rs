@@ -44,7 +44,7 @@ fn a_text_on_a_plate() {
     // to another face, and back
     d.hit(3.0, -20.0, 5.0);
     assert!(matches!(d.text().on, On::Face(f) if f.near[1] < -19.0) && (d.gap(24000.0) - gone).abs() < 1e-3, "{:?} {}", d.text().on, d.told());
-    d.hit(0.0, 0.0, 10.0).go("click Raise; wait 400");
+    d.hit(0.0, 0.0, 10.0).go("click Emboss; wait 400");
     assert!((d.gap(24000.0) + gone).abs() < 1e-3, "{}", d.gap(24000.0));
     d.go("key Enter");
     assert_eq!(d.steps(), ["Box", "Text"]);
@@ -102,7 +102,7 @@ fn around_a_shaft() {
     assert!(gone > 5.0 && gone < 80.0, "{gone}, said: {}", d.told());
     // too large for it: the sentence says so, and how large it may be
     let id = d.app().work().unwrap().part.steps[1].id;
-    d.s.f.app.edit(|p| p.set_text(&app_doc::At::Step(id, app_doc::Key::new("tall")), "60")).unwrap();
+    d.s.f.app.edit(|p| p.set_text(&app_doc::At::Step(id, app_doc::Key::new("tall")), "60").map_err(Into::into)).unwrap();
     d.go("wait 300");
     assert!(d.says("The letters are too large for this round face"), "{}", d.told());
     assert!(!d.ink().is_empty(), "one still sees what does not fit");
@@ -112,7 +112,7 @@ fn around_a_shaft() {
 #[test]
 fn a_text_knows_the_part() {
     let mut d = Desk::block("values", 60.0, 40.0, 10.0);
-    d.s.f.app.edit(|p| { let n = p.add_param(); p.rename_param(&n, "wide")?; p.set_text(&app_doc::At::Param("wide".into()), "60") }).unwrap();
+    d.s.f.app.edit(|p| { let n = p.add_param(); p.rename_param(&n, "wide")?; p.set_text(&app_doc::At::Param("wide".into()), "60").map_err(Into::into) }).unwrap();
     d.tool("text3d").go("type No");
     let put = d.s.f.ui.rect(app_ui::el::key(("values", 0usize))).unwrap().mid();
     d.go(&format!("key Space; click {} {}; click wide", put.x, put.y));
@@ -122,7 +122,7 @@ fn a_text_knows_the_part() {
     let gone = d.gap(24000.0);
     assert_eq!(d.text().words, "No {wide} mm");
     // another number, other letters
-    d.s.f.app.edit(|p| p.set_text(&app_doc::At::Param("wide".into()), "71")).unwrap();
+    d.s.f.app.edit(|p| p.set_text(&app_doc::At::Param("wide".into()), "71").map_err(Into::into)).unwrap();
     d.go("wait 400");
     assert!((d.gap(24000.0) - gone).abs() > 0.1 && d.steps().len() == 2);
 }

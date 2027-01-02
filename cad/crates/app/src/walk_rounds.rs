@@ -102,7 +102,7 @@ fn only_the_edge_that_was_picked() {
     d.hit(0.0, -20.0, 20.0).go("key F; type 1; wait 500");
     let around = was - d.volume();
     assert!(offered(&d));
-    d.go("click Go on along smooth edges");
+    d.go("click Tangent chain");
     let one = was - d.volume();
     // straight on past both ends, until the round corner has left the strip
     let left = |e: f64| (1.0 - e) * sum(|u| { let u = e + (1.0 - e) * u; 1.0 - (1.0 - (1.0 - u) * (1.0 - u)).sqrt() });
@@ -110,6 +110,6 @@ fn only_the_edge_that_was_picked() {
     let want = 40.0 * AREA + 2.0 * reach * sum(|x| left(10.0 - (100.0 - (reach * x).powi(2)).sqrt()));
     assert!((one - want).abs() < 0.02, "{one} instead of {want}, all around {around}, said: {}", d.told());
     assert!(around > one + 5.0);
-    d.go("click Go on along smooth edges");
+    d.go("click Tangent chain");
     assert!((was - d.volume() - around).abs() < 1e-3);
 }

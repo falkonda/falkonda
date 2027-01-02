@@ -28,6 +28,50 @@ fn way_out(own: &Aabb3, others: &[Aabb3], d: Vec3) -> f64 {
 }
 fn moved(b: &Aabb3, v: Vec3) -> Aabb3 { Aabb3 { min: b.min + v, max: b.max + v } }
 
+/// Where everything goes: what hangs on something goes along the line it is held on, the rest the short way out.
+fn plan<K: Copy + Ord + std::hash::Hash>(boxes: &BTreeMap<K, Aabb3>, still: &[K], holder: &HashMap<K, (K, Vec3)>, mid: Vec3, gap: f64) -> HashMap<K, Vec3> {
+    let mut way: HashMap<K, Vec3> = HashMap::new();
+    for (&c, b) in boxes {
+        if still.contains(&c) { continue; }
+        let others: Vec<Aabb3> = boxes.iter().filter(|(o, _)| **o != c).map(|(_, b)| *b).collect();
+        let from = b.center() - mid;
+        let dirs: Vec<Vec3> = match holder.get(&c) { Some((_, z)) => vec![*z, -*z], None => vec![Vec3::Z, -Vec3::Z, Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y] };
+        // the short way out; where two are alike, the one that leads away from the middle
+        let cost = |d: Vec3| way_out(b, &others, d) - 0.25 * from.dot(d);
+        if let Some(d) = dirs.into_iter().min_by(|x, y| cost(*x).total_cmp(&cost(*y))) { way.insert(c, d); }
+    }
+    // what hangs on something that goes another way goes along with it, so it comes after it
+    let turns = |c: K| { let (mut n, mut at) = (0, c); while let Some((h, _)) = holder.get(&at) { if let (Some(a), Some(b)) = (way.get(h), way.get(&at)) && a.dot(*b).abs() < 0.99 { n += 1; } at = *h; } n };
+    let mut order: Vec<(usize, f64, K)> = way.iter().map(|(c, d)| (turns(*c), (boxes[c].center() - mid).dot(*d), *c)).collect();
+    order.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+    let mut go: HashMap<K, Vec3> = HashMap::new();
+    let mut stand: Vec<Aabb3> = still.iter().map(|c| boxes[c]).collect();
+    for (_, _, c) in order {
+        let d = way[&c];
+        // sideways it follows whatever it hangs on
+        let (mut at, mut side) = (c, Vec3::ZERO);
+        while let Some((h, _)) = holder.get(&at) {
+            let Some(hd) = way.get(h) else { break };
+            if hd.dot(d).abs() < 0.99 { let g = go.get(h).copied().unwrap_or(Vec3::ZERO); side = g - d * g.dot(d); break; }
+            at = *h;
+        }
+        let own = moved(&boxes[&c], side);
+        let out = way_out(&own, &stand, d);
+        let v = side + d * if out > 0.0 { out + gap } else { gap };
+        stand.push(moved(&boxes[&c], v));
+        go.insert(c, v);
+    }
+    go
+}
+/// The same for bodies that nothing holds together. The largest one stays.
+pub fn loose(boxes: &[Aabb3]) -> Vec<Vec3> {
+    let all = boxes.iter().fold(Aabb3::EMPTY, |a, b| a.union(*b));
+    let list: BTreeMap<usize, Aabb3> = boxes.iter().copied().enumerate().filter(|(_, b)| !b.is_empty()).collect();
+    let Some(still) = list.iter().max_by(|a, b| a.1.size().norm().total_cmp(&b.1.size().norm())).map(|b| *b.0) else { return vec![Vec3::ZERO; boxes.len()] };
+    let go = plan(&list, &[still], &HashMap::new(), all.center(), all.size().norm() * 0.05);
+    (0..boxes.len()).map(|i| go.get(&i).map_or(Vec3::ZERO, |v| *v / FREE)).collect()
+}
+
 impl Asm {
     /// Works out where every piece goes. What stands on the ground stays, and so does the largest part if nothing does.
     pub fn plan_apart(&mut self) {
@@ -63,37 +107,7 @@ impl Asm {
                 row.push(o);
             }
         }
-        let mut way: HashMap<CompId, Vec3> = HashMap::new();
-        for (&c, b) in &boxes {
-            if still.contains(&c) { continue; }
-            let others: Vec<Aabb3> = boxes.iter().filter(|(o, _)| **o != c).map(|(_, b)| *b).collect();
-            let from = b.center() - mid;
-            let dirs: Vec<Vec3> = match holder.get(&c) { Some((_, z)) => vec![*z, -*z], None => vec![Vec3::Z, -Vec3::Z, Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y] };
-            // the short way out; where two are alike, the one that leads away from the middle
-            let cost = |d: Vec3| way_out(b, &others, d) - 0.25 * from.dot(d);
-            if let Some(d) = dirs.into_iter().min_by(|x, y| cost(*x).total_cmp(&cost(*y))) { way.insert(c, d); }
-        }
-        // what hangs on something that goes another way goes along with it, so it comes after it
-        let turns = |c: CompId| { let (mut n, mut at) = (0, c); while let Some((h, _)) = holder.get(&at) { if let (Some(a), Some(b)) = (way.get(h), way.get(&at)) && a.dot(*b).abs() < 0.99 { n += 1; } at = *h; } n };
-        let mut order: Vec<(usize, f64, CompId)> = way.iter().map(|(c, d)| (turns(*c), (boxes[c].center() - mid).dot(*d), *c)).collect();
-        order.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
-        let mut go: HashMap<CompId, Vec3> = HashMap::new();
-        let mut stand: Vec<Aabb3> = still.iter().map(|c| boxes[c]).collect();
-        for (_, _, c) in order {
-            let d = way[&c];
-            // sideways it follows whatever it hangs on
-            let (mut at, mut side) = (c, Vec3::ZERO);
-            while let Some((h, _)) = holder.get(&at) {
-                let Some(hd) = way.get(h) else { break };
-                if hd.dot(d).abs() < 0.99 { let g = go.get(h).copied().unwrap_or(Vec3::ZERO); side = g - d * g.dot(d); break; }
-                at = *h;
-            }
-            let own = moved(&boxes[&c], side);
-            let out = way_out(&own, &stand, d);
-            let v = side + d * if out > 0.0 { out + gap } else { gap };
-            stand.push(moved(&boxes[&c], v));
-            go.insert(c, v);
-        }
+        let go = plan(&boxes, &still, &holder, mid, gap);
         self.ways = self.pieces.iter().map(|p| go.get(&unit(p.comp)).map_or(Vec3::ZERO, |v| *v / FREE)).collect();
     }
 }

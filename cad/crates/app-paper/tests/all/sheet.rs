@@ -8,7 +8,7 @@ fn desk(b: &Body, third: bool) -> (Solids, Sheet, [ViewId; 5]) {
     let mut p = Sheet::new(Paper::A2, false);
     p.third = third;
     let v = p.add(What::From(Look::FRONT), v2(300.0, 200.0));
-    let side = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].map(|(x, y)| p.add(What::Beside { of: v, from: v2(x, y) }, v2(300.0 + 170.0 * if third { x } else { -x } + 7.0, 200.0 - 110.0 * if third { y } else { -y } - 9.0)));
+    let side = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].map(|(x, y)| p.add(What::Beside { of: v, from: v2(x, y), onto: None }, v2(300.0 + 170.0 * if third { x } else { -x } + 7.0, 200.0 - 110.0 * if third { y } else { -y } - 9.0)));
     (s, p, [v, side[0], side[1], side[2], side[3]])
 }
 fn shown(d: &Drawing, v: ViewId) -> &Shown { d.views.iter().find(|x| x.view == v).unwrap() }
@@ -170,7 +170,7 @@ fn full() -> (Solids, Sheet) {
     let r = Ref::place(v3(0.1 + 0.2, -0.0, 1e-17));
     let z = p.add(What::Detail { of: v, at: r, r: 4.0 / 3.0 }, v2(1.0 / 3.0, 2.0));
     { let w = p.view_mut(z).unwrap(); (w.scale, w.loose, w.numbers, w.shade, w.breaks) = (Some(2.5), true, true, true, vec![Break { up: true, from: -1.5, to: 3.0 }, Break { up: false, from: 0.0, to: 0.1 }]); }
-    p.add(What::Section { of: v, from: v2(0.6, 0.8), cut: Cutting { through: vec![Pass { at: hole, until: Some(r) }, Pass { at: side, until: None }], half: Some(Half::Low) } }, v2(5.0, 6.0));
+    p.add(What::Section { of: v, from: v2(0.6, 0.8), cut: Cutting { through: vec![Pass { at: hole, until: Some(r) }, Pass { at: side, until: None }], half: Some(Half::Low), way: vec![] } }, v2(5.0, 6.0));
     p.add(What::From(Look::new(v3(1.0, 2.0, 3.0), Vec3::Z).unwrap()), v2(-5.0, 6.5));
     let what = [
         Measure::Distance { a: Ref { part: Part::Rim, ..hole }, b: Ref::end(1, 1003, Vec3::X), along: Along::Up }, Measure::Coordinate { of: hole, zero: side, along: Along::Across }, Measure::Angle { a: side, b: Ref::edge(1, 1002, Vec3::Y) }, Measure::Arc { of: Ref { part: Part::Middle, ..Ref::edge(1, 1005, Vec3::Y) } },
@@ -229,7 +229,7 @@ fn a_damaged_text_is_refused_in_words() {
             let i = (rnd.next() * u.len() as f64) as usize % u.len();
             match (rnd.next() * 4.0) as u32 { 0 => { u.remove(i); } 1 => u.insert(i, ['9', '-', ' ', '"', '\\', 'e', '\n'][(rnd.next() * 7.0) as usize % 7]), 2 => u.truncate(i + 1), _ => { let j = (rnd.next() * u.len() as f64) as usize % u.len(); u.swap(i, j); } }
         }
-        match Sheet::from_text(&u.into_iter().collect::<String>()) { Ok(p) => { read += 1; assert_eq!(Sheet::from_text(&p.to_text()).unwrap(), p); } Err(e) => { refused += 1; assert!(e.ends_with('.')); } }
+        match Sheet::from_text(&u.into_iter().collect::<String>()) { Ok(p) => { read += 1; assert_eq!(Sheet::from_text(&p.to_text()).unwrap(), p); } Err(e) => { refused += 1; assert!(e.ends_with(".")); } }
     }
     assert!(read > 50 && refused > 50, "{read} {refused}");
 }

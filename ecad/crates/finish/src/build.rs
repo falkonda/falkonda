@@ -236,10 +236,12 @@ pub fn build_with(
     }
     all.extend(homeless);
     all.extend(doubts(&board, false));
+    let roles = Roles::with_hints(&board, &Drawn::of(design));
     notes.extend(ecad_metal::warnings(&board));
     let is_open = all.iter().any(|d| matches!(d.about, About::Connections));
     notes.extend(crate::jumpers::told_of_jumpers(&board, is_open));
-    notes.extend(ecad_isolation::hints(&board, &Roles::of(&board)));
+    notes.extend(ecad_isolation::hints(&board, &roles));
+    notes.extend(crate::distances::told_of_distances(&board, &roles));
     notes.extend(ecad_autoroute::short::told_of(&board));
     notes.extend(told_of_names(&before, &board, &printed));
     Ok(Built { board, update, doubts: all, layers, signals, notes, swaps })

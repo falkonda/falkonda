@@ -1,5 +1,6 @@
 //! An assembly of another program as one of ours: every design is a part of the project, every copy of it a component in its place.
 //! Changed once, a design changes everywhere it stands. What each design came to is read in [`whole`](crate::whole).
+use ecad_say::{plain, say, word};
 use crate::joints::{Spot, Join, Way, tie};
 use crate::look::{Look, dress};
 use crate::report::Report;
@@ -42,7 +43,7 @@ pub(crate) fn solid_part(d: &Design, notes: &mut Vec<String>) -> Res<Part> {
     let id = p.add(Does::File(st::File { name: format!("{}.step", d.name), data: Arc::new(text(&own)?), seen: true }));
     if let Some(s) = p.step_mut(id) { s.name.clone_from(&d.name); }
     p.now = p.steps.len();
-    let built = Engine::default().build(&p, &Order::default()).ok_or_else(|| bad("The solids could not be put together."))?;
+    let built = Engine::default().build(&p, &Order::default()).ok_or_else(|| bad(word!("The solids could not be put together.")))?;
     // They come back in the order they were written in. Only where that does not hold are they measured, which takes long.
     let same = |a: &kern_occt::Body, b: &kern_occt::Body| { let (x, y) = (a.reach(), b.reach()); let near = 1e-4 * x.size().norm(); a.parts.faces.len() == b.parts.faces.len() && x.min.dist(y.min) < near && x.max.dist(y.max) < near };
     let in_order = built.bodies.len() == d.solids.len() && built.bodies.iter().zip(&d.solids).all(|(b, s)| same(&b.body, &s.0.body));
@@ -89,18 +90,18 @@ pub fn project(name: &str, o: Opened) -> Res<(Project, Report)> {
     if let Some(bodies) = &w.bodies {
         // everything stays in one part with all its steps, and the assembly shows its bodies
         let mut part = part;
-        part.name = format!("{name} (part)");
+        part.name = plain!("{name} (part)");
         let looks: HashMap<Name, (String, bool)> = bodies.iter().map(|b| { let l = part.look(b.0); (b.0, (l.name, l.hide)) }).collect();
         let id = all.add(What::Part(part));
         let doc = stand(name, &w, &|s, i| {
             let own: Vec<Name> = bodies.iter().filter(|b| b.1 == i).map(|b| b.0).collect();
             let alone = own.len() == 1 && !s.way.is_empty();
-            own.into_iter().map(|b| { let (n, hide) = looks[&b].clone(); (if alone { String::new() } else if n.is_empty() { "Body".into() } else { n }, Comp { of: Of::Part(id), only: Some(b), hide, ..Comp::default() }) }).collect()
+            own.into_iter().map(|b| { let (n, hide) = looks[&b].clone(); (if alone { String::new() } else if n.is_empty() { word!("Body").into() } else { n }, Comp { of: Of::Part(id), only: Some(b), hide, ..Comp::default() }) }).collect()
         }, false, &mut report)?;
         all.add(What::Assembly(doc));
         return Ok((all, report));
     }
-    let free = |all: &Project, n: &str| { let n = if n.trim().is_empty() { "Part" } else { n }; (1..).map(|i| if i == 1 { n.to_string() } else { format!("{n} {i}") }).find(|n| all.items.iter().all(|i| i.name() != n) && *n != name).unwrap_or_default() };
+    let free = |all: &Project, n: &str| { let n = if n.trim().is_empty() { word!("Part") } else { n }; (1..).map(|i| if i == 1 { n.to_string() } else { format!("{n} {i}") }).find(|n| all.items.iter().all(|i| i.name() != n) && *n != name).unwrap_or_default() };
     let mut taken = vec![false; parts.len()];
     let mut ids: Vec<Option<u32>> = vec![];
     let (empty, from) = moved_out(&w, &parts);
@@ -122,7 +123,7 @@ pub fn project(name: &str, o: Opened) -> Res<(Project, Report)> {
     } else { ids[s.design].filter(|_| !empty[s.design]).map(|id| (String::new(), Comp { of: Of::Part(id), hide: s.hidden, ..Comp::default() })).into_iter().collect() }, true, &mut report)?;
     all.add(What::Assembly(doc));
     // steps that lead somewhere else are kept beside it, to look at. They come last, so that the numbers are those of the first look
-    for (i, (p, _)) in parts.iter().enumerate() { if !taken[i] { let mut p = p.clone(); p.name = free(&all, &format!("{} (steps)", p.name)); all.add(What::Part(p)); } }
+    for (i, (p, _)) in parts.iter().enumerate() { if !taken[i] { let mut p = p.clone(); p.name = free(&all, &plain!("{} (steps)", p.name)); all.add(What::Part(p)); } }
     Ok((all, report))
 }
 
@@ -130,7 +131,7 @@ pub fn project(name: &str, o: Opened) -> Res<(Project, Report)> {
 /// whether that is where its design stands by itself, or already in its place.
 fn stand(name: &str, w: &Whole, shows: &dyn Fn(&Stood, usize) -> Vec<(String, Comp)>, placed: bool, report: &mut Report) -> Res<Assembly> {
     let mut doc = Assembly::new(name);
-    let home = Frame::new(Vec3::ZERO, Vec3::Z, Vec3::X).ok_or_else(|| bad("There is no place to begin."))?;
+    let home = Frame::new(Vec3::ZERO, Vec3::Z, Vec3::X).ok_or_else(|| bad(word!("There is no place to begin.")))?;
     let mut copies: HashMap<Way, Spot> = HashMap::from([(vec![], Spot { comp: CompId::GROUND, at: home })]);
     let mut above: Vec<Option<CompId>> = vec![];
     for (i, s) in w.stood.iter().enumerate() {
@@ -138,7 +139,7 @@ fn stand(name: &str, w: &Whole, shows: &dyn Fn(&Stood, usize) -> Vec<(String, Co
         let holder = above.last().copied().flatten();
         let own = shows(s, i);
         let holds = w.stood.get(i + 1).is_some_and(|n| n.way.len() > s.way.len());
-        let Some(at) = rigid(&s.at).and_then(|t| Place::from_transform(&t)) else { above.push(holder); report.exact = false; report.notes.push(format!("{} could not be put in its place, because it is stretched or mirrored there.", s.name)); continue };
+        let Some(at) = rigid(&s.at).and_then(|t| Place::from_transform(&t)) else { above.push(holder); report.exact = false; report.notes.push(String::from(say!("{} could not be put in its place, because it is stretched or mirrored there.", s.name))); continue };
         let seat = if placed { at } else { Place::HOME };
         let put = |doc: &mut Assembly, holder: Option<CompId>, name: &str, comp: Comp| -> Res<CompId> {
             let c = doc.insert(name, comp, seat);
@@ -153,7 +154,7 @@ fn stand(name: &str, w: &Whole, shows: &dyn Fn(&Stood, usize) -> Vec<(String, Co
         if !s.way.is_empty() && let (Some(comp), Some(at)) = (is, at.frame()) { copies.insert(s.way.clone(), Spot { comp, at }); }
         above.push(group.or(holder));
     }
-    if doc.comps.values().all(|c| c.of == Of::Group) { return Err(bad("There is no solid in this assembly.")); }
+    if doc.comps.values().all(|c| c.of == Of::Group) { return Err(bad(word!("There is no solid in this assembly."))); }
     let starts = |id: &OccurrenceId| w.stood.iter().filter(|s| s.way.last() == Some(id)).map(|s| s.way[..s.way.len() - 1].to_vec()).collect();
     report.notes.extend(tie(&mut doc, &w.joins, &copies, &starts).notes());
     Ok(doc)

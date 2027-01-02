@@ -2,11 +2,14 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod carry;
 mod files;
 mod fits;
 mod flats;
 mod hand;
 mod hard;
+mod leaning;
+mod rules;
 mod inches;
 mod proposals;
 mod rays;

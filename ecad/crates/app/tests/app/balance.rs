@@ -9,7 +9,7 @@ use ecad_board::Layer;
 use std::time::Duration;
 
 fn waits(p: &mut Person, is_it: impl Fn(&Plan) -> bool) {
-    for _ in 0..20_000 {
+    for _ in crate::person::patience() {
         if p.app.balance().is_some_and(&is_it) {
             return;
         }

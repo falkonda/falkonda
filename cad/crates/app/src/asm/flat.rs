@@ -1,4 +1,5 @@
 //! Cables laid flat: on paper as somebody at a bench needs them who cuts, crimps or bends them, and as lines of the parts list.
+use ecad_say::{Said, say, word};
 use super::Asm;
 use crate::app::App;
 use crate::kit::*;
@@ -14,7 +15,7 @@ use std::path::PathBuf;
 
 /// One line of the parts list for something that is cut off a roll or a bar.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Cut { pub cable: u32, pub name: String, pub what: String, /** Along its middle, in mm. */ pub long: f64, /** With what goes into the plugs. */ pub cut: f64, pub from: String, pub to: String, pub elbows: usize }
+pub struct Cut { pub cable: u32, pub name: String, pub what: Said, /** Along its middle, in mm. */ pub long: f64, /** With what goes into the plugs. */ pub cut: f64, pub from: Said, pub to: Said, pub elbows: usize }
 
 fn n1(v: f64) -> String { crate::kit::fmt(v, 1) }
 /// What a cable with known wires weighs between its ends, in grams: copper, and PVC around it.
@@ -22,11 +23,11 @@ pub(crate) fn grams(c: &Cable, run: &Run) -> Option<f64> {
     (c.sort.wired() && !c.wires.is_empty()).then(|| c.wires.iter().map(|w| { let all = std::f64::consts::PI * w.across() * w.across() / 4.0; run.length * (w.mm2 * 8.96 + (all - w.mm2).max(0.0) * 1.4) / 1000.0 }).sum())
 }
 /// What it is made from, such as `Hose ⌀8 × 1`.
-pub(crate) fn made(c: &Cable, run: &Run) -> String {
+pub(crate) fn made(c: &Cable, run: &Run) -> Said {
     let d = n1(run.d);
     match c.sort {
-        Sort::Cable if !c.wires.is_empty() => format!("Cable ⌀{d}, {}", count(c.wires.len(), "wire", "wires")), Sort::Bundle if !c.wires.is_empty() => format!("{}, ⌀{d} together", count(c.wires.len(), "wire", "wires")),
-        Sort::Cable => format!("Cable ⌀{d}"), Sort::Bundle => format!("Bundle ⌀{d}"), Sort::Hose => format!("Hose ⌀{d} × {}", crate::kit::fmt(c.wall, 2)), Sort::Pipe => format!("Pipe ⌀{d} × {}", crate::kit::fmt(c.wall, 2)),
+        Sort::Cable if !c.wires.is_empty() => say!("Cable ⌀{d}, {}", say!("{n} wire|{n} wires", n = c.wires.len())), Sort::Bundle if !c.wires.is_empty() => say!("{}, ⌀{d} together", say!("{n} wire|{n} wires", n = c.wires.len())),
+        Sort::Cable => say!("Cable ⌀{d}"), Sort::Bundle => say!("Bundle ⌀{d}"), Sort::Hose => say!("Hose ⌀{d} × {}", crate::kit::fmt(c.wall, 2)), Sort::Pipe => say!("Pipe ⌀{d} × {}", crate::kit::fmt(c.wall, 2)),
     }
 }
 impl Asm {
@@ -34,7 +35,7 @@ impl Asm {
     pub fn cuts(&self) -> Vec<Cut> {
         self.doc.cables.iter().filter_map(|(k, c)| {
             let r = self.cables.runs.get(k).filter(|r| r.found())?;
-            let end = |s: Option<&app_doc::cables::Stop>| s.map_or(String::new(), |s| self.stop_name(s));
+            let end = |s: Option<&app_doc::cables::Stop>| s.map_or(Said::default(), |s| self.stop_name(s));
             Some(Cut { cable: *k, name: c.name.clone(), what: made(c, r), long: r.length, cut: r.length + c.spare, from: end(c.stops.first()), to: end(c.stops.last()), elbows: if c.elbows { r.bends().map_or(0, |b| b.bends.len()) } else { 0 } })
         }).collect()
     }
@@ -42,9 +43,9 @@ impl Asm {
 /// The same as a table for spreadsheets, wire by wire where there are some.
 pub fn csv(a: &Asm) -> String {
     let q = |s: &str| if s.contains([',', '"', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() };
-    let mut out = String::from("Cable,Made from,Length (mm),Cut to (mm),From,To,Elbows,Wire,Colour,mm2,Wire from,Wire to\n");
+    let mut out = String::from(say!("Cable,Made from,Length (mm),Cut to (mm),From,To,Elbows,Wire,Colour,mm2,Wire from,Wire to\n"));
     for l in a.cuts() {
-        let one = format!("{},{},{:.1},{:.1},{},{},{}", q(&l.name), q(&l.what), l.long, l.cut, q(&l.from), q(&l.to), l.elbows);
+        let one = format!("{},{},{:.1},{:.1},{},{},{}", q(&l.name), q(l.what.english()), l.long, l.cut, q(l.from.english()), q(l.to.english()), l.elbows);
         let w = &a.doc.cables[&l.cable].wires;
         if w.is_empty() { out += &format!("{one},,,,,\n"); }
         for w in w { out += &format!("{one},{},{},{},{},{}\n", q(&w.name), q(&w.color), w.mm2, q(&w.from), q(&w.to)); }
@@ -60,7 +61,7 @@ fn grow(a: &Asm, k: u32, from: Vec2, way: Vec2, by: Option<u32>, deep: usize, ou
     if out.iter().any(|t| t.cable == k) || deep > 8 { return; }
     let mut at = vec![0.0];
     for s in &r.spans { at.push(at[at.len() - 1] + s.0); }
-    let mut ids: Vec<(u32, String)> = c.stops.iter().enumerate().map(|(i, s)| (s.id, if i == 0 || i + 1 == c.stops.len() { a.stop_name(s) } else { String::new() })).collect();
+    let mut ids: Vec<(u32, String)> = c.stops.iter().enumerate().map(|(i, s)| (s.id, if i == 0 || i + 1 == c.stops.len() { a.stop_name(s).english().into() } else { String::new() })).collect();
     if at.len() != ids.len() { at = (0..ids.len()).map(|i| r.length * i as f64 / (ids.len() - 1).max(1) as f64).collect(); }
     // it hangs on the other one with its far end
     if by.is_some_and(|b| c.stops.last().and_then(|s| s.tie).is_some_and(|t| t.0 == b)) && c.stops.first().and_then(|s| s.tie).is_none_or(|t| Some(t.0) != by) { let l = at[at.len() - 1]; at = at.iter().rev().map(|v| l - v).collect(); ids.reverse(); }
@@ -136,7 +137,7 @@ fn tables(a: &Asm, l: &[Twig]) -> Vec<Table> {
     let mut out = vec![];
     let cuts = a.cuts();
     let own: Vec<&Cut> = l.iter().filter_map(|t| cuts.iter().find(|c| c.cable == t.cable)).collect();
-    out.push(Table { head: vec!["Cable", "Made from", "Length", "Cut to", "From", "To"], wide: vec![26.0, 40.0, 16.0, 16.0, 38.0, 38.0], rows: own.iter().map(|c| vec![c.name.clone(), c.what.clone(), n1(c.long), n1(c.cut), c.from.clone(), c.to.clone()]).collect(), dots: vec![None; own.len()] });
+    out.push(Table { head: vec!["Cable", "Made from", "Length", "Cut to", "From", "To"], wide: vec![26.0, 40.0, 16.0, 16.0, 38.0, 38.0], rows: own.iter().map(|c| vec![c.name.clone(), c.what.english().into(), n1(c.long), n1(c.cut), c.from.english().into(), c.to.english().into()]).collect(), dots: vec![None; own.len()] });
     let many = l.len() > 1;
     let mut w = Table { head: vec!["Wire", "Colour", "mm²", "From", "To", "Cable"], wide: vec![26.0, 22.0, 12.0, 28.0, 28.0, 26.0], rows: vec![], dots: vec![] };
     if !many { w.head.pop(); w.wide.pop(); }
@@ -265,14 +266,14 @@ impl App {
         let Some(s) = l.get(p.at) else { return };
         let name = format!("{}.{end}", crate::files::safe(&if end == "pdf" && l.len() > 1 { format!("{} cables", self.work().map_or(String::new(), |w| w.part.name.clone())) } else { s.name.clone() }));
         let at = p.at;
-        crate::dialog::save(self, "Save the cable drawing", &name, (if end == "pdf" { "PDF" } else { "DXF drawing" }, end), move |a, to| a.cable_flat_write(&to, &l, at));
+        crate::dialog::save(self, say!("Save the cable drawing"), Said::name(name), (if end == "pdf" { Said::same("PDF") } else { say!("DXF drawing") }, end), move |a, to| a.cable_flat_write(&to, &l, at));
     }
     /// All sheets as a PDF, or one as a DXF or SVG.
     pub fn cable_flat_write(&mut self, to: &PathBuf, l: &[Drawing], at: usize) { let r = write(to, l, at); self.exported(to, r); }
 }
-fn write(to: &PathBuf, l: &[Drawing], at: usize) -> Result<(), String> {
+fn write(to: &PathBuf, l: &[Drawing], at: usize) -> Result<(), Said> {
     let end = to.extension().map_or(String::new(), |e| e.to_string_lossy().to_lowercase());
-    let one = l.get(at).ok_or("There is no such cable")?;
+    let one = l.get(at).ok_or(say!("There is no such cable"))?;
     let bytes = match &end[..] { "dxf" => one.dxf().into_bytes(), "svg" => one.svg().into_bytes(), _ => app_paper::pdf(&l.iter().collect::<Vec<_>>()) };
     app_doc::file::replace(to, &bytes)
 }
@@ -296,13 +297,13 @@ pub fn page(v: &mut V<'_>) -> Option<El> {
     // in a small window the buttons stand below the name
     let slim = a.stage().w < 900.0;
     let mut head = None;
-    let name = row().min_h(44.0).gap(8.0).kid(icon(if stiff { "pipe" } else { "cable" }, 20.0).ink(t.ink2)).kid(col().grow(1.0).kid(line(format!("{} laid flat", s.name), size(18.0).weight(600), t.ink)).kid(para(if stiff { "As the bench needs it: what to cut off, how to bend or join it" } else { "As the bench needs it: what to cut off, which wire goes where" }, body(), t.ink2)));
+    let name = row().min_h(44.0).gap(8.0).kid(icon(if stiff { "pipe" } else { "cable" }, 20.0).ink(t.ink2)).kid(col().grow(1.0).kid(line(say!("{} laid flat", s.name), size(18.0).weight(600), t.ink)).kid(para(if stiff { say!("As the bench needs it: what to cut off, how to bend or join it") } else { say!("As the bench needs it: what to cut off, which wire goes where") }, body(), t.ink2)));
     let mut top = row().min_h(44.0).gap(8.0);
     if !slim { top = top.kid(name.grow(1.0)); } else { head = Some(name); }
-    if many > 1 { top = top.kid(ib(t, "left", false, go(-1)).tip("The one before", "", "")).kid(text(format!("{} of {many}", p.at + 1), body().even()).ink(t.ink2)).kid(ib(t, "right", false, go(1)).id("next-cable").tip("The next one", "", "")); }
+    if many > 1 { top = top.kid(ib(t, "left", false, go(-1)).tip(say!("The one before"), "", "")).kid(text(say!("{} of {many}", p.at + 1), body().even()).ink(t.ink2)).kid(ib(t, "right", false, go(1)).id("next-cable").tip(say!("The next one"), "", "")); }
     let real = p.real;
-    top = top.kid(btn(t, None, if real { "On a normal sheet" } else { "As large as it is" }, Look::Quiet, act(move |a| { if let Some(p) = a.asm_mut().and_then(|a| a.cables.page.as_mut()) { p.real = !real; } a.dirty = true; })).id("cable-real").tip("As large as it is", "", "On long paper, so that the wires can be laid on it"))
-        .kid(btn(t, Some("export"), "DXF", Look::Plain, act(|a| a.cable_flat_save("dxf")))).kid(btn(t, Some("export"), "PDF", Look::Plain, act(|a| a.cable_flat_save("pdf"))).id("cable-pdf")).kid(ib(t, "close", false, act(|a| a.cable_flat(None))).tip("Close", "Esc", ""));
+    top = top.kid(btn(t, None, if real { say!("On a normal sheet") } else { say!("As large as it is") }, Look::Quiet, act(move |a| { if let Some(p) = a.asm_mut().and_then(|a| a.cables.page.as_mut()) { p.real = !real; } a.dirty = true; })).id("cable-real").tip(say!("As large as it is"), "", say!("On long paper, so that the wires can be laid on it")))
+        .kid(btn(t, Some("export"), "DXF", Look::Plain, act(|a| a.cable_flat_save("dxf")))).kid(btn(t, Some("export"), "PDF", Look::Plain, act(|a| a.cable_flat_save("pdf"))).id("cable-pdf")).kid(ib(t, "close", false, act(|a| a.cable_flat(None))).tip(say!("Close"), "Esc", ""));
     Some(col().id("cable-page").cover().solid().fill(t.case).pads(14.0, 24.0, 20.0, 24.0).gap(if slim { 4.0 } else { 10.0 }).maybe(head).kid(top).kid(paper))
 }
 
@@ -312,14 +313,14 @@ pub fn list(v: &V<'_>, a: &Asm) -> Option<El> {
     if a.doc.cables.is_empty() { return None; }
     let num = |s: String, w: f32, c| row().w(w).shrink(0.0).justify(Put::End).kid(text(s, body().even()).ink(c));
     let top = |s: &str, w: f32| row().w(w).shrink(0.0).justify(Put::End).kid(line(s, small(), t.ink3));
-    let mut e = col().kid(row().min_h(44.0).margin(18.0, 0.0, 0.0, 0.0).gap(8.0).kid(line("Cables, hoses and pipes", size(16.0).weight(600), t.ink).grow(1.0)).kid(btn(t, Some("export"), "Save as a table", Look::Plain, act(|a| a.save_cables())).id("cable-table").tip("Save as a table", "", "With every wire, its colour and where it goes")))
-        .kid(row().min_h(30.0).pad(8.0, 0.0).gap(12.0).kid(line("Cable", small(), t.ink3).grow(1.0)).kid(top("Length", 76.0)).kid(top("Cut to", 76.0)));
+    let mut e = col().kid(row().min_h(44.0).margin(18.0, 0.0, 0.0, 0.0).gap(8.0).kid(line(say!("Cables, hoses and pipes"), size(16.0).weight(600), t.ink).grow(1.0)).kid(btn(t, Some("export"), say!("Save as a table"), Look::Plain, act(|a| a.save_cables())).id("cable-table").tip(say!("Save as a table"), "", say!("With every wire, its colour and where it goes"))))
+        .kid(row().min_h(30.0).pad(8.0, 0.0).gap(12.0).kid(line(say!("Cable"), small(), t.ink3).grow(1.0)).kid(top(word!("Length"), 76.0)).kid(top(word!("Cut to"), 76.0)));
     for (i, c) in a.cuts().into_iter().enumerate() {
         let k = c.cable;
-        let what = if c.elbows > 0 { format!("{}, {}", c.what, count(c.elbows, "elbow", "elbows")) } else { c.what };
+        let what = if c.elbows > 0 { Said::join([c.what, say!("{n} elbow|{n} elbows", n = c.elbows)], ", ") } else { c.what };
         e = e.kid(row().id(("cut", i)).min_h(38.0).pad(8.0, 0.0).gap(12.0).round(R2).line_top(t.line2).hover(t.hover).cursor(app_ui::el::Cursor::Hand).click(act(move |a| { if let Some(q) = a.asm_mut() { q.list = false; } a.asm_pick(Some(super::On::Cable(k)), false); }))
-            .kid(row().grow(1.0).gap(8.0).kid(icon(super::cables::icon(&a.doc.cables[&k].sort), 18.0).ink(t.ink2)).kid(col().grow(1.0).shrink(1.0).pad(0.0, 5.0).kid(para(c.name, mid(), t.ink)).kid(para(format!("{what}. {} to {}", c.from, c.to), small(), t.ink2))))
-            .kid(num(format!("{} mm", n1(c.long)), 76.0, t.ink2)).kid(num(format!("{} mm", n1(c.cut)), 76.0, t.ink)).tip("Click shows where it runs", "", ""));
+            .kid(row().grow(1.0).gap(8.0).kid(icon(super::cables::icon(&a.doc.cables[&k].sort), 18.0).ink(t.ink2)).kid(col().grow(1.0).shrink(1.0).pad(0.0, 5.0).kid(para(c.name, mid(), t.ink)).kid(para(say!("{what}. {} to {}", c.from, c.to), small(), t.ink2))))
+            .kid(num(format!("{} mm", n1(c.long)), 76.0, t.ink2)).kid(num(format!("{} mm", n1(c.cut)), 76.0, t.ink)).tip(say!("Click shows where it runs"), "", ""));
     }
     Some(e)
 }
@@ -328,7 +329,7 @@ impl App {
         let Some(a) = self.asm() else { return };
         let text = csv(a);
         let name = format!("{} cables.csv", crate::files::safe(&self.work().map_or(String::new(), |w| w.part.name.clone())));
-        crate::dialog::save(self, "Save the cables as a table", &name, ("Table", "csv"), move |a, p| { let r = app_doc::file::replace(&p, text.as_bytes()); a.exported(&p, r); });
+        crate::dialog::save(self, say!("Save the cables as a table"), Said::name(name), (say!("Table"), "csv"), move |a, p| { let r = app_doc::file::replace(&p, text.as_bytes()); a.exported(&p, r); });
     }
 }
 
@@ -362,7 +363,7 @@ pub fn command(words: &[String]) -> Result<(), String> {
     f.app.open_path(file);
     let mut s = shot::Script::new(f, app_draw::Size { w: 1600, h: 940 }, 1.0, app_draw::Power::Thrifty);
     s.rest()?;
-    if s.f.app.works.is_empty() { return Err(s.f.app.say.as_ref().map_or("It cannot be opened".into(), |s| s.text.clone())); }
+    if s.f.app.works.is_empty() { return Err(s.f.app.say.as_ref().map_or("It cannot be opened".into(), |s| s.text.english().to_string())); }
     let id = s.f.app.works.iter().find(|w| w.asm.as_ref().is_some_and(|a| name.as_ref().map_or(!a.doc.cables.is_empty(), |n| w.part.name == *n))).map(|w| w.id).ok_or("There is no assembly with a cable in this file")?;
     s.f.app.go(Some(id));
     s.rest()?;
@@ -371,9 +372,9 @@ pub fn command(words: &[String]) -> Result<(), String> {
     let mut bad = vec![];
     for (k, c) in &a.doc.cables {
         let Some(r) = a.cables.runs.get(k) else { bad.push(format!("{}: it was not laid", c.name)); continue };
-        let ends = |s: Option<&app_doc::cables::Stop>| s.map_or(String::new(), |s| a.stop_name(s));
-        if r.found() { println!("{}: {} mm, cut to {} mm, {}, {} to {}", c.name, n1(r.length), n1(r.length + c.spare), made(c, r), ends(c.stops.first()), ends(c.stops.last())); } else { println!("{}: {} to {}", c.name, ends(c.stops.first()), ends(c.stops.last())); }
-        for w in &r.wrong { let say = super::cables::say(a, *k, w); println!("  {say}"); if w.bad() { bad.push(format!("{}: {say}", c.name)); } }
+        let ends = |s: Option<&app_doc::cables::Stop>| s.map_or(String::new(), |s| a.stop_name(s).english().to_string());
+        if r.found() { println!("{}: {} mm, cut to {} mm, {}, {} to {}", c.name, n1(r.length), n1(r.length + c.spare), made(c, r).english(), ends(c.stops.first()), ends(c.stops.last())); } else { println!("{}: {} to {}", c.name, ends(c.stops.first()), ends(c.stops.last())); }
+        for w in &r.wrong { let say = super::cables::say(a, *k, w).english().to_string(); println!("  {say}"); if w.bad() { bad.push(format!("{}: {say}", c.name)); } }
     }
     if let Some(t) = table { app_doc::file::replace(&t, csv(a).as_bytes())?; }
     if let Some(to) = paper {

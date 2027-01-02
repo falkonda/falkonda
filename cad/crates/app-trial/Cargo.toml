@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 app-doc = { path = "../app-doc" }
+app-flow = { path = "../app-flow" }
 app-solve = { path = "../app-solve" }
 app-stage = { path = "../app-stage" }
 kern-math.workspace = true

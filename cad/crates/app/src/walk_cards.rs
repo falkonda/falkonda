@@ -17,6 +17,8 @@ pub fn press(d: &mut Desk, words: &str) {
 
 fn new(d: &mut Desk) { d.go("home; click New project; key Enter"); }
 fn block(d: &mut Desk) { new(d); d.tool("block").go("type 12; key Tab; type 60; key Tab; type 40; key Enter"); }
+/// A hollow box cut in two.
+fn halves(d: &mut Desk) { new(d); d.cut_in_two(); }
 fn rod(d: &mut Desk) { new(d); d.tool("cylinder").go("type 30; key Tab; type 10; key Enter"); }
 /// A box drawn on top of the block, right in the tool.
 fn drawn(d: &mut Desk) {
@@ -71,6 +73,8 @@ fn bosses(d: &mut Desk) { block(d); d.hit(-15.0, 0.0, 12.0).tool("block").go("ty
 /// A bridge between two lines, in the hand or with a wire along all three.
 fn bridged(d: &mut Desk, done: bool) {
     crate::walk_space::two_ends(d);
+    // in a low window the upper end lies behind the tools for the view
+    if d.s.size.h < 600 { d.go("key Home; wait 600; move 450 300; wheel -300; wait 300"); }
     d.tool("bridge");
     for (x, y, z) in [(-20.0, 0.0, 0.0), (0.0, 20.0, 30.0)] { d.hit(x, y, z).go("wait 300"); }
     if done { d.s.f.app.alter_tool(|d| if let Does::Bridge(q) = d { q.whole = true; }); d.go("wait 300; key Enter; wait 300; key W; type 4; wait 300"); }
@@ -93,7 +97,7 @@ fn dots(d: &mut Desk) {
 }
 fn copies(d: &mut Desk) {
     block(d);
-    d.go("key H; click Own size; click On top").hit(-20.0, 4.0, 12.0).go("key Enter; step Hole; key P; click In rows; wait 300");
+    d.go("key H; click Own size; click Simple").hit(-20.0, 4.0, 12.0).go("key Enter; step Hole; key P; click Rectangular; wait 300");
     d.s.f.app.alter_tool(|x| if let Does::Pattern(p) = x && let app_doc::steps::Array::Grid(g) = &mut p.how { (g.n, g.gap) = (4.0.into(), 13.0.into()); });
     d.go("wait 400");
 }
@@ -136,7 +140,7 @@ fn holes_of(d: &mut Desk) {
     d.go("key C").click(-18.0, -8.0).go("type 5; key Enter; key Esc; key Esc").click(-15.5, -8.0);
     pen(d, "repeat");
     let (s, id) = { let s = d.app().session().unwrap(); (s.step, s.repeats[0].id) };
-    for (k, v) in [("many", "4"), ("apart", "12"), ("rows", "2"), ("beside", "16")] { d.s.f.app.edit(|p| p.set_text(&app_doc::At::Step(s, app_doc::Key(k, id)), v)).unwrap(); }
+    for (k, v) in [("many", "4"), ("apart", "12"), ("rows", "2"), ("beside", "16")] { d.s.f.app.edit(|p| p.set_text(&app_doc::At::Step(s, app_doc::Key(k, id)), v).map_err(Into::into)).unwrap(); }
     d.go("wait 100");
     let at = d.app().session().unwrap().repeats[0].id;
     d.s.f.app.flip_copy(at, (2, 1));
@@ -165,6 +169,8 @@ fn lid(d: &mut Desk) {
     block(d);
     d.pile_up(&[(20.0, vec![h(Fit::Thread, "M5", Head::None, &four), h(Fit::Clear, "M6", Head::None, &[(0.0, 0.0)]), h(Fit::Clear, "M3", Head::None, &[(0.0, 14.0)])]), (10.0, vec![h(Fit::Clear, "M5", Head::Sunk, &four), h(Fit::Clear, "M6", Head::Cone, &[(0.0, 0.0)])])]);
 }
+/// Three tabs are too many for the smallest window: the one of the housing is closed, and it still stands there.
+fn housing(d: &mut Desk) { new(d); d.tool("block").go("type 20; key Tab; type 60; key Tab; type 40; key Enter").housed(); d.tabless("Housing"); }
 fn stack(d: &mut Desk) { block(d); d.pile_up(&[(20.0, vec![]), (6.0, vec![])]); }
 
 /// A curve with waves round a circle, and an empty sketch on the floor.
@@ -176,6 +182,9 @@ fn flower(d: &mut Desk) {
 }
 
 pub const CARDS: &[(&str, Setup)] = &[
+    ("mould 1", |d| { d.put_tub(true); d.tool("mould").go("wait 900"); }),
+    ("mould 2", |d| { d.put_tub(true); d.tool("mould").go("wait 900"); press(d, "Silicone"); d.go("wait 900"); }),
+    ("mould 3", |d| { d.put_tub(false); d.tool("mould").go("wait 900"); press(d, "Printed"); d.go("wait 900"); press(d, "Another number"); press(d, "Make it thicker or thinner"); }),
     ("run 1", |d| { d.bring_barrier(true); d.go("click Simulate; wait 500"); }),
     ("run 2", |d| { d.bring_barrier(true); d.go("click Simulate; wait 500; run 0.3; press SW1; run 0.4"); }),
     ("run 4", |d| { d.bring_swing(); d.s.f.app.asm_edit(|a| { a.runs.loose = a.mech.components()[2..].iter().map(|c| c.id.number()).collect(); Ok(()) }); d.go("click Simulate; wait 300"); }),
@@ -189,6 +198,13 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("norms 6", |d| { bench(d); d.go("type cap; key Enter; wait 200").fill(-15.0, 0.0, 12.0).go("click Done; wait 200"); let c = d.a_norm(); d.s.f.app.norms_edit(c); d.go("wait 300"); }),
     ("norms 7", |d| { bench(d); d.go("type cap; key Enter; wait 200").fill(-15.0, 0.0, 12.0).go("click Done; wait 200"); let c = d.a_norm(); d.s.f.app.asm_pick(Some(crate::asm::On::Comp(c)), false); d.go("wait 300"); }),
     ("norms 8", |d| { block(d); d.go("key Esc"); d.s.f.app.open_norms(); d.go("wait 100; type cap; key Enter; wait 300"); let p = d.on(10.0, 5.0, 12.0); d.go(&format!("click {} {}; wait 500", p.x, p.y)); }),
+    ("many 1", |d| { new(d); d.copied(0); }),
+    ("many 2", |d| { new(d); d.copied(1); }),
+    ("many 3", |d| { new(d); d.copied(2); }),
+    ("many 4", |d| { new(d); d.copied(3); }),
+    ("many 5", |d| { new(d); d.copied(4); }),
+    ("many 6", |d| { new(d); d.copied(5); }),
+    ("many 7", |d| { new(d); d.copied(6); }),
     ("cable 1", |d| { d.bring_case(); d.go("wait 500; key C; wait 200"); }),
     ("cable 2", |d| { d.bring_case(); d.bring_cable(); }),
     ("cable 3", |d| { d.bring_case(); d.bring_cable(); let k = d.app().asm().unwrap().cable().unwrap(); d.s.f.app.cable_edit(k, |c| for n in ["4", "5"] { c.wires.push(app_doc::cables::Wire { name: n.into(), color: "GN".into(), ..Default::default() }); }); d.go("wait 900"); }),
@@ -196,7 +212,7 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("cable 5", |d| { d.bring_case(); d.bring_cable(); d.go("click Hose; wait 600"); d.press_id("cable-fixed"); }),
     ("cable 6", |d| { d.bring_case(); d.bring_cable(); d.go("key Esc; key Esc; wait 300"); }),
     ("cable 7", |d| { d.bring_case(); d.bring_cable(); d.press_id("cable-flat"); }),
-    ("cable 8", |d| { d.bring_case(); d.bring_cable(); d.go("key Esc; click Parts list; wait 300"); }),
+    ("cable 8", |d| { d.bring_case(); d.bring_cable(); d.go("key Esc"); d.s.f.app.show_list(true); d.go("wait 300"); }),
     ("fasten 1", |d| { lid(d); d.go("key F; wait 1500"); }),
     ("fasten 2", |d| { lid(d); d.go("key F; wait 1500; click Fill 5 holes; wait 5500"); }),
     ("fasten 3", |d| { stack(d); d.s.f.app.last.fasten.ask.many = 4; d.go("key F; wait 600"); let p = d.on(22.0, 12.0, 26.0); d.go(&format!("move {} {}; wait 300", p.x, p.y)); }),
@@ -254,7 +270,7 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("curvature", |d| { round(d); d.tool("bends").go("wait 400"); }),
     ("edge joins", |d| { block(d); d.go("key F").hit(30.0, 0.0, 12.0).go("type 4; key Enter; wait 200").tool("joins").go("wait 400"); }),
     ("reflection lines", |d| { round(d); d.tool("reflect").go("wait 300"); }),
-    ("project 1", round), ("project 2", |d| { round(d); d.go("click Engraved; wait 400"); }), ("project 3", |d| { round(d); d.go("click Raised; type 3; wait 400"); }),
+    ("project 1", round), ("project 2", |d| { round(d); d.go("click Engraved; wait 400"); }), ("project 3", |d| { round(d); d.go("click Embossed; type 3; wait 400"); }),
     ("spline 1", |d| { sheet(d); d.go("key B; click Runs through"); }),
     ("spline 2", |d| { sheet(d); d.go("key B; click Runs through").click(-24.0, 0.0).click(-8.0, 12.0).click(8.0, -8.0).hover(20.0, 4.0).go("wait 300"); }),
     ("spline 3", |d| { sheet(d); d.go("key B; click Is pulled").click(-24.0, 0.0).click(-8.0, 12.0).click(8.0, -8.0).hover(20.0, 4.0).go("wait 300"); }),
@@ -279,8 +295,8 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("hole 2", hole),
     ("hole 3", |d| { hole(d); d.go("click Threaded; wait 300"); }),
     ("hole 4", |d| { hole(d); d.go("click Insert; wait 300"); }),
-    ("hole 5", |d| { hole(d); d.go("click On top; click Stops at; wait 300"); }),
-    ("hole 6", |d| { hole(d); press(d, "Cone"); press(d, "On a circle"); }),
+    ("hole 5", |d| { hole(d); d.go("click Simple; click Stops at; wait 300"); }),
+    ("hole 6", |d| { hole(d); press(d, "Countersink"); press(d, "On a circle"); }),
     ("hole 7", |d| { hole(d); d.go("click All sizes; wait 300"); }),
     ("thread 1", |d| { rod(d); d.tool("thread"); }),
     ("thread 2", |d| { rod(d); d.tool("thread").hit(0.0, -5.0, 15.0).go("wait 400"); }),
@@ -303,7 +319,7 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("surface 10", |d| { block(d); d.hit(0.0, 0.0, 12.0).tool("sheet").hit(0.0, -20.0, 6.0).go("type 6; wait 400"); }),
     ("surface 11", |d| { cleft(d); d.go("wait 500"); }),
     ("surface 12", |d| { cleft(d); d.go("click One side; key Enter; wait 200"); let b = d.app().work().unwrap().skins()[0]; d.s.f.app.pick(crate::work::Sel::Body(b), false); d.go("key V; wait 400"); }),
-    ("surface 13", |d| { new(d); d.go("key Shift S; key 1; key C").click(0.0, 0.0).go("type 30; key Enter; key Esc; key Enter; key E; click Surface; type 16; key Enter; wait 200").tool("patch").hit(15.0, 0.0, 16.0).go("click Smooth; wait 500"); }),
+    ("surface 13", |d| { new(d); d.go("key Shift S; key 1; key C").click(0.0, 0.0).go("type 30; key Enter; key Esc; key Enter; key E; click Surface; type 16; key Enter; wait 200").tool("patch").hit(15.0, 0.0, 16.0).go("click Tangent; wait 500"); }),
     ("surface 14", |d| { waves(d, 2); d.tool("loft").go("key Enter; wait 300"); let b = d.app().work().unwrap().skins()[0]; d.s.f.app.pick(crate::work::Sel::Body(b), false); d.go("wait 300"); }),
     ("surface 15", |d| { block(d); d.tool("ruled").hit(0.0, 0.0, 12.0).go("type 10; wait 400"); }),
     ("surface 16", |d| { waves(d, 1); d.go("key E; click Surface; type 30; key Enter; wait 200").tool("ruled"); let m = d.app().work().unwrap().shown[0].seen.mesh.edges.iter().filter(|e| e.pts.iter().all(|p| p.z > 29.9)).map(|e| e.pts[e.pts.len() / 2]).next().unwrap(); d.hit(m.x, m.y, m.z).go("click A direction; type 14; wait 400"); }),
@@ -319,12 +335,17 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("split face 3", |d| { block(d); marked(d); d.tool("score").go("wait 300; click One way; wait 300"); }),
     ("pull", |d| { block(d); d.go("key Q").hit(0.0, 0.0, 12.0).go("wait 300"); }),
     ("pattern 1", four),
-    ("pattern 2", |d| { four(d); d.go("click In rows; wait 300"); }),
-    ("pattern 3", |d| { four(d); press(d, "In rows"); press(d, "Second direction"); }),
+    ("pattern 2", |d| { four(d); d.go("click Rectangular; wait 300"); }),
+    ("pattern 3", |d| { four(d); press(d, "Rectangular"); press(d, "Second direction"); }),
     ("mirror", |d| { block(d); d.go("key H").hit(20.0, 4.0, 12.0).go("key Enter; step Screw hole; key Shift M; wait 300"); }),
     ("split", |d| { block(d); d.tool("split").go("wait 300"); }),
     ("combine", |d| { block(d); d.tool("split").go("key Enter").tool("combine").go("wait 300"); }),
     ("move", |d| { block(d); d.go("key M; wait 300"); }),
+    ("bend body", |d| { block(d); d.tool("flex").go("wait 300"); }),
+    ("bend body 2", |d| { block(d); d.tool("flex").go("click Twist; wait 300"); }),
+    ("bend body 3", |d| { block(d); d.tool("flex").go("click Taper; click One direction; wait 300"); }),
+    ("bend body 4", |d| { block(d); d.tool("flex").go("click Stretch; wait 300"); }),
+    ("bend body 5", |d| { block(d); d.tool("flex").go("type 400; key Enter; wait 300"); }),
     ("move sizes", |d| { bosses(d); d.go("key M; click Each direction; wait 300"); }),
     ("plane", |d| { block(d); d.tool("plane").go("wait 300"); }),
     ("help 1", |d| { dots(d); d.go("key H; click M5"); press(d, "Points of a sketch"); d.hit(22.0, 8.0, 12.0).go("wait 300").hit(20.0, 8.0, 12.0).go("wait 400"); }),
@@ -332,7 +353,7 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("help 3", |d| { hole(d); press(d, "Pipe"); press(d, "NPT"); }),
     ("help 4", |d| { hole(d); press(d, "Pipe"); d.go("click All sizes; wait 300"); }),
     ("help 5", |d| { hole(d); press(d, "Own size"); press(d, "Tapered"); }),
-    ("help 6", |d| { hole(d); d.go("click Own size; click On top; key Enter").tool("axis").hit(12.0, 8.0, 10.0).go("wait 300"); }),
+    ("help 6", |d| { hole(d); d.go("click Own size; click Simple; key Enter").tool("axis").hit(12.0, 8.0, 10.0).go("wait 300"); }),
     ("help 7", |d| { block(d); d.tool("plane").go("click 3 points").hit(-30.0, -20.0, 12.0).hit(30.0, -20.0, 12.0).hit(30.0, 20.0, 0.0).go("wait 400"); }),
     ("help 8", |d| { rod(d); d.tool("plane").go("click Tangent").hit(0.0, -5.0, 15.0).go("wait 400"); }),
     ("help 9", |d| { block(d); d.tool("plane").go("click Across a line").hit(0.0, -20.0, 12.0).go("wait 400"); }),
@@ -344,6 +365,10 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("help f", |d| { rod(d); d.tool("thread").hit(0.0, -5.0, 15.0).go("wait 400"); press(d, "Pipe"); }),
     ("measure", |d| { block(d); d.go("key I").hit(0.0, -20.0, 12.0).hit(0.0, -20.0, 0.0).go("wait 300"); }),
     ("section", |d| { block(d); d.go("key X; wait 300"); }),
+    ("notes 1", |d| { block(d); d.tool("remark").go("wait 300"); }),
+    ("notes 2", |d| { block(d); d.tool("remark").hit(0.0, 0.0, 12.0).go("wait 200; type Drill this one only after the plate is glued on; key Enter").hit(20.0, 10.0, 12.0).go("wait 300"); }),
+    ("page 1", |d| { block(d); d.go("click Export; wait 200; click Somebody without this program; wait 900"); }),
+    ("page 2", |d| { block(d); d.go("click Export; wait 200; click Somebody without this program; click Rounded; wait 900; click Exact; wait 300"); }),
     ("text 1", |d| { block(d); d.tool("text3d"); }),
     ("text 2", |d| { block(d); d.tool("text3d").hit(0.0, 0.0, 12.0).go("type M8 x 20; wait 400"); }),
     ("letters 1", |d| { lettered(d); }),
@@ -355,7 +380,7 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("shove 1", |d| { plan_of(d); pen(d, "move"); d.click(0.0, 15.0).go("wait 300"); }),
     ("shove 2", |d| { plan_of(d); pen(d, "move"); d.click(0.0, 15.0); d.go("click Leave a copy"); d.s.f.app.moving_set("sk move x", 30.0); d.s.f.app.moving_set("sk move turn", 25.0); d.go("wait 300"); }),
     ("copies 1", |d| { plan_of(d); holes_of(d); d.go("wait 300"); }),
-    ("copies 2", |d| { plan_of(d); holes_of(d); d.go("click In a circle; wait 300"); }),
+    ("copies 2", |d| { plan_of(d); holes_of(d); d.go("click Circular; wait 300"); }),
     ("copies 3", |d| { plan_of(d); pen(d, "repeat"); d.click(0.0, 15.0).go("wait 300"); }),
     ("through 1", |d| { block(d); d.go("key H").hit(0.0, 0.0, 12.0).go("type 8; key Enter; key Esc; key Esc; key Shift S; key 2; wait 400; key P; click Cut through; wait 300"); }),
     ("corners 4", |d| { plan_of(d); pen(d, "split"); d.hover(0.3, 15.0).go("wait 300"); }),
@@ -363,6 +388,13 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("picture 1", |d| { new(d); bring_picture(d); }),
     ("picture 2", |d| { new(d); bring_picture(d); let (w, h) = (d.s.size.w as f32, d.s.size.h as f32); d.go(&format!("click {} {}; click {} {}; wait 300", w * 0.4, h * 0.5, w * 0.55, h * 0.5)); }),
     ("mesh", |d| { new(d); bring_plate(d, false); }),
+    ("net 1", |d| { new(d); bring_plate(d, false); d.go("click Mesh; wait 900"); }),
+    ("net 2", |d| { new(d); bring_plate(d, false); d.go("click Mesh; wait 900; key Esc").tool("mend").go("wait 900"); }),
+    ("net 3", |d| { new(d); bring_plate(d, true); d.go("click Mesh; wait 900; key Esc").tool("mend").go("click Small ones; wait 900"); }),
+    ("net 4", |d| { new(d); d.tool("ball").go("type 40; key Enter").tool("tomesh").go("wait 500; key Enter").tool("fewer").go("click 25 %; wait 900"); }),
+    ("net 5", |d| { new(d); d.tool("ball").go("type 40; key Enter").tool("tomesh").go("wait 500; key Enter").tool("calm").go("click Set a limit; wait 900"); }),
+    ("net 6", |d| { new(d); bring_plate(d, false); d.go("click Mesh; wait 900; key Esc").tool("unmesh").go("wait 900"); }),
+    ("net 7", |d| { new(d); bring_plate(d, false); d.go("click Mesh; wait 900; key Esc").hit(5.0, 5.0, 5.0).go("wait 900"); }),
     ("sheet 1", |d| { new(d); d.tool("plate"); }),
     ("sheet 2", |d| { new(d); d.tool("plate"); press(d, "Its own width"); }),
     ("sheet 3", |d| { line_in(d); d.tool("plate").go("click Bent line; wait 400"); }),
@@ -372,7 +404,13 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("hem 1", |d| { new(d); d.a_sheet().tool("hem").hit(0.0, -30.0, 1.0).go("wait 400"); }),
     ("hem 2", |d| { new(d); d.a_sheet().tool("hem").hit(0.0, -30.0, 1.0).go("click Rolled; wait 400"); }),
     ("fold 1", |d| { new(d); d.a_sheet(); d.go("key Shift S").hit(0.0, 0.0, 2.0).go("wait 400; key L").click(20.0, -30.0).click(20.0, 30.0).go("key Esc; key Esc; key Enter; wait 300").tool("fold").go("wait 400"); }),
-    ("fold 2", |d| { new(d); d.a_sheet(); d.go("key Shift S").hit(0.0, 0.0, 2.0).go("wait 400; key L").click(20.0, -30.0).click(20.0, 30.0).go("key Esc; key Esc; key Enter; wait 300").tool("fold").go("click Step; wait 400"); }),
+    ("fold 2", |d| { new(d); d.a_sheet(); d.go("key Shift S").hit(0.0, 0.0, 2.0).go("wait 400; key L").click(20.0, -30.0).click(20.0, 30.0).go("key Esc; key Esc; key Enter; wait 300").tool("fold").go("click Jog; wait 400"); }),
+    ("plastic 1", |d| { halves(d); d.tool("snapfit").go("wait 400"); }),
+    ("plastic 2", |d| { halves(d); d.tool("lip").go("wait 400"); press(d, "More sizes"); }),
+    ("plastic 3", |d| { halves(d); d.tool("boss").hit(0.0, 0.0, 2.0).go("wait 400; click One in each corner; wait 400"); }),
+    ("plastic 4", |d| { halves(d); d.tool("vent").hit(0.0, 0.0, 40.0).go("wait 400"); }),
+    ("plastic 5", |d| { halves(d); d.tool("feet").go("wait 400"); }),
+    ("plastic 6", |d| { new(d); d.a_sheet().tool("livinghinge").hit(0.0, 0.0, 2.0).go("wait 400"); }),
     ("flat 1", |d| { new(d); d.a_tray(); d.s.f.app.open_flat(None); d.go("wait 1800"); }),
     ("flat 2", |d| { new(d); d.a_tray(); d.s.f.app.open_flat(None); d.go("wait 1800; key Down; wait 300"); d.s.f.app.flat_try(); d.go("wait 300"); }),
     ("flat 3", |d| { new(d); d.a_tray(); d.s.f.app.open_flat(None); d.go("wait 1800"); d.s.f.app.flat_slide(0.45); d.go("key Home; wait 900"); }),
@@ -380,8 +418,30 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("flat 6", |d| { mount(d); d.s.f.app.open_flat(None); d.go("wait 1800"); }),
     ("flat 7", |d| { mount(d); d.s.f.app.open_flat(None); d.go("wait 1800; key Space; wait 1800"); }),
     ("flat 4", |d| { block(d); d.s.f.app.open_flat(None); d.go("wait 500"); }),
+    ("net 1", |d| { new(d); d.tool("net"); }),
+    ("net 2", |d| { new(d); d.tool("net").go("click Table; wait 900"); d.hit(0.0, 0.0, 720.0).go("wait 300"); }),
+    ("frame 1", |d| { d.a_table().go("wait 1500"); }),
+    ("frame 2", |d| { d.a_table().hit(600.0, 0.0, 720.0).go("wait 900"); }),
+    ("frame 3", |d| { d.a_table().hit(0.0, 0.0, 720.0).go("wait 300"); }),
+    ("frame 4", |d| { d.a_table().go("key Enter; wait 900"); }),
+    ("gusset 1", |d| { d.a_table().go("key Enter; wait 900").tool("gusset").go("wait 300"); }),
+    ("gusset 2", |d| { d.a_table().go("key Enter; wait 900").tool("gusset").go("click All 12 corners; wait 1500"); }),
+    ("endcap 1", |d| { d.a_table().go("key Enter; wait 900").tool("endcap").go("wait 1500"); }),
+    ("cuts 2", |d| { d.a_table().go("key Enter; wait 900").tool("endcap").go("wait 900; key Enter; wait 900"); d.s.f.app.open_paper(); d.go("wait 1500"); }),
+    ("cuts 1", |d| { d.a_table().go("key Enter; wait 900").tool("cutlist").go("wait 900"); }),
     ("fails 1", |d| { block(d); d.hit(30.0, -20.0, 6.0).go("key F; type 50; wait 400"); }),
+    ("place 1", |d| { housing(d); d.go("key I; click A new part; wait 1500"); }),
+    ("place 2", |d| { housing(d); d.go("key I; click A new part; wait 1500; key Shift S").hit(29.0, 0.0, 20.0).go("wait 1200"); }),
+    ("place 3", |d| { housing(d); d.cover(); }),
+    ("place 4", |d| { housing(d); d.cover(); let s = d.app().work().unwrap().part.steps[0].id; d.s.f.app.pick(crate::work::Sel::Step(s), false); d.go("wait 300"); }),
+    ("place 5", |d| { housing(d); d.cover(); d.s.f.app.back_to_assembly(); d.s.f.app.dirty = true; d.go("wait 500"); }),
     ("fails 2", |d| { block(d); d.hit(30.0, -20.0, 6.0).go("key F; type 50; key Enter; wait 400"); }),
+    ("paper view 1", |d| { new(d); d.draw_it(crate::walk_paper::SLANTED).go("click View A; wait 300"); }),
+    ("paper view 2", |d| { new(d); d.draw_it(crate::walk_paper::SHAFT).go("click From the left; wait 300"); }),
+    ("paper view 3", |d| { new(d); d.draw_it(crate::walk_paper::DISC).go("click View; wait 300"); }),
+    ("paper view 4", |d| { new(d); d.draw_it(crate::walk_paper::DISC).go("click Section A-A; wait 300"); }),
+    ("paper rules 1", |d| { new(d); d.draw_it(crate::walk_paper::DISC); d.s.f.app.paper_select(Some(crate::paper::On::Rules)); d.go("wait 300"); }),
+    ("paper rules 2", |d| { new(d); d.draw_it(crate::walk_paper::DISC); d.s.f.app.paper_select(Some(crate::paper::On::Rules)); d.s.f.app.rules_begin(); d.go("wait 1000; click A3; wait 1000"); }),
 ];
 
 fn walk(size: &'static str) {
@@ -411,8 +471,36 @@ fn every_card_fits_a_large_window() { walk("1600x940"); }
 #[test]
 fn every_card_fits_a_laptop() { walk("1280x720"); }
 #[test]
-fn every_card_fits_the_smallest_window() { walk("960x600"); }
+fn every_card_fits_the_smallest_window() { walk("960x540"); }
 /// Only for looking: `CARDS=folder SIZE=1600x940 LOOK=dark ONLY=curve`.
 #[test]
 #[ignore]
 fn pictures() { let s = std::env::var("SIZE").unwrap_or("1600x940".into()); walk(Box::leak(s.into_boxed_str())); }
+
+/// Whoever asks for less motion sees no gliding: the view jumps, at most once for each thing that comes in. Only colours still fade, for a
+/// quarter of a second.
+#[test]
+fn nothing_glides_when_it_should_not() {
+    let glides = |calm: bool, l: &[usize]| {
+        let mut d = Desk::new(&format!("calm-{calm}"));
+        d.s.f.app.desktop_asks(crate::desktop::Asks { calm, ..Default::default() });
+        d.go("light; wait 50");
+        let mut bad = vec![];
+        for i in l {
+            let (name, setup) = &CARDS[*i];
+            d.s.beats.clear();
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| setup(&mut d)));
+            d.go("key Home; wait 10");
+            let run = |f: &dyn Fn(&[(Option<app_stage::cam::Cam>, bool)]) -> bool| { let (mut n, mut most) = (0, 0); for w in d.s.beats.windows(2) { n = if f(w) { n + 1 } else { 0 }; most = most.max(n); } most };
+            let (cam, more) = (run(&|w| w[0].0.is_some() && w[1].0.is_some() && w[0].0 != w[1].0), run(&|w| w[0].1 && w[1].1));
+            if cam > 4 || more > 7 { bad.push(format!("{name}: the view moves {cam} times in a row, and {more} times something goes on")); }
+            d.go("key Esc; key Esc; key Esc");
+        }
+        bad
+    };
+    // with motion it does glide, or this test sees nothing
+    assert!(!glides(false, &[0, 1]).is_empty());
+    let l: Vec<usize> = (0..CARDS.len()).collect();
+    let bad = glides(true, &l);
+    assert!(bad.is_empty(), "{} cards move:\n{}", bad.len(), bad.join("\n"));
+}

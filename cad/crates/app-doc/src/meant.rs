@@ -1,5 +1,6 @@
 //! Which material a file of another program means. The name and the numbers of the file stay as they are; what it does not say comes from
 //! the material here that is closest, and that one is named (`Material::like`). A colour never decides what something is made of.
+use ecad_say::plain;
 use crate::materials::{Amount, Material, UNKNOWN, material};
 use crate::pic::Wear;
 
@@ -83,7 +84,7 @@ impl Stuff {
         let Some(base) = by_name.filter(fits).or_else(|| self.density.map(|d| heavy(d, self.metal))) else { return by_name.unwrap_or(&UNKNOWN) };
         let same = |a: f64, b: f64| (a - b).abs() <= 1e-3 * b.abs();
         if name == cut(base.name) && self.density.is_none_or(|d| same(d, base.density)) && self.more.iter().all(|(k, v)| same(*v, k.of(base))) && self.look.is_none_or(|l| l == base.look) { return base; }
-        let shown = if self.name.trim().is_empty() { format!("Material of {} g/cm³", crate::sums::number((self.density.unwrap_or(base.density) * 100.0).round() / 100.0)) } else { self.name.trim().to_string() };
+        let shown = if self.name.trim().is_empty() { plain!("Material of {} g/cm³", crate::sums::number((self.density.unwrap_or(base.density) * 100.0).round() / 100.0)) } else { self.name.trim().to_string() };
         let mut m = *base;
         for (k, v) in self.density.iter().map(|d| (Amount::Density, *d)).chain(self.more.iter().copied()) { let (lo, hi) = k.range(); if (lo..=hi).contains(&v) { *k.at(&mut m) = v; } }
         if let Some(l) = self.look { m.look = l; }

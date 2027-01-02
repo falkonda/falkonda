@@ -1,5 +1,6 @@
 //! Every number is a caliper: drag it and an engraved scale slides under a fixed line, pull away for finer steps,
 //! click to type a number or a sum.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::*;
 use crate::theme::*;
@@ -17,14 +18,14 @@ use std::rc::Rc;
 pub enum N { Doc(At), Own(&'static str), /** One of an assembly. */ Asm(crate::asm::nums::ANum), /** Of what a part is asked: whose, and which one. */ Trial(u32, &'static str) }
 
 #[derive(Clone, Debug)]
-pub struct Info { pub value: f64, pub sign: &'static str, pub kind: Kind, pub min: f64, pub max: f64, /** A sum, if it is one. */ pub sum: Option<String>, /** The parameter behind it. */ pub drives: Option<String>, pub name: String }
+pub struct Info { pub value: f64, pub sign: &'static str, pub kind: Kind, pub min: f64, pub max: f64, /** A sum, if it is one. */ pub sum: Option<String>, /** The parameter behind it. */ pub drives: Option<String>, pub name: Said }
 
 /// Width of one division.
 const PX: f32 = 13.0;
 
 /// A number that is being slid.
 #[derive(Clone, Debug)]
-pub struct Live { pub n: N, pub place: u64, raw: f64, pub value: f64, pub step: f64, /** Where the scale stands; it follows. */ pub at: f64, pub r: Rect, /** The scale goes away at this time. */ pub until: Option<f64>, pub moving: bool, bad: Option<String>, /** The number and the part when the hand took it. */ first: f64, was: Option<app_doc::Part> }
+pub struct Live { pub n: N, pub place: u64, raw: f64, pub value: f64, pub step: f64, /** Where the scale stands; it follows. */ pub at: f64, pub r: Rect, /** The scale goes away at this time. */ pub until: Option<f64>, pub moving: bool, bad: Option<Said>, /** The number and the part when the hand took it. */ first: f64, was: Option<app_doc::Part> }
 /// A number that is being typed.
 #[derive(Clone, Debug)]
 pub struct Typing {
@@ -40,7 +41,7 @@ const PAUSE: f64 = 220.0;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum How { /** In a list or a panel. */ Plain, /** On the part. */ Part, /** The number that says most about what is picked. */ Big, /** One of many in a table. */ Cell, /** Among the letters of the script. */ Code }
 
-fn division(kind: Kind, v: f64) -> f64 { match kind { Kind::Plain if v.abs() > 5.0 => 1.0, Kind::Count | Kind::Angle | Kind::Percent => 1.0, Kind::Plain => 0.01, Kind::Length => if v.abs() < 2.0 { 0.1 } else if v.abs() < 6.0 { 0.5 } else { 1.0 } } }
+fn division(kind: Kind, v: f64) -> f64 { match kind { Kind::Plain if v.abs() > 5.0 => 1.0, Kind::Count if v > 1000.0 => 10f64.powf(v.log10().floor() - 2.0), Kind::Count | Kind::Angle | Kind::Percent => 1.0, Kind::Plain => 0.01, Kind::Length => if v.abs() < 2.0 { 0.1 } else if v.abs() < 6.0 { 0.5 } else { 1.0 } } }
 
 /// How it is written out: sign, digits, and the unit where it says something.
 pub fn shown(i: &Info) -> (String, &'static str) { (format!("{}{}", i.sign, fmt(i.value, if i.kind == Kind::Count { 0 } else if i.value.abs() < 0.01 { 5 } else if i.value.abs() < 0.1 { 4 } else { 3 })), match i.kind { Kind::Angle => "°", Kind::Percent => "%", _ => "" }) }
@@ -49,23 +50,28 @@ pub fn place(at: &'static str, n: &N) -> u64 { key(("num", at, n)) }
 
 impl App {
     /// One division of the scale of a number.
-    fn division(&self, n: &N, i: &Info) -> f64 { if let N::Trial(id, k) = n && let Some(s) = self.trial_step(*id, k, i.value) { s } else if let N::Own(k) = n && let Some(s) = self.print_step(k).or_else(|| self.paper_step(k)).or_else(|| self.mill_number_step(k)) { s } else { division(i.kind, i.value) } }
+    fn division(&self, n: &N, i: &Info) -> f64 { if let N::Trial(id, k) = n && let Some(s) = self.trial_step(*id, k, i.value) { s } else if let N::Own(k) = n && let Some(s) = self.print_step(k).or_else(|| self.gears_step(k)).or_else(|| self.paper_step(k)).or_else(|| self.mill_number_step(k)) { s } else if let N::Asm(crate::asm::nums::ANum::Duty(..)) = n && i.kind == Kind::Plain { crate::asm::machines::step(i.value) } else { division(i.kind, i.value) } }
     pub fn info(&self, n: &N) -> Option<Info> {
         // the open sketch knows its own numbers, also those that are only tried out so far
         if let Some(id) = self.sk_num(n) { return self.sk_info(id); }
         let at = match n { N::Asm(q) => return self.asm_info(*q), N::Doc(at) => at, N::Own(k) if k.starts_with("sk ") => return self.sk_own_info(k), N::Own(k) => return self.own_info(k), N::Trial(id, k) => return self.trial_info(*id, k) };
         let w = self.work()?;
+        // what follows by itself is written nowhere, the engine has worked it out
+        if let At::Step(id, k) = at && let Some(app_doc::Does::Plastic(q)) = w.part.step(*id).map(|s| &s.does) && k.1 == 0 && q.has(k.0) && q.own(k.0).is_none() {
+            let (name, sign, kind) = q.about(k.0);
+            return Some(Info { value: w.worked_by(*id).and_then(|w| w.size(k.0)).unwrap_or(0.0), sign, kind, min: if kind == Kind::Angle { -360.0 } else { 0.0 }, max: if kind == Kind::Count { 24.0 } else { 10000.0 }, sum: None, drives: None, name: name.into() });
+        }
         let value = self.vals_of(n)?.of(&w.part.text(at)?).unwrap_or(0.0);
         let sum = w.part.text(at).filter(|t| !plain(t));
         Some(match at {
-            At::Param(p) => Info { value, sign: "", kind: Kind::Length, min: -10000.0, max: 10000.0, sum, drives: None, name: p.clone() },
-            At::Row(i, p) => Info { value, sign: "", kind: Kind::Length, min: -10000.0, max: 10000.0, sum, drives: None, name: format!("{}, {p}", w.part.variants.get(*i)?.name) },
+            At::Param(p) => Info { value, sign: "", kind: Kind::Length, min: -10000.0, max: 10000.0, sum, drives: None, name: Said::name(p.clone()) },
+            At::Row(i, p) => Info { value, sign: "", kind: match w.part.named(p) { Some(At::Step(id, k)) if k.0 == "size" => self.size_about(id, k.1).map_or(Kind::Length, |a| a.2), _ => Kind::Length }, min: -10000.0, max: 10000.0, sum, drives: None, name: Said::name(format!("{}, {p}", w.part.variants.get(*i)?.name)) },
             At::Step(id, k) => {
                 let s = w.part.step(*id)?;
                 // the number that one copy of a pattern has for itself is known by the step it belongs to
                 if k.0 == "own" && matches!(s.does, app_doc::Does::Pattern(_)) { let (of, q) = w.instead(*id, k.1)?; let i = self.info(&doc(of, q))?; return Some(Info { value, sum, drives: None, ..i }); }
-                let (name, sign, kind) = if k.0 == "size" { self.size_about(*id, k.1)? } else { let a = s.about(*k); (a.0.to_string(), a.1, a.2) };
-                let (min, max) = match (k.0, kind) { (_, Kind::Count) => (1.0, 400.0), ("low" | "high", _) => (-1e6, 1e6), (_, Kind::Plain) => (0.0, 1.0), ("bulge" | "pull" | "pull2", _) => (1.0, 1000.0), ("scale" | "sx" | "sy" | "sz", _) => (0.1, 100000.0), (_, Kind::Percent) => (0.0, 100.0), ("x" | "y" | "z", _) => (-10000.0, 10000.0), ("d", _) if matches!(s.does, app_doc::Does::Plane(_) | app_doc::Does::Sheet(_) | app_doc::Does::Extend(_) | app_doc::Does::Push(_)) => (-10000.0, 10000.0), ("taper", _) if matches!(s.does, app_doc::Does::Hole(_)) => (0.01, 150.0), ("taper", _) => (-60.0, 60.0), ("angle", _) if matches!(s.does, app_doc::Does::Ruled(_)) => (-180.0, 180.0), (_, Kind::Angle) => (-360.0, 360.0), _ => (0.0, 10000.0) };
+                let (name, sign, kind) = if k.0 == "size" { self.size_about(*id, k.1)? } else { let a = s.about(*k); (a.0, a.1, a.2) };
+                let (min, max) = match (k.0, kind) { ("m", _) if matches!(s.does, app_doc::Does::Gear(_)) => (0.1, 50.0), ("q", _) if matches!(s.does, app_doc::Does::Gear(_)) => (5.0, 30.0), ("shift", _) if matches!(s.does, app_doc::Does::Gear(_)) => (-1.5, 1.5), ("lean", _) if matches!(s.does, app_doc::Does::Gear(_)) => (-45.0, 45.0), ("n", _) if matches!(s.does, app_doc::Does::Plastic(_)) => (0.0, 24.0), ("along", _) => (-10000.0, 10000.0), (_, Kind::Count) if matches!(s.does, app_doc::Does::Meshed(_)) => (4.0, 1e8), (_, Kind::Count) => (1.0, 400.0), ("low" | "high", _) => (-1e6, 1e6), (_, Kind::Plain) => (0.0, 1.0), ("bulge" | "pull" | "pull2", _) => (1.0, 1000.0), ("wide", _) if matches!(s.does, app_doc::Does::Flex(_)) => (1.0, 1000.0), ("turn", _) if matches!(s.does, app_doc::Does::Flex(_)) => (-3600.0, 3600.0), ("more", _) => (-10000.0, 10000.0), ("scale" | "sx" | "sy" | "sz", _) => (0.1, 100000.0), (_, Kind::Percent) => (0.0, 100.0), ("x" | "y" | "z", _) => (-10000.0, 10000.0), ("d", _) if matches!(s.does, app_doc::Does::Plane(_) | app_doc::Does::Sheet(_) | app_doc::Does::Extend(_) | app_doc::Does::Push(_)) => (-10000.0, 10000.0), ("taper", _) if matches!(s.does, app_doc::Does::Hole(_)) => (0.01, 150.0), ("taper", _) => (-60.0, 60.0), ("angle", _) if matches!(s.does, app_doc::Does::Ruled(_)) => (-180.0, 180.0), (_, Kind::Angle) => (-360.0, 360.0), _ => (0.0, 10000.0) };
                 Info { value, sign, kind, min, max, sum, drives: w.part.driver(at).map(|d| d.0), name }
             }
         })
@@ -75,7 +81,7 @@ impl App {
     fn vals_of(&self, n: &N) -> Option<&app_doc::Values> { let w = self.work()?; if let N::Doc(At::Row(i, _)) = n { w.table.vals.get(*i) } else { Some(&w.vals) } }
 
     /// Writes a value. While a hand still moves, `done` is false and it all stays one step back.
-    pub fn set_num(&mut self, n: &N, v: f64, done: bool) -> Result<Option<String>, String> {
+    pub fn set_num(&mut self, n: &N, v: f64, done: bool) -> Result<Option<String>, Said> {
         if let Some(id) = self.sk_num(n) { return self.sk_set(id, v, done); }
         match n {
             N::Own(k) if k.starts_with("sk ") => self.sk_own_set(k, v, None, done),
@@ -84,7 +90,7 @@ impl App {
             N::Asm(q) => { let r = self.asm_set(*q, v); if done { self.settle(); } r.map(|()| None) }
             N::Doc(at) => {
                 let at = at.clone();
-                let r = self.change(!done, |p| p.set_value(&at, v));
+                let r = self.change(!done, |p| p.set_value(&at, v).map_err(Said::from));
                 if done { self.settle(); }
                 r
             }
@@ -129,7 +135,7 @@ impl App {
         let users = w.part.users_of(&p).len();
         if users < 2 { return; }
         let at = at.clone();
-        self.tell(&format!("{name} is now {} mm. {users} steps use it.", fmt(v, 3)), Some(("Only change it here", act(move |a| { a.undo(); let at = at.clone(); a.edit(|p| p.set_text(&at, &number(v))).ok(); }))));
+        self.tell(&say!("{name} is now {} mm. {users} steps use it.", fmt(v, 3)), Some((say!("Only change it here"), act(move |a| { a.undo(); let at = at.clone(); a.edit(|p| p.set_text(&at, &number(v)).map_err(Said::from)).ok(); }))));
     }
 
     /// Up and Down in a number: one division, ten with Shift, a tenth with Alt.
@@ -160,12 +166,12 @@ impl App {
         self.dirty = true;
     }
     /// What stands in the field so far, and whether it can be used.
-    pub fn typed_value(&self) -> Option<Result<f64, String>> {
+    pub fn typed_value(&self) -> Option<Result<f64, Said>> {
         let t = self.typing.as_ref()?;
         let i = self.info(&t.n)?;
         let v = match &t.n { N::Trial(..) => app_doc::sums::evaluate(&t.now, &|_| None), N::Own(k) if !k.starts_with("sk ") => app_doc::sums::evaluate(&t.now, &|_| None), n => self.vals_of(n)?.of(&t.now) };
         let low = if self.turns(&t.n) { -i.max } else { i.min };
-        Some(v.and_then(|v| if v < low - 1e-9 { Err(format!("Use {} or more", fmt(i.min, 3))) } else if v > i.max + 1e-9 { Err(format!("Use {} at most", fmt(i.max, 3))) } else { Ok(v) }))
+        Some(v.map_err(Said::from).and_then(|v| if v < low - 1e-9 { Err(say!("Use {} or more", fmt(i.min, 3))) } else if v > i.max + 1e-9 { Err(say!("Use {} at most", fmt(i.max, 3))) } else { Ok(v) }))
     }
     /// Typing ends without a word, and the part is what it was before.
     pub fn stop_typing(&mut self) { if let Some(was) = self.typing.take().and_then(|t| t.was) { self.typed_back(was); } }
@@ -192,18 +198,18 @@ impl App {
         self.dirty = true;
     }
     /// Writes what was typed. It stays one step back with what follows, until `settle`.
-    fn put_typed(&mut self, n: &N, v: f64, text: &str) -> Result<(), String> {
+    fn put_typed(&mut self, n: &N, v: f64, text: &str) -> Result<(), Said> {
         match n {
             N::Own(k) => { self.own_set(k, v); Ok(()) }
             N::Trial(id, k) => { self.trial_number(*id, k, v); Ok(()) }
             N::Asm(q) => self.asm_set(*q, v),
             N::Doc(at) if v < 0.0 && self.turns(n) => { let at = at.clone(); self.push_in(&at, v, text) }
             // a parameter stays behind the number when a plain number is typed
-            N::Doc(at) => { let at = at.clone(); self.change(false, |p| if plain(text) { p.set_value(&at, v).map(|_| ()) } else { p.set_text(&at, text) }) }
+            N::Doc(at) => { let at = at.clone(); self.change(false, |p| if plain(text) { p.set_value(&at, v).map(|_| ()).map_err(Said::from) } else { p.set_text(&at, text).map_err(Said::from) }) }
         }
     }
     /// What was typed stays.
-    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) | N::Asm(_) => self.settle(), N::Trial(..) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("form ") || k.starts_with("paper ") || k.starts_with("print ") || k.starts_with("mill ") { self.settle(); } } }
+    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) | N::Asm(_) => self.settle(), N::Trial(..) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("bar ") || k.starts_with("form ") || k.starts_with("paper ") || k.starts_with("print ") || k.starts_with("mill ") { self.settle(); } } }
 
     /// Typing is over. Unless it was called off, what stands there is taken if it works.
     pub fn typed(&mut self, keep: bool, enter: bool, text: Option<String>) {
@@ -245,7 +251,7 @@ impl App {
     // ---- the control ----
     pub fn num(&self, n: N, at: &'static str, how: How) -> El { self.num_as(n, at, how, None, self.t.ink) }
     /// `say` writes it another way, for example with "× 45°" behind it.
-    pub fn num_as(&self, n: N, at: &'static str, how: How, say: Option<&dyn Fn(f64) -> String>, ink: Color) -> El {
+    pub fn num_as(&self, n: N, at: &'static str, how: How, say: Option<&dyn Fn(f64) -> ecad_say::Said>, ink: Color) -> El {
         let t = self.t;
         let Some(i) = self.info(&n) else { return row() };
         let k = place(at, &n);
@@ -257,18 +263,18 @@ impl App {
             let sum = !plain(&q.now);
             let bad = matches!(v, Some(Err(_))) && !matches!(q.now.trim(), "" | "-");
             let f = field(Field {
-                text: q.first.clone(), hint: String::new(), ty: ty(fs, weight), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: app_ui::el::Put::End,
+                text: q.first.clone(), hint: Said::default(), ty: ty(fs, weight), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: app_ui::el::Put::End,
                 change: Some(Rc::new(|s| act(move |a| { if let Some(q) = &mut a.typing { q.now = s.clone(); } a.dirty = true; }))),
                 enter: Some(Rc::new(|s| act(move |a| a.typed(true, true, Some(s.clone()))))), leave: Some(Rc::new(|s| act(move |a| a.typed(true, false, Some(s.clone()))))), cancel: Some(act(|a| a.typed(false, false, None))),
-            }).id(k).h(h).pad(if how == How::Code { 4.0 } else { 7.0 }, 0.0).round(R1).fill(t.field).ring(1.5, if bad { t.red } else { t.blue });
+            }).id(k).named(i.name.clone()).wrong(bad).h(h).pad(if how == How::Code { 4.0 } else { 7.0 }, 0.0).round(R1).fill(t.field).ring(1.5, if bad { t.red } else { t.blue });
             let wide = field_wide(&q.now, fs, how);
             // what a sum comes to, or what is wrong with it, stands right below
-            let below = match v { Some(Err(e)) if bad => Some((e, t.red)), Some(Ok(v)) if sum => Some((format!("= {}", fmt(v, 3)), t.ink2)), _ => None };
-            return f.w(wide).maybe(below.map(|(s, c)| row().hang(app_ui::el::To::Key(k), app_ui::el::Side::BelowEnd, 5.0).pad(8.0, 4.0).max_w(230.0).round(R2).floats(t).through().kid(para(s, size(14.0), c))));
+            let below = match v { Some(Err(e)) if bad => Some((e, t.red)), Some(Ok(v)) if sum => Some((say!("= {}", fmt(v, 3)), t.ink2)), _ => None };
+            return f.w(wide).maybe(below.map(|(s, c)| row().hang(app_ui::el::To::Key(k), app_ui::el::Side::BelowEnd, 5.0).pad(8.0, 4.0).max_w(230.0).round(R2).floats(t).through().kid(para(s, size(14.0), c).loud(app_ui::el::Loud::Soon))));
         }
         let live = self.live.as_ref().is_some_and(|l| l.place == k);
         let (s, unit) = shown(&i);
-        let s = say.map_or(s, |f| f(i.value));
+        let s = say.map_or(s, |f| app_ui::tongue::shown(&f(i.value)));
         let tied = i.sum.is_some();
         // blue says that something else drives it, but not over a colour that says more
         let color = if live || tied && ink == t.ink { t.blue_ink } else { ink };
@@ -278,11 +284,12 @@ impl App {
         // in the script there is no field around it, so the marks always show that it can be slid
         let ticks = draw(move |b, w| if w.hover || live { marks(b, w.r, color.fade(0.42)); } else if how == How::Code { marks(b, w.r, color.fade(0.28)); }).cover().through();
         // on the part it is written in drafting letters
+        let heard = spans.iter().map(|s| s.text.as_str()).collect::<String>();
         let words = if how == How::Part { crate::letter::write(spans.iter().map(|s| s.text.as_str()).collect(), color) } else { rich(spans).put(app_ui::el::Put::End) };
-        let mut e = row().id(k).h(h).justify(app_ui::el::Put::End).round(R1).cursor(Cursor::Slide).ink(color).kid(words).kid(ticks)
+        let mut e = row().id(k).is(app_ui::el::Is::Number).named(i.name.clone()).holds(heard).number(app_ui::el::Number { now: i.value, least: i.min, most: i.max, step: self.division(&n, &i) }).h(h).justify(app_ui::el::Put::End).round(R1).cursor(Cursor::Slide).ink(color).kid(words).kid(ticks)
             .drag(move |d| { let n = n1.clone(); Some(act(move |a| a.slide(n.clone(), k, d))) }).click(act(move |a| a.type_into(n2.clone(), k, None))).menu(act(move |a| a.number_menu(n3.clone(), k)));
         // a sum says what it is made of
-        if let Some(s) = &i.sum { e = e.tip(format!("{} = {s}", i.name), "", ""); }
+        if let Some(s) = &i.sum { e = e.tip(say!("{} = {s}", i.name), "", ""); }
         match how {
             How::Part => { if live { e.fill(t.blue_soft).ring(1.0, t.blue_line) } else { e.fill(t.halo.fade(0.84)).hover(t.field).hover_ring(1.0, t.blue_line) } }
             // in a table only the one under the pointer looks like a field
@@ -296,11 +303,16 @@ impl App {
         if let Some(id) = self.sk_num(&n) { self.size_menu(id, k); return; }
         let N::Doc(at) = &n else { return };
         let Some(w) = self.work() else { return };
-        let mut l = vec![{ let n = n.clone(); entry(Some("text"), "Type a number or a sum", act(move |a| a.type_into(n.clone(), k, None))) }];
-        if let Some((name, at)) = w.part.driver(at) { l.push(entry(Some("params"), format!("Change {name} everywhere"), act(move |a| { let n = N::Doc(at.clone()); let k = place("param", &n); a.left = true; a.type_into(n, k, None); }))); }
-        if w.part.tied(at) { let (at, v) = (at.clone(), self.info(&n).map_or(0.0, |i| i.value)); l.push(entry(Some("close"), "Keep only the number", act(move |a| { let at = at.clone(); a.edit(|p| p.set_text(&at, &number(v))).ok(); }))); }
-        else if !matches!(at, At::Param(_) | At::Row(..)) { let (at, v) = (at.clone(), self.info(&n).map_or(0.0, |i| i.value)); l.push(entry(Some("plus"), "Make it a parameter", act(move |a| a.new_param(Some((at.clone(), v)))))); }
-        if let At::Row(i, p) = at && w.part.differs(p) { let (i, p) = (*i, p.clone()); l.push(entry(Some("alike"), "The same in every variant", act(move |a| if let Err(e) = a.edit(|q| q.share(i, &p)) { a.tell(&e, None); }))); }
+        let mut l = vec![{ let n = n.clone(); entry(Some("text"), say!("Type a number or a sum"), act(move |a| a.type_into(n.clone(), k, None))) }];
+        if let Some((name, at)) = w.part.driver(at) { l.push(entry(Some("params"), say!("Change {name} everywhere"), act(move |a| { let n = N::Doc(at.clone()); let k = place("param", &n); a.left = true; a.type_into(n, k, None); }))); }
+        if w.part.tied(at) { let (at, v) = (at.clone(), self.info(&n).map_or(0.0, |i| i.value)); l.push(entry(Some("close"), say!("Keep only the number"), act(move |a| { let at = at.clone(); a.edit(|p| p.set_text(&at, &number(v)).map_err(Said::from)).ok(); }))); }
+        else if !matches!(at, At::Param(_) | At::Row(..)) { let (at, v) = (at.clone(), self.info(&n).map_or(0.0, |i| i.value)); l.push(entry(Some("plus"), say!("Make it a parameter"), act(move |a| a.new_param(Some((at.clone(), v)))))); }
+        // from any number of a step to a column of the table
+        if !matches!(at, At::Param(_) | At::Row(..)) && !w.part.tied(at) {
+            let (name, at, v) = (w.part.driver(at).filter(|d| matches!(d.1, At::Step(..))).map(|d| d.0), at.clone(), self.info(&n).map_or(0.0, |i| i.value));
+            if w.part.driver(&at).is_none() || name.is_some() { l.push(entry(Some("table"), say!("Another one in each size"), act(move |a| match &name { Some(n) => a.size_by_row(n.clone()), None => { a.show_table(true); a.new_param(Some((at.clone(), v))); } })).hint(say!("Variants"))); }
+        }
+        if let At::Row(i, p) = at && w.part.differs(p) { let (i, p) = (*i, p.clone()); l.push(entry(Some("alike"), say!("The same in every variant"), act(move |a| if let Err(e) = a.edit(|q| q.share(i, &p).map_err(Said::from)) { a.tell(&e, None); }))); }
         self.open_menu(app_ui::el::To::Key(k), app_ui::el::Side::Below, l);
     }
 
@@ -314,7 +326,7 @@ impl App {
         let x = (mid - w / 2.0).clamp(8.0, (self.size.x - w - 8.0).max(8.0));
         let y = if l.r.bottom() + 8.0 + h + 24.0 < self.size.y { l.r.bottom() + 8.0 } else { l.r.y - h - 30.0 };
         let zero = (mid - x).clamp(40.0, w - 40.0);
-        let foot = l.bad.clone().unwrap_or_else(|| i.drives.as_ref().map_or_else(|| if i.kind == Kind::Count { String::new() } else { "Pull away for finer steps".into() }, |d| format!("Changes {d}")));
+        let foot = l.bad.clone().unwrap_or_else(|| i.drives.as_ref().map_or_else(|| if i.kind == Kind::Count { Said::default() } else { say!("Pull away for finer steps") }, |d| say!("Changes {d}")));
         let ink = if l.bad.is_some() { t.red } else { t.ink3 };
         let (at, step, kind, min, max) = (l.at, l.step, i.kind, i.min, i.max);
         Some(col().abs(Some(x), Some(y), None, None).w(w).round(R3).floats(t).through()

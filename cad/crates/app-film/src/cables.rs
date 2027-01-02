@@ -1,5 +1,6 @@
 //! `cable` in a script: whether a cable, a hose or a pipe between two bodies is long enough, never caught and never bent too sharply, however
 //! the joints move. In the project that `assembly` writes it is one that can be pulled at.
+use ecad_say::{Said, say, word};
 use crate::joints::{Built, Joints, fine, skin};
 use crate::words::{Given, place};
 use app_cable::plan::{Run, Solid, plan};
@@ -15,7 +16,7 @@ use std::sync::atomic::AtomicBool;
 pub struct Lay { pub cable: Cable, pub ends: [Given; 2] }
 
 /// What it came to, and what is wrong with it.
-pub struct Told { pub line: String, pub wrong: Vec<String> }
+pub struct Told { pub line: Said, pub wrong: Vec<Said> }
 
 impl Lay {
     /// The same with its stops on real components. `back` leads from where the script has something to where the component sees it.
@@ -32,7 +33,7 @@ impl Lay {
 }
 
 /// Lays all of them, with `more` bodies in their way.
-pub fn lay(joints: &Joints, more: &[Given], built: &Built) -> Result<Vec<Told>, String> {
+pub fn lay(joints: &Joints, more: &[Given], built: &Built) -> Result<Vec<Told>, Said> {
     if joints.cables.is_empty() { return Ok(vec![]); }
     let mut bodies: Vec<Given> = vec![];
     for g in joints.list.iter().flat_map(|j| j.a.iter().chain(&j.b)).chain(&joints.held).chain(more).chain(joints.cables.iter().flat_map(|c| &c.ends)) { if place(g, &bodies).is_none() { bodies.push(g.clone()); } }
@@ -40,8 +41,8 @@ pub fn lay(joints: &Joints, more: &[Given], built: &Built) -> Result<Vec<Told>, 
     let m = Joints { set: vec![], ..joints.clone() }.build(&bodies, built)?;
     let (mut solids, mut names) = (vec![], vec![]);
     for (g, c) in bodies.iter().zip(&m.comps) {
-        let name = g.name.as_deref().unwrap_or("a body");
-        for b in built.get(&g.id).ok_or_else(|| format!("{name} was not built"))?.iter() {
+        let name = g.name.as_deref().unwrap_or(word!("a body"));
+        for b in built.get(&g.id).ok_or_else(|| say!("{name} was not built"))?.iter() {
             let f = fine(b)?;
             solids.push(Solid { comp: *c, at: Transform::IDENTITY, skin: skin(&show(b, f).map_err(|e| e.message)?, f.chord), sheet: false, tag: names.len() });
             names.push(name);
@@ -49,12 +50,12 @@ pub fn lay(joints: &Joints, more: &[Given], built: &Built) -> Result<Vec<Told>, 
     }
     let mut all: BTreeMap<u32, Cable> = BTreeMap::new();
     for (i, l) in joints.cables.iter().enumerate() {
-        let mut c = l.on(&bodies, &m.comps, &|_| Transform::IDENTITY).ok_or("a cable lost its body")?;
+        let mut c = l.on(&bodies, &m.comps, &|_| Transform::IDENTITY).ok_or(say!("a cable lost its body"))?;
         let n = c.stops.len();
         for k in [0, n - 1] {
             let s = &mut c.stops[k];
             let near = solids.iter().filter(|b| b.comp.number() == s.on).filter_map(|b| nearest(b, s.p())).min_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
-            let Some((d, out)) = near else { return Err(format!("{}: it {} more than {REACH} mm away from {}", c.name, if k == 0 { "begins" } else { "ends" }, l.ends[usize::from(k > 0)].name.as_deref().unwrap_or("its body"))) };
+            let Some((d, out)) = near else { let of = Said::known(l.ends[usize::from(k > 0)].name.as_deref().unwrap_or(word!("its body")).to_string()); return Err(if k == 0 { say!("{}: it begins more than {REACH} mm away from {of}", c.name) } else { say!("{}: it ends more than {REACH} mm away from {of}", c.name) }) };
             if s.way.is_none() { s.way = Some([out.x, out.y, out.z]); }
             // a point inside of its body is one on the surface
             if d < 0.0 { let p = s.p() - out * d; s.at = [p.x, p.y, p.z]; }
@@ -62,8 +63,8 @@ pub fn lay(joints: &Joints, more: &[Given], built: &Built) -> Result<Vec<Told>, 
         all.insert(i as u32, c);
     }
     let meant: BTreeSet<(CompId, CompId)> = joints.list.iter().flat_map(|j| j.a.iter().flat_map(|a| j.b.iter().map(move |b| (a, b)))).filter_map(|(a, b)| Some((m.comps[place(a, &bodies)?], m.comps[place(b, &bodies)?]))).collect();
-    let runs = plan(&m.asm, &all, &solids, &meant, &BTreeMap::new(), &AtomicBool::new(false)).ok_or("the cables were not laid")?;
-    Ok(all.iter().filter_map(|(k, c)| Some(told(c, runs.get(k)?, &|t| if t < names.len() { names[t].to_string() } else { all.get(&((t - app_cable::plan::OTHER) as u32)).map_or("another cable".into(), |c| c.name.clone()) }))).collect())
+    let runs = plan(&m.asm, &all, &solids, &meant, &BTreeMap::new(), &AtomicBool::new(false)).ok_or(say!("the cables were not laid"))?;
+    Ok(all.iter().filter_map(|(k, c)| Some(told(c, runs.get(k)?, &|t| if t < names.len() { Said::known(names[t].to_string()) } else { all.get(&((t - app_cable::plan::OTHER) as u32)).map_or(say!("another cable"), |c| Said::name(c.name.clone())) }))).collect())
 }
 /// So near to a body its plug has to be.
 const REACH: f64 = 5.0;
@@ -73,12 +74,12 @@ fn nearest(b: &Solid, p: Vec3) -> Option<(f64, Vec3)> {
     let w = world.stand(&[Transform::IDENTITY], Aabb3::from_points([p]).inflate(REACH)).nearest(p, REACH)?;
     Some((w.d, w.n))
 }
-fn told(c: &Cable, r: &Run, what: &dyn Fn(usize) -> String) -> Told {
+fn told(c: &Cable, r: &Run, what: &dyn Fn(usize) -> Said) -> Told {
     let n = |v: f64| format!("{}", (v * 10.0).round() / 10.0 + 0.0);
-    let mut line = format!("{}: {} mm long, ⌀{}", c.name, n(r.length), n(r.d));
-    if r.bend.is_finite() { line += &format!(", its tightest bend is R {}", n(r.bend)); }
-    if r.gap.is_finite() { line += &format!(", {} mm of air at least", n(r.gap)); }
-    if r.moves() { line += &format!(", tried in {} positions of {}", r.travel.moves.spots.len(), r.travel.ways.iter().filter(|w| w.pulls).map(|w| &*w.name).collect::<Vec<_>>().join(", ")); }
-    if r.usual > r.allowed + 0.05 && c.bend.is_none() && r.wrong.is_empty() { line += &format!(". There is only room for R {}, R {} is usual", n(r.allowed), n(r.usual)); }
-    Told { line, wrong: r.wrong.iter().map(|w| format!("{}: {}", c.name, { let s = r.say(w, what); let mut l = s.chars(); l.next().map(|f| f.to_lowercase().chain(l).collect::<String>()).unwrap_or_default() })).collect() }
+    let mut line = say!("{}: {} mm long, ⌀{}", c.name, n(r.length), n(r.d));
+    if r.bend.is_finite() { line = line.then(say!(", its tightest bend is R {}", n(r.bend)), ""); }
+    if r.gap.is_finite() { line = line.then(say!(", {} mm of air at least", n(r.gap)), ""); }
+    if r.moves() { line = line.then(say!(", tried in {} positions of {}", r.travel.moves.spots.len(), r.travel.ways.iter().filter(|w| w.pulls).map(|w| w.name.clone()).reduce(|a, b| a.then(b, ", ")).unwrap_or_default()), ""); }
+    if r.usual > r.allowed + 0.05 && c.bend.is_none() && r.wrong.is_empty() { line = line.then(say!(". There is only room for R {}, R {} is usual", n(r.allowed), n(r.usual)), ""); }
+    Told { line, wrong: r.wrong.iter().map(|w| say!("{}: {}", c.name, r.say(w, what))).collect() }
 }

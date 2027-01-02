@@ -1,0 +1,272 @@
+A body
+A component of the assembly, as an exact solid in its place.
+A mesh has no faces and edges, and such a file needs them. Use Mesh to solid first, or save it as 3MF or STL.
+A name for the file could not be made.
+A number is out of range.
+A part that it holds is missing.
+A solid has small flaws in the file, at the edges of its faces. It is shown as it is, but later steps can fail there.
+A solid that was brought into the file there, too.
+A step
+Added by
+All {n} components stand in their places
+All {n} solids are the same as in the file.
+All {n} steps can be edited
+All {n} steps can be edited ({u} of them could not be checked)
+Axes for construction are not needed here: what uses them has their place.
+Axis
+Body
+Body {1}
+Both components stand in their places
+Component
+Everything is hidden in the file. It is shown here.
+Flat
+Gaps of up to {1} mm between surfaces were closed.
+Gaps of up to {gap} mm were closed.
+How far {1} goes was measured on the solid, because the file says it differently or in a way that is not known.
+How it winds is not known.
+It could not be built.
+It could not be placed.
+It could not be put in its place.
+It did not come out the same.
+It does not change the solid.
+It does not go together with the others where the parts stand.
+It has more than {MOST} solids. The first ones are here.
+It holds the exact shape.
+It is a mesh of triangles with gaps, or one that is not in the file in a way that is known.
+It is a mesh of triangles with gaps, so it is shown as a surface and not as a solid.
+It is a mesh of triangles, and came in with the one before.
+It is a mesh of triangles, not a solid, and is not in the file in a way that is known.
+It is not known where it takes hold.
+It is not known which component it holds.
+It is not known which components it holds.
+It is switched off in the file.
+It makes or changes a surface without a volume. Parts here have solids only.
+It marks a thread and does not change the solid.
+It moves along an axis of its own, which cannot be read yet.
+It needs a step that is not there
+It only has points. The holes that use them know where they are.
+It places components. They stand where the file has them.
+It stands outside of its own limits.
+It takes too long to build here.
+It was a mesh of triangles. Now it is a solid with {faces} faces, {round} of them round.
+It was a mesh of triangles. Now it is a solid with {faces} flat faces.
+Its part files were not found beside the assembly: {files} and {1} more.
+Its part files were not found beside the assembly: {files}.
+Its place is not known.
+Its plane is not known.
+Its shape could not be read.
+Its steps are in the file, too.
+Its triangles could not be made into a solid.
+Its two sides do not stand in one line.
+Joint
+Made by
+Mate
+No step can be edited
+None of the shapes in this file could be read.
+Not all steps have a match in a new file.
+Not every solid could be handed over.
+Not every solid is the same as in the file.
+Nothing came over
+One mesh was left out: it has no faces and edges.
+One of its sides takes hold of several components.
+One surface without a thickness was left out.
+Only a single extrude can be a step in a new SolidWorks file.
+Outline of a face
+Part
+Points for construction are not needed here: what uses them has their place.
+Rigid group
+Several places on the two parts fit, and the file does not say which is meant.
+Solid
+Something in it is not understood.
+Something in its file is not understood.
+Something in this file is not understood.
+Something is missing.
+Split off by
+Step
+Steps of this kind have no match here.
+Stitching the surfaces
+Surfaces
+Taken by
+The assembly could not be put together.
+The body
+The colours of single faces were left out ({left}).
+The components were turned as well as moved, so their solids were taken over in place.
+The design it is made of is a part of its own on the Home page, with its steps.
+The drawing could not be read: {e}
+The drawing has {1}, which sketches here do not have.
+The exact solid from the file. The steps before it are kept for looking at.
+The kernel cannot read {n} shape.{why}|The kernel cannot read {n} shapes.{why}
+The number 1 cannot be written
+The only component stands in its place
+The part could not be built.
+The part could not be written.
+The reader does not understand the shape. {1}
+The same step gives another solid here.
+The solid is the same as in the file.
+The solids
+The solids could not be handed over: {e}
+The solids could not be put together.
+The solids could not be written as text.
+The solids in the file are not those of the part.
+The solids in this drawing could not be read. {1}
+The step before it could not be checked.
+The steps did not lead to the solid in the file, so it was taken over as it is.
+The steps of the assembly itself could not be read: {1}
+The steps of {name} could not be read: {1}
+The sum of {l} has no match here, so it is a plain number.
+The {1} file could not be written: {e}
+The {n} designs it is made of are parts of their own on the Home page, with their steps.
+There are no steps in this file.
+There are only lines and points in this file, and no surface or solid. If it is a drawing, save it as DXF or DWG and open that.
+There are only surfaces. Give them a thickness first.
+There is a drawing in it, and no solid.
+There is more than one {name}. Say which one: {1}.
+There is no design in this file.
+There is no joint here yet that leaves what it leaves.
+There is no parameter {name} in this file.
+There is no part in this project.
+There is no place to begin.
+There is no shape in this file that can be shown here.
+There is no shape in this file.
+There is no solid in this assembly.
+There is no solid in this file.
+There is no solid to write yet.
+There is no such joint here yet.
+There is no surface in it.
+There is nothing drawn in this file.
+There is nothing to write.
+This drawing is from AutoCAD Release 10 or older. Open it in a newer program and save it as DXF, then open that.
+This drawing is locked with a password. Open it in the program it comes from and save it without one.
+This file is damaged. What could be read is here, but something may be missing. Open it in the program it comes from and save it again to have it all.
+This file is damaged: part of it is missing or was changed. Export it again, or copy it once more.
+This is how it was after an earlier step. The last solid in its file cannot be read: {1}
+This is no file of a CAD program that is known here.
+This kind of file has no steps in it.
+This {1} file cannot be read: {e}
+Triangles from the file, made into a solid.
+Wall
+What could not be read as a solid is shown as a surface, with the faces that are known.
+What it holds could not be found on the two parts.
+What it holds is not in this assembly.
+What it refers to could not be found here, or it is a form of this step that has no match.
+What it takes away is not there any more.
+What the steps do not say is at the end as an exact piece from the file.
+What this step changed, as an exact piece from the file. It stays where it is when the steps before it change.
+a body
+a circle has no size.
+a colour in {hex}
+a conic without ends
+a curve in space
+a curve that is only a point
+a curve without a shape
+a line without ends
+a line without length
+a look in {hex}
+a look with a picture on it, in {hex}
+a member of the archive is locked
+a member of the archive is too large
+a parameter begins in an unknown way
+a parameter ends in an unknown way
+a parameter has an unknown owner
+a parameter has no value
+a parameter has unknown marks
+a point is gone.
+a point is out of range.
+a record ends too early
+a record lies outside of its stream
+a record names more than there is
+a spline
+a stored solid has no name
+a stored solid has no size
+a user parameter belongs to a feature
+a word is damaged
+an arc has no angle.
+it ends too early
+it has a free curve, which a new file cannot have yet.
+it has a text, which a new file cannot have yet.
+it has no inside
+it has no lines, only points.
+it is empty
+it lies on a leaning plane, which a new file cannot have yet.
+it was not worked out.
+its head is broken
+its records do not fit together
+its sketch could not be written.
+its sketch is gone.
+metal in {hex}
+not a parameter
+nothing
+only some of the shapes of its sketch are used.
+placing the components
+something clear in {hex}
+that colour as paint
+the archive has too many members
+the archive is damaged: {e}
+the file cannot be read: {e}
+the last step
+the last steps
+this is not a Fusion design
+this is not a stored solid
+this kind of stored solid is unknown
+{1} What could be read is here, but something may be missing. ({w})
+{1} and {2} more
+{1} can turn further than in the file, because the ends of a ball joint are not taken over yet.
+{1} cannot be worked out.
+{1} could not be put in its place, because it is stretched or mirrored there.
+{1} could not be put in its place.
+{1} does not work yet, so the part cannot be written.
+{1} files can be opened here, but not written.
+{1} of its {2} rules and sizes was left out; the shape is the same.|{1} of its {2} rules and sizes were left out; the shape is the same.
+{1} was left out: {e}
+{1} was not found beside the assembly.
+{1} was taken from the folder "{d}".
+{SEVERAL} {1} bodies
+{a} and {b}
+{behind} is only to look at, because an exact solid took over after it|{behind} are only to look at, because an exact solid took over after them
+{behind} step behind the marker of the timeline was left out.|{behind} steps behind the marker of the timeline were left out.
+{gaps} small gap in the triangles of {name} was closed.|{gaps} small gaps in the triangles of {name} were closed.
+{left} surfaces without a thickness were left out.
+{lost} face has a look of its own in the file, but it is not certain which one it is here, so it stays without.|{lost} faces have a look of their own in the file, but it is not certain which ones they are here, so they stay without.
+{lost} is missing|{lost} are missing
+{lost} of its {all} bodies is missing. {n} could not be read: {why}.|{lost} of its {all} bodies are missing. {n} could not be read: {why}.
+{names} are {what} in the file. The closest look here is {here}.
+{names} is {what} in the file. The closest look here is {here}.
+{name} could not be changed: the file would still say {1}.
+{name} does not match its check sum
+{name} has very many triangles. It was made coarser, by no more than about {off} mm.
+{name} stands in the assembly as "{want}". Its file was saved as "{has}", and that is what is shown.
+{name}, and {n} more like it, could not be read: {why}.
+{name}: {left} rule or size has no match in a new file.|{name}: {left} rules or sizes have no match in a new file.
+{nets} meshes were left out: they have no faces and edges.
+{n} could not be read: {why}.
+{n} did not come back out of the file: {e}
+{n} files were taken from the folder "{d}".
+{n} hidden shape was left out, because it was made with tools that are not known here.|{n} hidden shapes were left out, because they were made with tools that are not known here.
+{n} joint came along.|{n} joints came along.
+{n} joint came along: drag a part to move it.|{n} joints came along: drag a part to move it.
+{n} joint was left out: {names}. {w}|{n} joints were left out: {names}. {w}
+{n} lies in a file of its own and is missing. Export the design from Fusion 360 as an archive (F3Z) to have it all.
+{n} line was left out, as it is not part of a surface or solid.|{n} lines were left out, as they are not part of a surface or solid.
+{n} more were stitched in the same way.
+{n} of its {of} edges are built here, and the rest came as exact pieces of the file. {why}
+{n} of {all} components stand in their places
+{n} open surface came over|{n} open surfaces came over
+{n} shape|{n} shapes
+{n} solid came over|{n} solids came over
+{n} solid is stretched in one direction by its block. That is not possible here, so it is missing.|{n} solids are stretched in one direction by their block. That is not possible here, so they are missing.
+{n} solids have small flaws in the file, at the edges of their faces. They are shown as they are, but later steps can fail there.
+{n} solid|{n} solids
+{n} step became one exact solid; the sketches and parameters are there on their own.|{n} steps became one exact solid; the sketches and parameters are there on their own.
+{n} step can be edited ({u} of them could not be checked)|{n} steps can be edited ({u} of them could not be checked)
+{n} step can be edited|{n} steps can be edited
+{n} surface stays open, so it has no inside and no weight. Patch closes an opening, and Thicken gives a surface a thickness.|{n} surfaces stay open, so they have no inside and no weight. Patch closes an opening, and Thicken gives a surface a thickness.
+{n} surface without a volume was left out.|{n} surfaces without a volume were left out.
+{n} surface|{n} surfaces
+{n} thing was made by an add-on of the other program and cannot be shown here.|{n} things were made by an add-on of the other program and cannot be shown here.
+{older} of them in an earlier shape
+{path} is damaged
+{path} is damaged: {e}
+{path} is missing
+{piece} came over as an exact piece|{piece} came over as exact pieces
+{solid} came over as an exact solid|{solid} came over as exact solids
+{surfaces} stitched into {solids}.

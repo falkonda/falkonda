@@ -137,6 +137,9 @@ pub struct Stage {
     letters: wgpu::Texture,
     quads_bind: wgpu::BindGroup,
     quad_buffer: wgpu::Buffer,
+    /// How long the card was given pictures to draw, all together. A card of its own takes them at once, one that is
+    /// only a program draws them meanwhile.
+    given: std::cell::Cell<Duration>,
 }
 
 impl Stage {
@@ -316,6 +319,7 @@ impl Stage {
             letters,
             quads_bind,
             quad_buffer,
+            given: Default::default(),
         }
     }
 
@@ -351,6 +355,15 @@ impl Stage {
             model.hide(scene, items);
             picture.drawn = None;
         }
+    }
+
+    /// Has something drawn.
+    pub(crate) fn give(&self, encoder: wgpu::CommandEncoder) {
+        give(self.queue(), &self.given, encoder);
+    }
+
+    pub(crate) fn time_given(&self) -> Duration {
+        self.given.get()
     }
 
     /// How long the board took to draw last time.
@@ -452,7 +465,7 @@ impl Stage {
             }
             quads(&mut pass, below..all);
         }
-        self.queue().submit([encoder.finish()]);
+        self.give(encoder);
         blurred
     }
 
@@ -487,7 +500,7 @@ impl Stage {
             if d.view == *view && d.paints == paints {
                 return true;
             }
-            let movable = same_size(&d.view) && d.view.flipped == view.flipped;
+            let movable = same_size(&d.view) && (d.view.flipped, d.view.turns) == (view.flipped, view.turns);
             // While a slow drawing is not finished, or was made just now, its picture will do.
             late = movable
                 && d.paints == paints
@@ -526,7 +539,7 @@ impl Stage {
             let mut encoder = self.renderer.device.create_command_encoder(&Default::default());
             self.renderer.draw(&mut encoder, &texture, model, view, [0.0; 4], paints);
             // Sent on its own, as the next part uses the renderer's buffers again.
-            self.renderer.queue.submit([encoder.finish()]);
+            give(&self.renderer.queue, &self.given, encoder);
             let (at, cost) = (Instant::now(), Arc::new(AtomicU64::new(0)));
             let report = cost.clone();
             self.renderer.queue.on_submitted_work_done(move || {
@@ -590,15 +603,21 @@ impl Drawn {
     }
 }
 
+fn give(queue: &wgpu::Queue, given: &std::cell::Cell<Duration>, encoder: wgpu::CommandEncoder) {
+    let commands = encoder.finish();
+    let from = Instant::now();
+    queue.submit([commands]);
+    given.set(given.get() + from.elapsed());
+}
+
 /// Where the pixels of a picture made for one view go in another.
 fn place(drawn: &View, now: &View, opacity: f32) -> PlaceUniform {
     let ratio = drawn.scale / now.scale;
-    let side = if now.flipped { -1.0 } else { 1.0 };
     let half = [now.width as f64 / 2.0, now.height as f64 / 2.0];
-    let moved = [
-        (now.center.x as f64 - drawn.center.x as f64) * side,
+    let moved = now.turned([
+        now.center.x as f64 - drawn.center.x as f64,
         now.center.y as f64 - drawn.center.y as f64,
-    ];
+    ]);
     let offset =
         std::array::from_fn(|i| (half[i] - half[i] * ratio + moved[i] * drawn.scale) as f32);
     PlaceUniform { offset, scale: ratio as f32, opacity }
@@ -630,20 +649,18 @@ mod tests {
 
     #[test]
     fn a_moved_picture_shows_the_same_board_point() {
-        for flipped in [false, true] {
+        for (flipped, turns) in [(false, 0), (true, 0), (false, 1), (true, 3)] {
             let view = |x, y, scale| View {
                 center: pt(x, y),
                 scale,
                 flipped,
+                turns,
                 ..View::fit(Rect::EMPTY, 1000, 600)
             };
             let (old, new) = (view(1_000_000, 2_000_000, 1e-4), view(1_300_000, 1_500_000, 3e-4));
-            let side = if flipped { -1.0 } else { 1.0 };
             let pixel = |v: &View, p: [f64; 2]| {
-                [
-                    (p[0] - v.center.x as f64) * v.scale * side + 500.0,
-                    (p[1] - v.center.y as f64) * v.scale + 300.0,
-                ]
+                let by = v.turned([p[0] - v.center.x as f64, p[1] - v.center.y as f64]);
+                [by[0] * v.scale + 500.0, by[1] * v.scale + 300.0]
             };
             let place = place(&old, &new, 1.0);
             let point = [1_234_567.0, 1_876_543.0];

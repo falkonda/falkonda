@@ -1,6 +1,7 @@
 //! Printers and filaments, with the numbers their makers and the usual slicers print with. All with a nozzle of 0.4 mm.
 use crate::motion::Corner;
 use crate::settings::{Settings, Speed};
+use ecad_say::word;
 
 /// What a printer understands, and how it wants to be started.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,11 +62,11 @@ pub const PRINTERS: [Printer; 8] = [
     Printer { id: "sv08", name: "Sovol SV08", short: "SV08", plate: [350.0, 350.0, 345.0], corner: Corner::Square(9.0), hole: 0.25, pull: 0.5, pull_speed: 30.0, hot: [300.0, 100.0], speaks: Speaks::Klipper { warm: false }, ..DIRECT },
 ];
 pub const FILAMENTS: [Filament; 5] = [
-    Filament { id: "pla", name: "PLA", say: "Stiff and easy, soft above 55 °C", rho: 1.24, flow: 20.0, nozzle: 215.0, bed: 60.0, z: 0.6, fan: [100.0, 100.0], least: 6.0, warm: false, hard: false, press: 0.038, price: [900.0, 20.0, 20.0, 17.0], ink: [0.788, 0.800, 0.816] },
-    Filament { id: "petg", name: "PETG", say: "Tough, for most mechanical parts", rho: 1.27, flow: 14.0, nozzle: 245.0, bed: 75.0, z: 0.7, fan: [30.0, 60.0], least: 8.0, warm: false, hard: false, press: 0.055, price: [950.0, 22.0, 22.0, 19.0], ink: [0.910, 0.902, 0.878] },
-    Filament { id: "asa", name: "ASA", say: "Heat and sun, needs a closed printer", rho: 1.07, flow: 16.0, nozzle: 255.0, bed: 100.0, z: 0.55, fan: [10.0, 40.0], least: 8.0, warm: true, hard: false, press: 0.02, price: [1500.0, 27.0, 27.0, 24.0], ink: [0.247, 0.263, 0.282] },
-    Filament { id: "tpu", name: "TPU 95A", say: "Bends like rubber", rho: 1.21, flow: 4.0, nozzle: 228.0, bed: 40.0, z: 0.8, fan: [60.0, 100.0], least: 10.0, warm: false, hard: false, press: 0.0, price: [1900.0, 32.0, 32.0, 28.0], ink: [0.435, 0.463, 0.490] },
-    Filament { id: "cf", name: "Nylon with carbon", say: "Stiffest, needs a hard nozzle and dry filament", rho: 1.17, flow: 8.0, nozzle: 280.0, bed: 90.0, z: 0.45, fan: [0.0, 30.0], least: 8.0, warm: true, hard: true, press: 0.0, price: [3900.0, 60.0, 60.0, 52.0], ink: [0.145, 0.153, 0.165] },
+    Filament { id: "pla", name: "PLA", say: word!("Stiff and easy, soft above 55 °C"), rho: 1.24, flow: 20.0, nozzle: 215.0, bed: 60.0, z: 0.6, fan: [100.0, 100.0], least: 6.0, warm: false, hard: false, press: 0.038, price: [900.0, 20.0, 20.0, 17.0], ink: [0.788, 0.800, 0.816] },
+    Filament { id: "petg", name: "PETG", say: word!("Tough, for most mechanical parts"), rho: 1.27, flow: 14.0, nozzle: 245.0, bed: 75.0, z: 0.7, fan: [30.0, 60.0], least: 8.0, warm: false, hard: false, press: 0.055, price: [950.0, 22.0, 22.0, 19.0], ink: [0.910, 0.902, 0.878] },
+    Filament { id: "asa", name: "ASA", say: word!("Heat and sun, needs a closed printer"), rho: 1.07, flow: 16.0, nozzle: 255.0, bed: 100.0, z: 0.55, fan: [10.0, 40.0], least: 8.0, warm: true, hard: false, press: 0.02, price: [1500.0, 27.0, 27.0, 24.0], ink: [0.247, 0.263, 0.282] },
+    Filament { id: "tpu", name: "TPU 95A", say: word!("Bends like rubber"), rho: 1.21, flow: 4.0, nozzle: 228.0, bed: 40.0, z: 0.8, fan: [60.0, 100.0], least: 10.0, warm: false, hard: false, press: 0.0, price: [1900.0, 32.0, 32.0, 28.0], ink: [0.435, 0.463, 0.490] },
+    Filament { id: "cf", name: word!("Nylon with carbon"), say: word!("Stiffest, needs a hard nozzle and dry filament"), rho: 1.17, flow: 8.0, nozzle: 280.0, bed: 90.0, z: 0.45, fan: [0.0, 30.0], least: 8.0, warm: true, hard: true, press: 0.0, price: [3900.0, 60.0, 60.0, 52.0], ink: [0.145, 0.153, 0.165] },
 ];
 
 /// The printer with this name in a file, or the usual one.

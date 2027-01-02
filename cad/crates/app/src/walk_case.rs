@@ -24,7 +24,7 @@ impl Desk {
     fn case(&self) -> &Case { self.app().work().unwrap().part.steps.iter().find_map(|s| if let Does::Case(c) = &s.does { Some(c) } else { None }).expect("there is no case") }
     #[track_caller]
     fn fit(&self) -> Fit { let w = self.app().work().unwrap(); w.fit_of(w.cases().next().expect("there is no case").0).expect("the case has a number that does not work").1 }
-    fn bodies(&self) -> Vec<String> { let w = self.app().work().unwrap(); w.shown.iter().map(|s| w.body_name(s.solid.id)).collect() }
+    fn bodies(&self) -> Vec<String> { let w = self.app().work().unwrap(); w.shown.iter().map(|s| String::from(w.body_name(s.solid.id))).collect() }
     /// Time goes by until the file is looked at again.
     fn later(&mut self) -> &mut Self { self.go("wait 2600"); self.s.rest().unwrap(); self }
 }

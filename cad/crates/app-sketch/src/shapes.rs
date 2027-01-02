@@ -1,5 +1,6 @@
 //! Ready-made shapes: rectangles, slots, polygons, and an arc through three places. Each is held together by constraints.
 
+use ecad_say::say;
 use crate::curve::{DEGREE, Recipe, even_knots};
 use crate::geom::{Piece, Exact, left_of, through};
 use crate::model::{Ask, ConId, ConKind as K, Entity, EntityId, LEAST, NO_NUMBER, Place, PointId, Sketch, Span, Spline, check_size};
@@ -44,7 +45,7 @@ impl Sketch {
 
     fn box_from(&mut self, a: Place, b: Place, around: bool) -> Result<Made, Refusal> {
         let (p, q, n) = (self.see(a)?, self.see(b)?, self.n);
-        if (p.x - q.x).abs() < 1e-9 || (p.y - q.y).abs() < 1e-9 { return Err(say("A rectangle needs a width and a height.")); }
+        if (p.x - q.x).abs() < 1e-9 || (p.y - q.y).abs() < 1e-9 { return Err(say(say!("A rectangle needs a width and a height."))); }
         let o = if around { p * 2.0 - q } else { p };
         let a = self.take(a);
         let first = if around { self.push(o) } else { a };
@@ -63,7 +64,7 @@ impl Sketch {
         let (a, b) = (a.into(), b.into());
         let (p, q, n) = (self.see(a)?, self.see(b)?, self.n);
         let l = p.dist(q);
-        if l < 1e-9 { return Err(say("Pull the two ends of the slot apart.")); }
+        if l < 1e-9 { return Err(say(say!("Pull the two ends of the slot apart."))); }
         check_size(r)?;
         let v = (q - p).perp() / l * r;
         let (a, b) = (self.take(a), self.take(b));
@@ -84,9 +85,9 @@ impl Sketch {
     pub fn polygon(&mut self, centre: impl Into<Place>, p: impl Into<Place>, sides: u32, flats: bool) -> Result<Made, Refusal> {
         let (centre, p) = (centre.into(), p.into());
         let (c, q, before) = (self.see(centre)?, self.see(p)?, self.n);
-        if !(3..=64).contains(&sides) { return Err(say("A polygon has 3 to 64 sides.")); }
+        if !(3..=64).contains(&sides) { return Err(say(say!("A polygon has 3 to 64 sides."))); }
         let (r, half) = (c.dist(q), PI / f64::from(sides));
-        if r < 1e-9 { return Err(say("Pull the corner away from the middle.")); }
+        if r < 1e-9 { return Err(say(say!("Pull the corner away from the middle."))); }
         let centre = self.take(centre);
         let w = (q.y - c.y).atan2(q.x - c.x) - if flats { half } else { 0.0 };
         let big = if flats { r / half.cos() } else { r };
@@ -112,8 +113,8 @@ impl Sketch {
         let (a, b, mid) = (a.into(), b.into(), mid.into());
         let (p, q, m, n) = (self.see(a)?, self.see(b)?, self.see(mid)?, self.n);
         let l = p.dist(q);
-        if l < 1e-9 { return Err(say("The two ends of an arc need some distance.")); }
-        let Some(c) = through(p, q, m).filter(|c| c.dist(p) <= 1e5 * l) else { return Err(say("Three points in one line make no arc.")) };
+        if l < 1e-9 { return Err(say(say!("The two ends of an arc need some distance."))); }
+        let Some(c) = through(p, q, m).filter(|c| c.dist(p) <= 1e5 * l) else { return Err(say(say!("Three points in one line make no arc."))) };
         let (a, b, c) = (self.take(a), self.take(b), self.push(c));
         // counter-clockwise from its beginning an arc bulges to the right
         let right = left_of(m, p, q) < 0.0;
@@ -129,7 +130,7 @@ impl Sketch {
     pub fn ellipse(&mut self, c: impl Into<Place>, a: impl Into<Place>, half: f64) -> Result<Made, Refusal> {
         let (c, a) = (c.into(), a.into());
         let (o, p, n) = (self.see(c)?, self.see(a)?, self.n);
-        if o.dist(p) < LEAST { return Err(say("Pull the end of the ellipse away from its middle.")); }
+        if o.dist(p) < LEAST { return Err(say(say!("Pull the end of the ellipse away from its middle."))); }
         check_size(half)?;
         let (c, a) = (self.take(c), self.take(a));
         let b = self.push(o + (p - o).perp() / o.dist(p) * half);
@@ -148,7 +149,7 @@ impl Sketch {
         let on = |s: Place, p: Point2| if let Place::Point(_) = s { s } else { Place::At(g.foot(p)) };
         let (p, q) = (on(from, p), on(to, q));
         let ends = [t.take(p), t.take(q)];
-        if t.pt(ends[0]).dist(t.pt(ends[1])) < LEAST { return Err(say("The two ends of an arc need some distance.")); }
+        if t.pt(ends[0]).dist(t.pt(ends[1])) < LEAST { return Err(say(say!("The two ends of an arc need some distance."))); }
         if let Some(Entity::Ellipse { ends: e, .. }) = t.index(id).map(|i| &mut t.ents[i].what) { *e = Some(ends); }
         *self = t;
         Ok(Made { centre: made.centre, ..self.since(n, made.pts.into_iter().chain(ends).collect()) })
@@ -157,15 +158,15 @@ impl Sketch {
     /// A smooth curve through points, open or closed. `pts` are these points.
     pub fn spline(&mut self, through: &[Place], closed: bool) -> Result<Made, Refusal> {
         let n = through.len();
-        if n < if closed { 3 } else { 2 } { return Err(say(if closed { "A closed curve needs three points." } else { "A curve needs two points." })); }
+        if n < if closed { 3 } else { 2 } { return Err(say(if closed { say!("A closed curve needs three points.") } else { say!("A curve needs two points.") })); }
         self.free(through, Recipe::Through { n, handle: vec![None; n], bend: [None; 2], closed })
     }
     /// A smooth curve pulled by points: it begins at the first and ends at the last one, and only leans towards the others. `degree` tells how many
     /// of them have a say in each place, less one: 3 is usual. `pts` are these points.
     pub fn spline_pulled(&mut self, poles: &[Place], degree: usize, closed: bool) -> Result<Made, Refusal> {
         let n = poles.len();
-        if !(1..=DEGREE).contains(&degree) { return Err(say("The degree of a curve is 1 to 25.")); }
-        if n < 2 || closed && n < 3 { return Err(say(if closed { "A closed curve needs three points." } else { "A curve needs two points." })); }
+        if !(1..=DEGREE).contains(&degree) { return Err(say(say!("The degree of a curve is 1 to 25."))); }
+        if n < 2 || closed && n < 3 { return Err(say(if closed { say!("A closed curve needs three points.") } else { say!("A curve needs two points.") })); }
         let degree = degree.min(n - 1);
         self.free(poles, Recipe::Pulled { degree, knots: even_knots(n, degree, closed), weights: vec![], closed })
     }
@@ -202,7 +203,7 @@ impl Sketch {
     /// Gives a spline that only follows something the form that this has now. An end that was cut off since, and so is not fixed any more, stays
     /// as near as it can to where it is. Tells whether anything changed.
     pub fn follow_curve(&mut self, id: EntityId, e: &Exact) -> Result<bool, Refusal> {
-        let gone = || say("The curve cannot follow any more.");
+        let gone = || say(say!("The curve cannot follow any more."));
         let (Some(i), Some(Entity::Spline(old)), Exact::Spline { .. }) = (self.index(id), self.entity(id), e) else { return Err(gone()) };
         if old.is_through() || old.is_closed() { return Err(gone()); }
         let (p, q) = (old.pts[0], old.pts[old.pts.len() - 1]);
@@ -243,7 +244,7 @@ impl Sketch {
     /// A conic from `a` to `b`: it leaves both straight towards `tip`. `rho` between 0 and 1 tells how near it comes to that: below a half it is a part
     /// of an ellipse, at a half a parabola, above a hyperbola. `pts` are `a`, `tip` and `b`.
     pub fn conic(&mut self, a: impl Into<Place>, tip: impl Into<Place>, b: impl Into<Place>, rho: f64) -> Result<Made, Refusal> {
-        if !(0.01..=0.99).contains(&rho) { return Err(say("How full a conic is lies between 0.01 and 0.99.")); }
+        if !(0.01..=0.99).contains(&rho) { return Err(say(say!("How full a conic is lies between 0.01 and 0.99."))); }
         let p = [a.into(), tip.into(), b.into()];
         self.free(&p, Recipe::Pulled { degree: 2, knots: vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0], weights: vec![1.0, rho / (1.0 - rho), 1.0], closed: false })
     }
@@ -255,11 +256,11 @@ impl Sketch {
     }
     /// Makes a conic fuller or flatter, and solves.
     pub fn set_rho(&mut self, id: EntityId, rho: f64) -> Result<(), Refusal> {
-        if !(0.01..=0.99).contains(&rho) { return Err(say("How full a conic is lies between 0.01 and 0.99.")); }
-        if self.rho(id).is_none() { return Err(say("Pick a conic.")); }
+        if !(0.01..=0.99).contains(&rho) { return Err(say(say!("How full a conic is lies between 0.01 and 0.99."))); }
+        if self.rho(id).is_none() { return Err(say(say!("Pick a conic."))); }
         let mut t = self.clone();
         if let Some(Entity::Spline(s)) = t.index(id).map(|i| &mut t.ents[i].what) && let Recipe::Pulled { weights, .. } = &mut Arc::make_mut(s).recipe { *weights = vec![1.0, rho / (1.0 - rho), 1.0]; }
-        if !t.solve().ok { return Err(say("The rest of the sketch does not allow this.")); }
+        if !t.solve().ok { return Err(say(say!("The rest of the sketch does not allow this."))); }
         *self = t;
         Ok(())
     }
@@ -269,10 +270,10 @@ impl Sketch {
         let n = self.n;
         let through = matches!(recipe, Recipe::Through { .. });
         let far = 1e-9 * (1.0 + at.iter().fold(0.0, |m: f64, p| m.max(p.dist(at[0]))));
-        if through && at.windows(2).any(|w| w[0].dist(w[1]) <= far) { return Err(say("Two points of a curve in a row are at the same place.")); }
-        if at.iter().all(|p| p.dist(at[0]) <= far) { return Err(say("Pull the points of the curve apart.")); }
+        if through && at.windows(2).any(|w| w[0].dist(w[1]) <= far) { return Err(say(say!("Two points of a curve in a row are at the same place."))); }
+        if at.iter().all(|p| p.dist(at[0]) <= far) { return Err(say(say!("Pull the points of the curve apart."))); }
         let pts: Vec<PointId> = places.iter().map(|&p| self.take(p)).collect();
-        if recipe.doubles(&pts) { return Err(say("A curve needs a different point each time. To close it, use a closed curve.")); }
+        if recipe.doubles(&pts) { return Err(say(say!("A curve needs a different point each time. To close it, use a closed curve."))); }
         self.put(Entity::Spline(Arc::new(Spline { pts: pts.clone(), recipe })), false);
         Ok(self.since(n, pts))
     }
@@ -280,7 +281,7 @@ impl Sketch {
     /// Gives a point of a spline a handle that sets the direction there, or takes it away. A new one shows where the curve goes already.
     /// Gives the helper line along it.
     pub fn set_handle(&mut self, id: EntityId, p: PointId, on: bool) -> Result<Option<EntityId>, Refusal> {
-        let no = || say("Pick a point that a spline runs through.");
+        let no = || say(say!("Pick a point that a spline runs through."));
         let (Some(i), Some(Entity::Spline(s))) = (self.index(id), self.entity(id)) else { return Err(no()) };
         let Recipe::Through { n, closed, .. } = s.recipe else { return Err(no()) };
         let Some(k) = s.pts[..n].iter().position(|&q| q == p) else { return Err(no()) };
@@ -313,7 +314,7 @@ impl Sketch {
     /// Lets a point say how much a spline bends at its end `p`, or takes that away. Where there is no handle it gets one. A new one changes
     /// nothing. Gives the helper line from the end of the handle to it.
     pub fn set_bend(&mut self, id: EntityId, p: PointId, on: bool) -> Result<Option<EntityId>, Refusal> {
-        let no = || say("Pick an end of a spline that runs through its points.");
+        let no = || say(say!("Pick an end of a spline that runs through its points."));
         let (Some(i), Some(Entity::Spline(s))) = (self.index(id), self.entity(id)) else { return Err(no()) };
         if !s.is_through() { return Err(no()); }
         let last = match s.pts[..s.count()].iter().position(|&q| q == p) { Some(_) if s.is_closed() && on => return Err(no()), Some(0) => false, Some(k) if k + 1 == s.count() => true, _ => return if on { Err(no()) } else { Ok(None) } };
@@ -344,7 +345,7 @@ impl Sketch {
     /// Puts one more point on a spline through points, where the curve is nearest to `at`. Without handles the curve gives a little there.
     pub fn insert_point(&mut self, id: EntityId, at: Point2) -> Result<PointId, Refusal> {
         self.check(at)?;
-        let no = || say("Pick a spline that runs through its points.");
+        let no = || say(say!("Pick a spline that runs through its points."));
         let (Some(i), Some(Entity::Spline(s)), Some(c)) = (self.index(id), self.entity(id), self.entity(id).and_then(|e| self.curve_of(&e))) else { return Err(no()) };
         if !s.is_through() { return Err(no()); }
         let p: Vec<Point2> = s.pts.iter().map(|&q| self.pt(q)).collect();
@@ -353,7 +354,7 @@ impl Sketch {
         let n = s.count();
         let k = (0..n).filter(|&k| s.recipe.knot(&p, k).is_some_and(|u| u <= t)).count();
         let q = c.at(t);
-        if p[..n].iter().any(|p| p.dist(q) < 1e-6 * c.reach()) { return Err(say("There is a point already.")); }
+        if p[..n].iter().any(|p| p.dist(q) < 1e-6 * c.reach()) { return Err(say(say!("There is a point already."))); }
         let new = self.push(q);
         if let Entity::Spline(s) = &mut self.ents[i].what {
             let s = Arc::make_mut(s);
@@ -364,10 +365,10 @@ impl Sketch {
     }
     /// Takes a point off a spline. The curve goes on without it.
     pub fn drop_point(&mut self, id: EntityId, p: PointId) -> Result<(), Refusal> {
-        let (Some(i), Some(Entity::Spline(s))) = (self.index(id), self.entity(id)) else { return Err(say("Pick a point of a spline.")) };
-        let Some(k) = s.pts[..s.count()].iter().position(|&q| q == p) else { return Err(say("Pick a point of a spline.")) };
+        let (Some(i), Some(Entity::Spline(s))) = (self.index(id), self.entity(id)) else { return Err(say(say!("Pick a point of a spline."))) };
+        let Some(k) = s.pts[..s.count()].iter().position(|&q| q == p) else { return Err(say(say!("Pick a point of a spline."))) };
         let least = if s.is_closed() { 3 } else { 2 };
-        if s.count() <= least { return Err(say(format!("A curve needs {} points.", if least == 3 { "three" } else { "two" }))); }
+        if s.count() <= least { return Err(say(if least == 3 { say!("A curve needs three points.") } else { say!("A curve needs two points.") })); }
         self.set_handle_off(id, p)?;
         if let Entity::Spline(s) = &mut self.ents[i].what {
             let s = Arc::make_mut(s);

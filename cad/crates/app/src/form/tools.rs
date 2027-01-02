@@ -1,4 +1,5 @@
 //! What can be done to a form, and what each tool needs before it can.
+use ecad_say::{Said, say, word};
 use super::{Begin, Last, Session, Start, What};
 use crate::app::App;
 use crate::kit::{act, divider, entry};
@@ -12,41 +13,41 @@ use kern_math::Vec3;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-const fn t(id: &'static str, icon: &'static str, name: &'static str, key: &'static str, group: &'static str, say: &'static str, also: &'static str) -> Tool { Tool { id, icon, name, key, group, say, also } }
+const fn t(id: &'static str, icon: &'static str, name: Said, key: &'static str, group: Said, say: Said, also: Said) -> Tool { Tool { id, icon, name, key, group, say, also } }
 
 /// In the order of the work: put something there, pull and divide it, join and close it, give it its edges, keep both sides alike.
 pub const FORM: &[Tool] = &[
-    t("add", "plus", "Add shape", "", "Begin", "A box, a sphere, a cylinder, a torus, a flat piece or the outline of a sketch, as one more piece of clay", "create form, primitive, quadball, insert body, face, plane"),
-    t("extrude", "formpull", "Extrude", "E", "Pull and divide", "Pulls new faces out of the picked ones. Alt and a handle does the same by hand.", "extrude region, pull, alt drag, extend, thicken"),
-    t("inset", "forminset", "Inset", "I", "Pull and divide", "A smaller face inside each picked one, for a rim, a button or an eye", "inset faces, offset face, insert, border"),
-    t("loop", "formloop", "Loop", "L", "Pull and divide", "A new row of edges all around, so that there is more to pull on", "insert edge loop, edge loop, loop cut, insert edge, split ring, support loop"),
-    t("finer", "formfiner", "Subdivide", "", "Pull and divide", "Every face becomes four smaller ones. The shape stays the same.", "refine, subdivide, more faces, uniform, split faces, density"),
-    t("bridge", "formbridge", "Bridge", "B", "Join and close", "A tube between two picked places, through the form or between two pieces", "tunnel, connect, handle, hole through, join"),
-    t("fill", "patch", "Fill hole", "F", "Join and close", "Closes an opening. With nothing picked: all of them.", "cap, close, patch, make watertight"),
-    t("weld", "formweld", "Weld", "W", "Join and close", "Makes one point of the picked ones. With nothing picked: joins points that lie on each other.", "merge, weld vertices, merge edge, collapse, stitch, unweld"),
-    t("delete", "trash", "Delete", "Del", "Join and close", "Faces leave an opening, edges and points melt into their neighbours", "remove, dissolve, erase"),
-    t("crease", "formcrease", "Sharpen", "C", "Edges and smoothness", "Makes the picked edges as sharp as wanted, from soft to hard. Again makes them soft.", "crease, uncrease, hard edge, corner, bevel edge, semi-sharp"),
-    t("smooth", "formsmooth", "Smooth", "", "Edges and smoothness", "Lets dents and bumps relax around what is picked, or everywhere", "relax, even out, fair, make uniform, interpolate"),
-    t("flatten", "formflat", "Flatten", "", "Edges and smoothness", "Puts all picked points into one plane", "planar, align, make flat, level"),
-    t("symmetry", "mirror", "Symmetry", "Y", "Both sides alike", "What is done on one side happens on the other. It holds until it is switched off.", "mirror, symmetric, mirror internal, left and right"),
+    t("add", "plus", say!("Add shape"), "", say!("Begin"), say!("A box, a sphere, a cylinder, a torus, a flat piece or the outline of a sketch, as one more piece of clay"), say!("create form, primitive, quadball, insert body, face, plane")),
+    t("extrude", "formpull", say!("Extrude"), "E", say!("Pull and divide"), say!("Pulls new faces out of the picked ones. Alt and a handle does the same by hand."), say!("extrude region, pull, alt drag, extend, thicken")),
+    t("inset", "forminset", say!("Inset"), "I", say!("Pull and divide"), say!("A smaller face inside each picked one, for a rim, a button or an eye"), say!("inset faces, offset face, insert, border")),
+    t("loop", "formloop", say!("Loop"), "L", say!("Pull and divide"), say!("A new row of edges all around, so that there is more to pull on"), say!("insert edge loop, edge loop, loop cut, insert edge, split ring, support loop")),
+    t("finer", "formfiner", say!("Subdivide"), "", say!("Pull and divide"), say!("Every face becomes four smaller ones. The shape stays the same."), say!("refine, subdivide, more faces, uniform, split faces, density")),
+    t("bridge", "formbridge", say!("Bridge"), "B", say!("Join and close"), say!("A tube between two picked places, through the form or between two pieces"), say!("tunnel, connect, handle, hole through, join")),
+    t("fill", "patch", say!("Fill hole"), "F", say!("Join and close"), say!("Closes an opening. With nothing picked: all of them."), say!("cap, close, patch, make watertight")),
+    t("weld", "formweld", say!("Weld"), "W", say!("Join and close"), say!("Makes one point of the picked ones. With nothing picked: joins points that lie on each other."), say!("merge, weld vertices, merge edge, collapse, stitch, unweld")),
+    t("delete", "trash", say!("Delete"), "Del", say!("Join and close"), say!("Faces leave an opening, edges and points melt into their neighbours"), say!("remove, dissolve, erase")),
+    t("crease", "formcrease", say!("Sharpen"), "C", say!("Edges and smoothness"), say!("Makes the picked edges as sharp as wanted, from soft to hard. Again makes them soft."), say!("crease, uncrease, hard edge, corner, bevel edge, semi-sharp")),
+    t("smooth", "formsmooth", say!("Smooth"), "", say!("Edges and smoothness"), say!("Lets dents and bumps relax around what is picked, or everywhere"), say!("relax, even out, fair, make uniform, interpolate")),
+    t("flatten", "formflat", say!("Flatten"), "", say!("Edges and smoothness"), say!("Puts all picked points into one plane"), say!("planar, align, make flat, level")),
+    t("symmetry", "mirror", say!("Symmetry"), "Y", say!("Both sides alike"), say!("What is done on one side happens on the other. It holds until it is switched off."), say!("mirror, symmetric, mirror internal, left and right")),
 ];
-pub const GROUPS: &[&str] = &["Begin", "Pull and divide", "Join and close", "Edges and smoothness", "Both sides alike"];
+pub const GROUPS: &[Said] = &[say!("Begin"), say!("Pull and divide"), say!("Join and close"), say!("Edges and smoothness"), say!("Both sides alike")];
 
 /// What a tool waits for right now.
 pub fn waits(id: &str, s: &Session) -> Option<&'static str> {
     let (f, e, p) = (s.faces().len(), s.edges(), s.dots().len());
     let any = f + e.len() + p > 0;
     match id {
-        _ if id != "add" && s.cage.faces.is_empty() => Some("Add a shape first"),
-        "extrude" if f == 0 && !(!e.is_empty() && e.iter().all(|e| s.rim(e))) => Some("Pick a face first, or edges at an opening"),
-        "inset" if f == 0 => Some("Pick a face first"),
-        "loop" if e.is_empty() => Some("Pick an edge first. The new edges cross it"),
-        "bridge" if f + e.len() < 2 => Some("Pick two places first: faces, or an edge of each opening. Shift adds the second"),
-        "fill" | "weld" if id == "fill" && s.closed() => Some("There is no opening"),
-        "weld" if any && s.points().len() < 2 => Some("Pick two points or more"),
-        "delete" if !any => Some("Pick something first"),
-        "crease" if e.is_empty() && f == 0 => Some("Pick edges first"),
-        "flatten" if s.points().len() < 4 => Some("Pick a face or four points first"),
+        _ if id != "add" && s.cage.faces.is_empty() => Some(word!("Add a shape first")),
+        "extrude" if f == 0 && !(!e.is_empty() && e.iter().all(|e| s.rim(e))) => Some(word!("Pick a face first, or edges at an opening")),
+        "inset" if f == 0 => Some(word!("Pick a face first")),
+        "loop" if e.is_empty() => Some(word!("Pick an edge first. The new edges cross it")),
+        "bridge" if f + e.len() < 2 => Some(word!("Pick two places first: faces, or an edge of each opening. Shift adds the second")),
+        "fill" | "weld" if id == "fill" && s.closed() => Some(word!("There is no opening")),
+        "weld" if any && s.points().len() < 2 => Some(word!("Pick two points or more")),
+        "delete" if !any => Some(word!("Pick something first")),
+        "crease" if e.is_empty() && f == 0 => Some(word!("Pick edges first")),
+        "flatten" if s.points().len() < 4 => Some(word!("Pick a face or four points first")),
         _ => None,
     }
 }
@@ -109,7 +110,7 @@ fn again(id: &str, c: &mut Cage, on: &[What], points: &[u32], v: f64) -> Done<Ve
             vec![]
         }
         "smooth" => { let all: Vec<u32> = if points.is_empty() { (0..c.points.len() as u32).collect() } else { points.to_vec() }; let mut left = v / 100.0; while left > 1e-9 { c.relax(&all, left.min(0.5))?; left -= 0.5; } on.to_vec() }
-        _ => return no("This tool has no number", ""),
+        _ => return no(word!("This tool has no number"), ""),
     })
 }
 fn mouths(c: &Cage, f: &[usize], e: &[Edge]) -> Done<[Mouth; 2]> {
@@ -118,21 +119,21 @@ fn mouths(c: &Cage, f: &[usize], e: &[Edge]) -> Done<[Mouth; 2]> {
     let open = if e.is_empty() { vec![] } else { c.openings()? };
     let mut had = BTreeSet::new();
     for e in e {
-        let Some(k) = open.iter().position(|r| (0..r.len()).any(|i| edge(r[i], r[(i + 1) % r.len()]) == *e)) else { return no("One of these edges does not lie at an opening", "Pick faces instead, or delete a face to open the form there") };
+        let Some(k) = open.iter().position(|r| (0..r.len()).any(|i| edge(r[i], r[(i + 1) % r.len()]) == *e)) else { return no(word!("One of these edges does not lie at an opening"), word!("Pick faces instead, or delete a face to open the form there")) };
         if had.insert(k) { l.push(Mouth::Rim(*e)); }
     }
     let n = l.len();
-    <[Mouth; 2]>::try_from(l).or_else(|_| if n < 2 { no("The picked faces hang together, so they are one place", "Pick a second place somewhere else with Shift") } else { no("A bridge has two ends, and more places are picked", "Pick only two") })
+    <[Mouth; 2]>::try_from(l).or_else(|_| if n < 2 { no(word!("The picked faces hang together, so they are one place"), word!("Pick a second place somewhere else with Shift")) } else { no(word!("A bridge has two ends, and more places are picked"), word!("Pick only two")) })
 }
 /// The number of a tool: name, kind, sign, least and most.
 fn number_of(id: &str) -> Option<(&'static str, Kind, f64, f64)> {
-    Some(match id { "extrude" => ("How far", Kind::Length, -10000.0, 10000.0), "inset" => ("How far inside", Kind::Length, 0.001, 10000.0), "loop" => ("Where on the edge", Kind::Percent, 1.0, 99.0), "bridge" => ("Loops in between", Kind::Count, 0.0, 40.0), "smooth" => ("How much", Kind::Percent, 1.0, 1000.0), _ => return None })
+    Some(match id { "extrude" => (word!("How far"), Kind::Length, -10000.0, 10000.0), "inset" => (word!("How far inside"), Kind::Length, 0.001, 10000.0), "loop" => (word!("Where on the edge"), Kind::Percent, 1.0, 99.0), "bridge" => (word!("Loops in between"), Kind::Count, 0.0, 40.0), "smooth" => (word!("How much"), Kind::Percent, 1.0, 1000.0), _ => return None })
 }
 pub fn number_name(id: &str) -> &'static str { number_of(id).map_or("", |n| n.0) }
 
 /// Whether two sides are alike already.
 fn alike(c: &Cage, at: Vec3, n: Vec3) -> bool { let mut q = c.clone(); q.mirror = None; let k = q.faces.len(); q.symmetric(at, n).is_ok() && q.faces.len() == k && q.points.len() == c.points.len() }
-pub const SIDES: [(Vec3, &str, &str); 3] = [(Vec3::X, "Left and right", "X"), (Vec3::Y, "Front and back", "Y"), (Vec3::Z, "Top and bottom", "Z")];
+pub const SIDES: [(Vec3, &str, &str); 3] = [(Vec3::X, word!("Left and right"), "X"), (Vec3::Y, word!("Front and back"), "Y"), (Vec3::Z, word!("Top and bottom"), "Z")];
 
 impl App {
     fn form_sorry(&mut self, t: &Trouble) {
@@ -164,7 +165,7 @@ impl App {
                 let r = at.iter().try_for_each(|e| if c.net()?.edge(e.0, e.1).is_some_and(|i| c.net().is_ok_and(|n| n.beside[i as usize][1] != u32::MAX)) { Ok(()) } else { c.fill(*e) });
                 r.map(|()| Some(vec![]))
             }
-            "weld" if points.is_empty() => match c.weld_close(1e-3 * s.whole().norm().max(1.0)) { Ok(0) => { self.tell("No points lie on each other", None); return; } Ok(_) => Ok(Some(vec![])), Err(e) => Err(e) },
+            "weld" if points.is_empty() => match c.weld_close(1e-3 * s.whole().norm().max(1.0)) { Ok(0) => { self.tell(say!("No points lie on each other"), None); return; } Ok(_) => Ok(Some(vec![])), Err(e) => Err(e) },
             "weld" => c.weld(&points, false).map(|()| Some(vec![])),
             "delete" => (|| { if !f.is_empty() { c.delete_faces(&f)?; } else if !e.is_empty() { c.delete_edges(&e)?; } else { c.delete_points(&p)?; } Ok(Some(vec![])) })(),
             "crease" => { let k = if sharpness(s) > 0.5 { 0.0 } else { 1.0 }; c.sharpen(&edges_meant(s), k).map(|()| None) }
@@ -211,16 +212,16 @@ impl App {
         if let Some(k) = side && let Err(t) = c.symmetric(at, SIDES[k].0) { self.form_sorry(&t); return; }
         let other = c.faces != had;
         self.form_commit(c, true);
-        if other { if let Some(s) = self.shaping_mut() { s.sel.clear(); } self.tell("One side is now the mirror image of the other", Self::undo_act()); }
+        if other { if let Some(s) = self.shaping_mut() { s.sel.clear(); } self.tell(say!("One side is now the mirror image of the other"), Self::undo_act()); }
         self.form_paint();
     }
 
     // ---- more pieces ----
     pub fn form_add_menu(&mut self, k: u64) {
-        let mut l: Vec<_> = [(Start::Box, "block", "Box"), (Start::Ball, "ball", "Sphere"), (Start::Tube, "cylinder", "Cylinder"), (Start::Ring, "ring", "Torus"), (Start::Flat, "sheet", "Flat piece")].into_iter().map(|(w, i, n)| entry(Some(i), n, act(move |a| a.form_begin(w)))).collect();
+        let mut l: Vec<_> = [(Start::Box, "block", say!("Box")), (Start::Ball, "ball", say!("Sphere")), (Start::Tube, "cylinder", say!("Cylinder")), (Start::Ring, "ring", say!("Torus")), (Start::Flat, "sheet", say!("Flat piece"))].into_iter().map(|(w, i, n)| entry(Some(i), n, act(move |a| a.form_begin(w)))).collect();
         let drawn: Vec<(u32, String)> = self.work().map_or(vec![], |w| w.free_sketches(true).into_iter().filter_map(|id| Some((id, w.part.step(id)?.name.clone()))).collect());
         if !drawn.is_empty() { l.push(divider()); }
-        l.extend(drawn.into_iter().map(|(id, n)| entry(Some("sketch"), format!("Outline of {n}"), act(move |a| a.form_begin(Start::Sketch(id))))));
+        l.extend(drawn.into_iter().map(|(id, n)| entry(Some("sketch"), say!("Outline of {n}"), act(move |a| a.form_begin(Start::Sketch(id))))));
         self.open_menu(To::Key(k), Side::Below, l);
     }
     /// Puts a start there: in place of one that was not touched yet, or beside what there is.
@@ -252,13 +253,13 @@ impl App {
     // ---- numbers ----
     pub fn form_info(&self, k: &str) -> Option<Info> {
         let s = self.shaping()?;
-        let i = |name: &str, kind, value: f64, min, max| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        let i = |name: &'static str, kind, value: f64, min, max| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: Said::known(name) });
         let mid = || s.middle();
         match k {
             "form x" => i("X", Kind::Length, mid()?.x, -1e5, 1e5), "form y" => i("Y", Kind::Length, mid()?.y, -1e5, 1e5), "form z" => i("Z", Kind::Length, mid()?.z, -1e5, 1e5),
-            "form dx" => i("Width", Kind::Length, s.size().x, 0.0, 1e5), "form dy" => i("Depth", Kind::Length, s.size().y, 0.0, 1e5), "form dz" => i("Height", Kind::Length, s.size().z, 0.0, 1e5),
-            "form sharp" => i("Sharpness", Kind::Percent, sharpness(s) * 100.0, 0.0, 100.0),
-            "form reach" => i("Takes along", Kind::Length, s.reach, 0.0, 1e4),
+            "form dx" => i(word!("Width"), Kind::Length, s.size().x, 0.0, 1e5), "form dy" => i(word!("Depth"), Kind::Length, s.size().y, 0.0, 1e5), "form dz" => i(word!("Height"), Kind::Length, s.size().z, 0.0, 1e5),
+            "form sharp" => i(word!("Sharpness"), Kind::Percent, sharpness(s) * 100.0, 0.0, 100.0),
+            "form reach" => i(word!("Takes along"), Kind::Length, s.reach, 0.0, 1e4),
             "form last" => { let l = s.last.as_ref()?; let (n, kind, a, b) = number_of(l.id)?; i(n, kind, l.v, a, b) }
             "form a" | "form b" | "form c" => { let b = s.begin.as_ref()?; let j = (k.as_bytes()[5] - b'a') as usize; i(SIZES[kind_no(b.what)][j], Kind::Length, b.size[j], if matches!(b.what, Start::Sketch(_)) { -1e4 } else { 0.01 }, 1e4) }
             "form n" | "form m" | "form k" => { let b = s.begin.as_ref()?; let j = match k { "form n" => 0, "form m" => 1, _ => 2 }; let least = match (b.what, j) { (Start::Tube, 0) => 4.0, (Start::Ring, _) | (Start::Sketch(_), _) => 4.0, _ => 1.0 }; i(COUNTS[kind_no(b.what)][j], Kind::Count, b.n[j] as f64, least, 40.0) }
@@ -288,8 +289,8 @@ impl App {
 }
 pub fn kind_no(w: Start) -> usize { match w { Start::Box => 0, Start::Ball => 1, Start::Tube => 2, Start::Ring => 3, Start::Flat => 4, Start::Sketch(_) => 5 } }
 /// What the sizes of each start are called, and its numbers of faces.
-pub const SIZES: [[&str; 3]; 6] = [["Width", "Depth", "Height"], ["Diameter", "", ""], ["Diameter", "Height", ""], ["Diameter", "Thickness", ""], ["Width", "Depth", ""], ["Height", "", ""]];
-pub const COUNTS: [[&str; 3]; 6] = [["Faces across", "Faces deep", "Faces high"], ["Faces per side", "", ""], ["Faces around", "Faces along", ""], ["Faces around", "Faces in the tube", ""], ["Faces across", "Faces deep", ""], ["Points around", "", ""]];
+pub const SIZES: [[&str; 3]; 6] = [[word!("Width"), word!("Depth"), word!("Height")], [word!("Diameter"), "", ""], [word!("Diameter"), word!("Height"), ""], [word!("Diameter"), word!("Thickness"), ""], [word!("Width"), word!("Depth"), ""], [word!("Height"), "", ""]];
+pub const COUNTS: [[&str; 3]; 6] = [[word!("Faces across"), word!("Faces deep"), word!("Faces high")], [word!("Faces per side"), "", ""], [word!("Faces around"), word!("Faces along"), ""], [word!("Faces around"), word!("Faces in the tube"), ""], [word!("Faces across"), word!("Faces deep"), ""], [word!("Points around"), "", ""]];
 
 #[cfg(test)]
 mod tests {

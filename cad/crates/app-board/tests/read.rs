@@ -51,7 +51,7 @@ fn a_hurt_file_says_what_is_wrong_with_it() {
     for (what, says) in [(&whole[..whole.len() / 2], "its end is missing"), (b"", "the file is empty"), (b"hello", "it is not a circuit board"), (b"(kicad_sch (version 20250114))", "there is no board in it")] {
         std::fs::write(&p, what).unwrap();
         let e = app_board::read(&p, None).map(|_| ()).unwrap_err();
-        assert!(e.starts_with(says), "{e}");
+        assert!(e.starts_with(says), "{e:?}");
     }
     let _ = std::fs::remove_file(&p);
 }

@@ -1,4 +1,5 @@
 //! Surfaces that go over into others: blends, nets of lines, edges that are moved, and what a click means to them.
+use ecad_say::{Said, say, word};
 use crate::tools::{Slot, Tool, running};
 use crate::work::{Picked, Sel, Under, Work};
 use app_ui::geom::Pt;
@@ -9,18 +10,18 @@ use kern_math::Vec3;
 /// What a field of these tools asks for.
 pub fn asks(id: &str, s: Option<Slot>) -> Option<&'static str> {
     Some(match (id, s?) {
-        ("blendsurface", Slot::From) => "Click the edge or the line where it begins",
-        ("blendsurface", Slot::By) => "Click the edge or the line where it ends",
-        ("blendsurface", Slot::Through) => "Click lines that lead it from one end to the other",
-        ("boundary", _) => "Click the lines around it and through it, in any order",
-        ("matchedge", Slot::Edges) => "Click the open edge that should move",
-        ("matchedge", _) => "Click the edge or the line it should meet",
-        ("untrim", _) => "Click the edge of a hole, or a surface for all that was cut away",
-        ("patch", Slot::Through) => "Click sketches or curves that it runs through",
-        ("loft", Slot::From) => "Click the edges where it begins",
-        ("loft", Slot::By) => "Click the edges where it ends",
-        ("trim", Slot::Bodies) => "Click the surface to trim",
-        ("trim", _) => "Click what trims it: a sketch, a surface or a plane",
+        ("blendsurface", Slot::From) => word!("Click the edge or the line where it begins"),
+        ("blendsurface", Slot::By) => word!("Click the edge or the line where it ends"),
+        ("blendsurface", Slot::Through) => word!("Click lines that lead it from one end to the other"),
+        ("boundary", _) => word!("Click the lines around it and through it, in any order"),
+        ("matchedge", Slot::Edges) => word!("Click the open edge that should move"),
+        ("matchedge", _) => word!("Click the edge or the line it should meet"),
+        ("untrim", _) => word!("Click the edge of a hole, or a surface for all that was cut away"),
+        ("patch", Slot::Through) => word!("Click sketches or curves that it runs through"),
+        ("loft", Slot::From) => word!("Click the edges where it begins"),
+        ("loft", Slot::By) => word!("Click the edges where it ends"),
+        ("trim", Slot::Bodies) => word!("Click the surface to trim"),
+        ("trim", _) => word!("Click what trims it: a sketch, a surface or a plane"),
         _ => return None,
     })
 }
@@ -96,9 +97,9 @@ impl Work {
         Some(all.iter().filter(|r| r.of == 0).flat_map(|r| self.rail_pts(r)).collect())
     }
     /// What stands in a field for a line.
-    pub fn rail_says(&self, r: &Rail) -> Option<String> {
-        if r.of != 0 { return Some(self.part.step(r.of)?.name.clone()); }
-        match &r.edges[..] { [] => None, [e] => Some(crate::about::edge_name(self, e)), l => Some(format!("{} edges", l.len())) }
+    pub fn rail_says(&self, r: &Rail) -> Option<Said> {
+        if r.of != 0 { return Some(Said::name(self.part.step(r.of)?.name.clone())); }
+        match &r.edges[..] { [] => None, [e] => Some(crate::about::edge_name(self, e)), l => Some(say!("{} edges", l.len())) }
     }
     /// All edges of a patch, also those that came with a whole surface.
     pub fn patch_edges(&self, q: &Patch) -> Vec<Edge> {
@@ -164,4 +165,4 @@ pub fn outer(p: &Part, id: u32, order: &[Vec<usize>; 2]) -> Vec<(bool, usize)> {
     v
 }
 /// What each kind of join means, for those who know the other words.
-pub const JOINTS: [(Joint, &str, &str); 3] = [(Joint::Touch, "Corner", "They only touch: G0"), (Joint::Flow, "Smooth", "The same direction: G1, tangent"), (Joint::Bend, "Same bend", "Also the same curvature, so that reflections run across: G2")];
+pub const JOINTS: [(Joint, &str, &str); 3] = [(Joint::Touch, word!("Position"), word!("They only touch: G0")), (Joint::Flow, word!("Tangent"), word!("The same direction: G1, tangent")), (Joint::Bend, word!("Curvature"), word!("Also the same curvature, so that reflections run across: G2"))];

@@ -18,9 +18,9 @@ impl Desk {
     /// Clicks into the line.
     pub fn into_line(&mut self) -> &mut Self { let m = self.s.f.ui.rect(key("cmd")).expect("the line is there").mid(); self.go(&format!("click {} {}", m.x, m.y)) }
     #[track_caller]
-    fn good(&mut self, l: &str, says: &str) -> &mut Self { let a = self.line(l); assert_eq!(a, Answer::Good(says.into()), "{l}"); self }
+    fn good(&mut self, l: &str, says: &str) -> &mut Self { let a = self.line(l); assert_eq!(a, Answer::Good(says.to_string().into()), "{l}"); self }
     #[track_caller]
-    fn bad(&mut self, l: &str, says: &str) -> &mut Self { match self.line(l) { Answer::Bad(e) => assert!(e.contains(says), "{l}: {e}"), a => panic!("{l}: {a:?}") } self }
+    fn bad(&mut self, l: &str, says: &str) -> &mut Self { match self.line(l) { Answer::Bad(e) => assert!(e.contains(says), "{l}: {e:?}"), a => panic!("{l}: {a:?}") } self }
 }
 
 #[test]
@@ -137,6 +137,12 @@ fn the_numbers_in_the_script_are_those_of_the_part() {
     let m = d.s.f.ui.rect(key(("fold", i, l))).expect("it is folded").mid();
     d.go(&format!("click {} {}", m.x, m.y));
     assert!(d.app().work().unwrap().code.wide.contains(&(i, l)));
+    // the script of this part makes it again, so nothing is said after the copy
+    let r = d.s.f.ui.rect(key(("ln", 2usize))).unwrap();
+    d.go(&format!("right {} {}; click Copy the whole script; wait 100", r.x + 12.0, r.mid().y));
+    d.s.rest().unwrap();
+    assert!(d.app().clip.is_some() || d.told().contains("copied"), "{}", d.told());
+    assert!(!d.says("STEP file instead"));
     d.go("click script");
     assert!(!d.app().script && d.says("Parameters"));
 }

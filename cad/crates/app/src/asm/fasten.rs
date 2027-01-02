@@ -1,5 +1,6 @@
 //! What the fasteners of an assembly are up to: which holes are still empty and what belongs in them, whether what is in still fits after
 //! something changed, and where two parts lie on each other without any hole yet. All of it only looks, see `crate::fasten` for what is done.
+use ecad_say::{Said, say};
 use super::Asm;
 use super::fitting::{Aim, Axis, Choice, Field, Item, Known, Plan, Seg, Site, Turned};
 use super::joining::{What, found, places};
@@ -29,10 +30,17 @@ pub type Norms = HashMap<u32, Norm>;
 
 /// A hole with nothing in it.
 #[derive(Clone, Debug)]
-pub struct Empty { pub aim: Aim, pub mouth: Vec3, /** It holds parts together, or takes an insert. The others may be meant for something that is not there yet. */ pub sure: bool, pub plan: Result<Plan, String> }
+pub struct Empty { pub aim: Aim, pub mouth: Vec3, /** It holds parts together, or takes an insert. The others may be meant for something that is not there yet. */ pub sure: bool, pub plan: Result<Plan, Said> }
 /// A screw with its nut, washers and insert.
 #[derive(Clone, Debug)]
-pub struct Stack { pub screw: CompId, /** Everything that belongs to it, the screw first. */ pub all: Vec<(CompId, Of)>, pub plan: Option<Plan>, /** It is just what the hole asks for. */ pub fits: bool, pub wrong: Option<String> }
+pub struct Stack { pub screw: CompId, /** Everything that belongs to it, the screw first. */ pub all: Vec<(CompId, Of)>, pub plan: Option<Plan>, /** It is just what the hole asks for. */ pub fits: bool, pub wrong: Option<Wrong> }
+/// Why a screw does not fit its hole, with lengths in mm.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Wrong { Nut, Long(f64), Thread, Little(f64) }
+impl Wrong {
+    pub fn say(self) -> Said { match self { Wrong::Nut => say!("It does not reach through its nut"), Wrong::Long(v) => say!("It is {} mm too long for its hole", crate::kit::fmt(v, 1)), Wrong::Thread => say!("It does not reach its thread"), Wrong::Little(v) => say!("It holds in only {} mm of thread", crate::kit::fmt(v, 1)) } }
+    pub fn say_of(self, name: Said) -> Said { match self { Wrong::Nut => say!("{name} does not reach through its nut"), Wrong::Long(v) => say!("{name} is {} mm too long for its hole", crate::kit::fmt(v, 1)), Wrong::Thread => say!("{name} does not reach its thread"), Wrong::Little(v) => say!("{name} holds in only {} mm of thread", crate::kit::fmt(v, 1)) } }
+}
 #[derive(Clone, Debug, Default)]
 pub struct Found { pub empty: Vec<Empty>, pub stacks: Vec<Stack> }
 
@@ -129,7 +137,7 @@ impl Field<'_> {
     /// Whether a face belongs to a hole with a pipe thread.
     fn piped(&self, r: &Turned) -> bool { self.made_for(r.piece, r.face).is_some_and(|k| app_doc::tables::pipe(k.1).is_some()) }
     /// The plan for a hole by what it looks like, and whether somebody said what the hole is for.
-    pub fn choose(&self, aim: &Aim, style: &Style, by_hand: Option<&'static str>, parts: Option<usize>) -> (Result<Plan, String>, bool) {
+    pub fn choose(&self, aim: &Aim, style: &Style, by_hand: Option<&'static str>, parts: Option<usize>) -> (Result<Plan, Said>, bool) {
         let site = Site { a: self, aim: *aim, rounds: self.on_axis(&aim.axis), segs: self.hole(aim) };
         let known = site.known().is_some();
         if let Some(f) = by_hand { return (self.fit(aim, &style.choice(f)), known); }
@@ -184,14 +192,13 @@ impl Field<'_> {
             if !fits {
                 let site = Site { a: &f, aim, rounds: vec![], segs: f.hole(&aim) };
                 let w = site.way(0, t0, q, 0.0);
-                let mm = |v: f64| crate::kit::fmt(v, 1);
                 let brass = with.iter().find_map(|p| if let Make::Insert { h, .. } = p.2 { Some((high(p.3), high(p.3) - h)) } else { None });
                 let thread = brass.or_else(|| w.grips.as_ref().map(|g| (g.0, g.1)));
-                if let Some(p) = nut { let h = match p.2 { Make::Nut { h, .. } | Make::Lock { h, .. } | Make::Square { h, .. } => h, _ => 0.0 }; if tip > high(p.3) - h + 0.05 { wrong = Some("does not reach through its nut".into()); } }
-                else if w.blind && tip < w.end - 0.1 { wrong = Some(format!("is {} mm too long for its hole", mm(w.end - tip))); }
+                if let Some(p) = nut { let h = match p.2 { Make::Nut { h, .. } | Make::Lock { h, .. } | Make::Square { h, .. } => h, _ => 0.0 }; if tip > high(p.3) - h + 0.05 { wrong = Some(Wrong::Nut); } }
+                else if w.blind && tip < w.end - 0.1 { wrong = Some(Wrong::Long(w.end - tip)); }
                 else if let Some((hi, lo)) = thread {
                     let have = hi.min(t0) - tip.max(lo);
-                    if have <= 0.0 { wrong = Some("does not reach its thread".into()); } else if have < (0.8 * q.d).min(0.9 * (hi - lo)) { wrong = Some(format!("holds in only {} mm of thread", mm(have))); }
+                    if have <= 0.0 { wrong = Some(Wrong::Thread); } else if have < (0.8 * q.d).min(0.9 * (hi - lo)) { wrong = Some(Wrong::Little(have)); }
                 }
             }
             let of = |c: CompId| (c, self.a.doc.of(c).clone());
@@ -235,14 +242,14 @@ impl Field<'_> {
         out
     }
     /// What it takes to screw parts together at a place of a flat face where there is no hole: one hole in each, and the screw.
-    pub fn bores(&self, at: Vec3, piece: usize, face: usize, style: &Style, ask: &Ask, no: &dyn Fn(usize) -> Option<String>) -> Result<Vec<Bore>, String> {
+    pub fn bores(&self, at: Vec3, piece: usize, face: usize, style: &Style, ask: &Ask, no: &dyn Fn(usize) -> Option<Said>) -> Result<Vec<Bore>, Said> {
         let p = &self.a.pieces[piece];
-        let Sits::Plane { n, .. } = p.is().shown.seen.faces.get(face).ok_or("Point at a flat face")?.sits else { return Err("Point at a flat face".into()) };
+        let Sits::Plane { n, .. } = p.is().shown.seen.faces.get(face).ok_or(say!("Point at a flat face"))?.sits else { return Err(say!("Point at a flat face")) };
         let t = self.a.stands(p);
         let z = t.vector(n);
         // the middle of where the two lie on each other, along the longest side
         let under = |o: Vec3| { let l = self.layers(o, z); let i = l.iter().position(|l| l.piece == piece && l.hi.abs() < TOUCH)?; l.iter().skip(i + 1).find(|q| (q.hi - l[i].lo).abs() < TOUCH && self.a.pieces[q.piece].comp != p.comp).copied() };
-        let below = under(at).ok_or("Nothing lies on the other side. Click where two parts touch.")?;
+        let below = under(at).ok_or(say!("Nothing lies on the other side. Click where two parts touch."))?;
         let x = places(p.is(), What::Face(face)).first().map_or(Vec3::X, |q| t.vector(q.x));
         let y = z.cross(x);
         let span = |piece: usize, face: usize| { let q = &self.a.pieces[piece]; let t = self.a.stands(q); let mut b = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY]; for p in q.is().shown.seen.mesh.triangles_of(face as u32).flatten() { let p = t.point(p); let (u, v) = (p.dot(x), p.dot(y)); b = [b[0].min(u), b[1].max(u), b[2].min(v), b[3].max(v)]; } b };
@@ -255,14 +262,14 @@ impl Field<'_> {
         }
         let put = |u: f64, v: f64| x * (mid.0 + u) + y * (mid.1 + v) + z * at.dot(z);
         let first = put(u, v);
-        let mut one = Err(String::new());
+        let mut one = Err(Said::default());
         let thick = self.layers(first, z).iter().find(|l| l.piece == piece && l.hi.abs() < TOUCH).map_or(3.0, |l| l.hi - l.lo);
         // as thick as the plate, within what is usual
         for q in SCREWS.iter().rev().filter(|q| match ask.size { Some(s) => q.name == s, None => (3.0..=8.0).contains(&q.d) && q.d <= thick.clamp(3.0, 8.0) + 1e-6 }) {
             let r = self.bore(first, z, piece, q, style, ask, no);
             let ok = r.is_ok();
             // the first refusal is that of the size one would take
-            if ok || one.as_ref().is_err_and(String::is_empty) { one = r; }
+            if ok || one.as_ref().is_err_and(Said::is_empty) { one = r; }
             if ok { break; }
         }
         let one = one?;
@@ -275,38 +282,38 @@ impl Field<'_> {
         }
         Ok(l)
     }
-    fn bore(&self, o: Vec3, z: Vec3, piece: usize, q: &'static Screw, style: &Style, ask: &Ask, no: &dyn Fn(usize) -> Option<String>) -> Result<Bore, String> {
+    fn bore(&self, o: Vec3, z: Vec3, piece: usize, q: &'static Screw, style: &Style, ask: &Ask, no: &dyn Fn(usize) -> Option<Said>) -> Result<Bore, Said> {
         let all = self.layers(o, z);
         let comp = |i: usize| self.a.pieces[i].comp;
         let part = |i: usize| self.a.pieces[i].which.0;
-        let from = all.iter().position(|l| l.piece == piece && l.hi.abs() < TOUCH).ok_or("Something is in the way there")?;
-        if from > 0 && all[from - 1].lo < 3.0 * q.d { return Err("Something is in the way there".into()); }
+        let from = all.iter().position(|l| l.piece == piece && l.hi.abs() < TOUCH).ok_or(say!("Something is in the way there"))?;
+        if from > 0 && all[from - 1].lo < 3.0 * q.d { return Err(say!("Something is in the way there")); }
         let mut l = vec![all[from]];
         for q in &all[from + 1..] { let last = l[l.len() - 1]; if (q.hi - last.lo).abs() < TOUCH && comp(q.piece) != comp(last.piece) { l.push(*q); } }
-        if l.len() < 2 { return Err("Nothing lies on the other side. Click where two parts touch.".into()); }
+        if l.len() < 2 { return Err(say!("Nothing lies on the other side. Click where two parts touch.")); }
         for l in &l { if let Some(e) = no(l.piece) { return Err(e); } }
         let deep = |l: &Layer| l.hi - l.lo;
         let twice = (0..l.len()).any(|i| (0..i).any(|k| part(l[i].piece) == part(l[k].piece)));
         // where the screw holds: the first part under the upper one that is thick enough for it
         let least = |h: Hold| match h { Hold::Insert => q.insert.map_or(f64::INFINITY, |i| i.1 + 1.8), Hold::Thread => 0.6 * q.d, _ => q.d };
         let holds = if ask.hold == Hold::Nut || twice && ask.hold == Hold::Auto { None } else { (1..l.len()).find(|i| deep(&l[*i]) >= least(ask.hold) - 1e-6) };
-        if twice && matches!(ask.hold, Hold::Thread | Hold::Insert) { return Err("Both are the same part, so each gets the same holes. Use a nut.".into()); }
-        if holds.is_none() { match ask.hold { Hold::Insert => return Err(format!("Too thin for an insert {}", q.name)), Hold::Thread => return Err(format!("Too thin for a thread {}", q.name)), _ => {} } }
+        if twice && matches!(ask.hold, Hold::Thread | Hold::Insert) { return Err(say!("Both are the same part, so each gets the same holes. Use a nut.")); }
+        if holds.is_none() { match ask.hold { Hold::Insert => return Err(say!("Too thin for an insert {}", q.name)), Hold::Thread => return Err(say!("Too thin for a thread {}", q.name)), _ => {} } }
         if let Some(i) = holds { l.truncate(i + 1); }
-        let f = family(if style.head == "iso10642" || ask.sunk && style.head != "iso4762" { "iso10642" } else { style.head }).ok_or("There is no such part")?;
-        let m = f.make(q.name).ok_or_else(|| format!("There is no {} {}", f.name.to_lowercase(), q.name))?;
-        let (head, wide, sink) = match m { Make::Sunk { .. } => (Head::Cone, q.cone, (q.cone - q.clear) / 2.0), Make::Cap { .. } if ask.sunk => (Head::Sunk, q.sunk.0, q.sunk.1), Make::Cap { .. } => (Head::None, q.head.0, 0.0), Make::Button { w, .. } => (Head::None, w, 0.0), Make::Hex { s, .. } => (Head::None, s * 1.155, 0.0), _ => return Err("There is no such part".into()) };
-        if sink > deep(&l[0]) - (0.25 * q.d).max(0.6) { return Err(format!("Too thin to sink the head of an {}", q.name)); }
+        let f = family(if style.head == "iso10642" || ask.sunk && style.head != "iso4762" { "iso10642" } else { style.head }).ok_or(say!("There is no such part"))?;
+        let m = f.make(q.name).ok_or_else(|| say!("There is no {} {}", Said::known(f.name).inside(), q.name))?;
+        let (head, wide, sink) = match m { Make::Sunk { .. } => (Head::Cone, q.cone, (q.cone - q.clear) / 2.0), Make::Cap { .. } if ask.sunk => (Head::Sunk, q.sunk.0, q.sunk.1), Make::Cap { .. } => (Head::None, q.head.0, 0.0), Make::Button { w, .. } => (Head::None, w, 0.0), Make::Hex { s, .. } => (Head::None, s * 1.155, 0.0), _ => return Err(say!("There is no such part")) };
+        if sink > deep(&l[0]) - (0.25 * q.d).max(0.6) { return Err(say!("Too thin to sink the head of an {}", q.name)); }
         // enough material all around
         let ring = |r: f64| (0..8).map(move |i| { let a = f64::from(i) * std::f64::consts::FRAC_PI_4; let x = z.any_perp().unwrap_or(Vec3::X); o + (x * a.cos() + z.cross(x) * a.sin()) * r });
-        let edge = || format!("Too near to an edge for an {}", q.name);
+        let edge = || say!("Too near to an edge for an {}", q.name);
         for p in ring(wide.max(q.clear) / 2.0 + 0.3) { if !self.layers(p, z).first().is_some_and(|k| k.piece == piece && k.hi.abs() < TOUCH) { let l = self.layers(p, z); return Err(if l.first().is_some_and(|k| k.hi > TOUCH) && l.iter().any(|k| k.piece == piece && k.hi.abs() < TOUCH) && l[0].lo > 3.0 * q.d { continue } else { edge() }); } }
         for p in ring(q.clear / 2.0 + 0.3 * q.d) { let k = self.layers(p, z); if !l.iter().enumerate().all(|(i, w)| k.iter().any(|k| k.piece == w.piece && (k.hi - w.hi).abs() < TOUCH && ((k.lo - w.lo).abs() < TOUCH || holds == Some(i) && w.hi - k.lo > least(ask.hold)))) { return Err(edge()); } }
         let last = l[l.len() - 1];
         let nut = if holds.is_none() { family(style.nut).filter(|f| f.make(q.name).is_some()).or(family("iso4032")) } else { None };
         if let Some(f) = nut {
             let (s, h) = match f.make(q.name) { Some(Make::Nut { s, h, .. } | Make::Lock { s, h, .. } | Make::Square { s, h, .. }) => (s, h), _ => (q.nut.0, q.nut.1) };
-            for p in ring(s * 0.58) { let k = self.layers(p, z); if !k.iter().any(|k| k.piece == last.piece && (k.lo - last.lo).abs() < TOUCH) || k.iter().any(|k| k.hi < last.lo - TOUCH && k.hi > last.lo - h - 3.0 * q.pitch) { return Err(format!("No room for a nut {} on the other side", q.name)); } }
+            for p in ring(s * 0.58) { let k = self.layers(p, z); if !k.iter().any(|k| k.piece == last.piece && (k.lo - last.lo).abs() < TOUCH) || k.iter().any(|k| k.hi < last.lo - TOUCH && k.hi > last.lo - h - 3.0 * q.pitch) { return Err(say!("No room for a nut {} on the other side", q.name)); } }
         }
         let cuts: Vec<Cut> = l.iter().enumerate().map(|(i, w)| {
             let more = all.iter().any(|k| k.lo < w.lo - TOUCH && part(k.piece) == part(w.piece) && comp(k.piece) == comp(w.piece));
@@ -325,8 +332,9 @@ impl Field<'_> {
         let norm = |f: &app_doc::norms::Family, len: f64| Norm { size: q.name.into(), len: len.into(), ..Norm::new(f) };
         let mut show = vec![(norm(f, len), o - z * if matches!(m, Make::Cap { .. }) { sink } else { 0.0 }, z)];
         if let Some(f) = nut { show.push((norm(f, 0.0), o + z * last.lo, -z)); }
-        let by = match (holds, ask.hold) { (None, _) => nut.map_or("with a nut".into(), |f| format!("with a {}", f.name.to_lowercase())), (_, Hold::Insert) => "into an insert".into(), _ => "into a thread".into() };
-        Ok(Bore { cuts, o, z, q, show, say: format!("{} {} {by}", f.name, q.name) })
+        let (name, size) = (Said::known(f.name), q.name);
+        let say = match (holds, ask.hold) { (None, _) => nut.map_or_else(|| say!("{name} {size} with a nut"), |f| say!("{name} {size} with a {nut}", nut = Said::known(f.name).inside())), (_, Hold::Insert) => say!("{name} {size} into an insert"), _ => say!("{name} {size} into a thread") };
+        Ok(Bore { cuts, o, z, q, show, say })
     }
 }
 
@@ -348,7 +356,7 @@ impl Default for Ask { fn default() -> Self { Self { size: None, hold: Hold::Aut
 pub struct Cut { pub piece: usize, pub face: usize, pub fit: Fit, pub head: Head, pub h: Option<f64>, pub at: Vec3 }
 /// Holes on one line through all parts there, and what goes in.
 #[derive(Clone, Debug)]
-pub struct Bore { pub cuts: Vec<Cut>, pub o: Vec3, pub z: Vec3, pub q: &'static Screw, pub show: Vec<(Norm, Vec3, Vec3)>, pub say: String }
+pub struct Bore { pub cuts: Vec<Cut>, pub o: Vec3, pub z: Vec3, pub q: &'static Screw, pub show: Vec<(Norm, Vec3, Vec3)>, pub say: Said }
 
 /// What is known of the fasteners of an assembly. It is looked at again beside the window after every change.
 #[derive(Default)]

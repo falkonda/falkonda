@@ -1,0 +1,23 @@
+(cad-project 1 "Bracket")
+
+(part 1 "Bracket" material "al6061" now 6 last 6)
+  (param (id "wide" v 56 note "Along the wall"))
+  (param (id "high" v 60 note "Up the wall"))
+  (param (id "wall" v 5 note "How thick the sheet is"))
+  (step (id 1 name "Base" does (simple (y 27.5 w "wide" l 55 h "wall"))))
+  (step (id 2 name "Wall" does (simple (y "wall / 2" w "wide" l "wall" h "high"))))
+  (step (id 3 name "Holes in the base" does (hole (on (face (1 (end 1) 0 (0 30 5))) spots ((x "wide / 2 - 10" y 40) (x "10 - wide / 2" y 40)) screw "M5" head none))))
+  (step (id 4 name "Holes in the wall" does (hole (on (face (2 (wall 3) 0 (0 5 32.5))) spots ((x "wide / 2 - 10" y "high - 12") (x "10 - wide / 2" y "high - 12")) screw "M5" head none))))
+  (step (id 5 name "Rib outline" does (sketch (on right draw "sketch 1 last 3
+p1 4 4
+p2 34 4
+p3 34 4
+p4 4 34
+p5 4 34
+p6 4 4
+e1 line p1 p2
+e2 line p3 p4
+e3 line p5 p6
+end
+"))))
+  (step (id 6 name "Rib" does (extrude (of 5 h "wall" to both))))

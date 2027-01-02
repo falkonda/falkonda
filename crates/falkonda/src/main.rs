@@ -31,7 +31,7 @@ fn main() -> ExitCode {
 /// The window, in a program of its own: what breaks there is told here, and other ways to draw are tried if it never shows a picture.
 fn window() -> Result<(), String> {
     let mut words: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
-    let no_window = words.first().is_some_and(|w| w == "run" || w == "film") || words.iter().any(|w| NO_WINDOW.contains(&w.as_str()));
+    let no_window = !falkonda::opens_a_window(&words);
     if !no_window {
         let all: Vec<_> = std::env::args_os().skip(1).collect();
         // a new version that never showed a window goes, and the one before opens
@@ -41,7 +41,7 @@ fn window() -> Result<(), String> {
     // of a board, as in the app for circuit boards alone
     let all = words.len();
     words.retain(|w| w != "--look");
-    app::run(WHO, Some(Box::new(Boards::new(words.len() < all))), words)
+    Ok(app::run(WHO, Some(Box::new(Boards::new(words.len() < all))), words)?)
 }
 fn ended(end: Result<(), ecad_app::window::Error>, all: &[OsString]) -> Result<(), ecad_app::window::Error> {
     // the first start after the app for circuit boards alone has fetched this one: that one comes back in the same way
@@ -51,8 +51,6 @@ fn ended(end: Result<(), ecad_app::window::Error>, all: &[OsString]) -> Result<(
     if failed { let _ = install::remove(); }
     Ok(())
 }
-/// Words after the command that end without a window.
-const NO_WINDOW: [&str; 6] = ["--do", "--shot", "--test", "--help", "-h", "--version"];
 fn put(open: bool) -> Result<(), String> {
     let p = install::install()?;
     println!("Falkonda is in the menu now. `ecad help` shows the commands for circuit boards.");

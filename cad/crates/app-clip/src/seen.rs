@@ -1,4 +1,5 @@
 //! The pictures of a film, one by one, at any time of it.
+use ecad_say::{Said, say};
 use crate::mov::{Codec, Colour, Movie, Track};
 use rayon::prelude::*;
 use std::collections::VecDeque;
@@ -17,30 +18,30 @@ enum Unpacks { H264(Box<rusty_h264_decoder::Decoder>, usize), H265(Box<Later>, u
 /// With how many layers in time it was packed: only with one is it plain which pictures no other needs.
 struct Later { decoder: rust_h265::Decoder, layers: u8 }
 impl Unpacks {
-    fn new(t: &Track) -> Result<Self, String> {
-        let bad = "the film is damaged: it does not say how it is packed";
+    fn new(t: &Track) -> Result<Self, Said> {
+        let bad = || say!("the film is damaged: it does not say how it is packed");
         match t.codec {
             Codec::H264 => {
                 let c = &t.config;
                 let mut d = rusty_h264_decoder::Decoder::new();
                 // the settings stand in front of the film once
                 let (mut at, mut all) = (5, vec![]);
-                for k in 0..2 { let n = usize::from(*c.get(at).ok_or(bad)?) & if k == 0 { 31 } else { 255 }; at += 1; for _ in 0..n { let l = usize::from(u16::from_be_bytes([*c.get(at).ok_or(bad)?, *c.get(at + 1).ok_or(bad)?])); all.extend([0, 0, 0, 1]); all.extend(c.get(at + 2..at + 2 + l).ok_or(bad)?); at += 2 + l; } }
-                d.decode(&all).map_err(|e| format!("its pictures cannot be read: {e:?}"))?;
-                Ok(Unpacks::H264(Box::new(d), usize::from(c.get(4).ok_or(bad)? & 3) + 1))
+                for k in 0..2 { let n = usize::from(*c.get(at).ok_or_else(bad)?) & if k == 0 { 31 } else { 255 }; at += 1; for _ in 0..n { let l = usize::from(u16::from_be_bytes([*c.get(at).ok_or_else(bad)?, *c.get(at + 1).ok_or_else(bad)?])); all.extend([0, 0, 0, 1]); all.extend(c.get(at + 2..at + 2 + l).ok_or_else(bad)?); at += 2 + l; } }
+                d.decode(&all).map_err(|e| say!("its pictures cannot be read: {e:?}"))?;
+                Ok(Unpacks::H264(Box::new(d), usize::from(c.get(4).ok_or_else(bad)? & 3) + 1))
             }
             Codec::H265 => {
                 let c = &t.config;
                 let mut d = rust_h265::Decoder::new().with_threads(std::thread::available_parallelism().map_or(1, |n| n.get().min(8)));
                 let mut at = 23;
-                for _ in 0..*c.get(22).ok_or(bad)? { let n = usize::from(u16::from_be_bytes([*c.get(at + 1).ok_or(bad)?, *c.get(at + 2).ok_or(bad)?])); at += 3; for _ in 0..n { let l = usize::from(u16::from_be_bytes([*c.get(at).ok_or(bad)?, *c.get(at + 1).ok_or(bad)?])); let one = [&[0, 0, 0, 1], c.get(at + 2..at + 2 + l).ok_or(bad)?].concat(); for u in rust_h265::parse_annex_b(&one) { d.decode_nal(&u).map_err(|e| format!("its pictures cannot be read: {e:?}"))?; } at += 2 + l; } }
-                Ok(Unpacks::H265(Box::new(Later { decoder: d, layers: c.get(21).ok_or(bad)? >> 3 & 7 }), usize::from(c.get(21).ok_or(bad)? & 3) + 1))
+                for _ in 0..*c.get(22).ok_or_else(bad)? { let n = usize::from(u16::from_be_bytes([*c.get(at + 1).ok_or_else(bad)?, *c.get(at + 2).ok_or_else(bad)?])); at += 3; for _ in 0..n { let l = usize::from(u16::from_be_bytes([*c.get(at).ok_or_else(bad)?, *c.get(at + 1).ok_or_else(bad)?])); let one = [&[0, 0, 0, 1], c.get(at + 2..at + 2 + l).ok_or_else(bad)?].concat(); for u in rust_h265::parse_annex_b(&one) { d.decode_nal(&u).map_err(|e| say!("its pictures cannot be read: {e:?}"))?; } at += 2 + l; } }
+                Ok(Unpacks::H265(Box::new(Later { decoder: d, layers: c.get(21).ok_or_else(bad)? >> 3 & 7 }), usize::from(c.get(21).ok_or_else(bad)? & 3) + 1))
             }
-            _ => Err(bad.into()),
+            _ => Err(bad()),
         }
     }
     /// Takes one packed picture. What is ready comes out in the order in which they went in.
-    fn take(&mut self, d: &[u8]) -> Result<Vec<Planes>, String> {
+    fn take(&mut self, d: &[u8]) -> Result<Vec<Planes>, Said> {
         match self {
             Unpacks::H264(k, n) => {
                 let mut all = Vec::with_capacity(d.len() + 16);
@@ -131,9 +132,9 @@ fn tamed(curve: u16) -> Vec<f32> {
 /// What is brighter than white gets there softly.
 fn bent(v: f32) -> f32 { const K: f32 = 0.8; if v <= K { v } else { K + (1.0 - K) * (1.0 - (-(v - K) / (1.0 - K) * 0.55).exp()) } }
 
-fn painted(p: &Planes, c: Colour, turns: u8) -> Result<Pixels, String> {
+fn painted(p: &Planes, c: Colour, turns: u8) -> Result<Pixels, Said> {
     let (w, h) = (p.w, p.h);
-    if w == 0 || h == 0 || p.y.len() < w * h || p.cw > 0 && (p.u.len() < p.cw * p.ch || p.v.len() < p.cw * p.ch) { return Err("a picture of the film is damaged".into()); }
+    if w == 0 || h == 0 || p.y.len() < w * h || p.cw > 0 && (p.u.len() < p.cw * p.ch || p.v.len() < p.cw * p.ch) { return Err(say!("a picture of the film is damaged")); }
     let top = f32::from((1u16 << p.bits.min(15)) - 1);
     let k = f32::from(1u16 << (p.bits.clamp(8, 15) - 8));
     let (kr, kb) = match c.matrix { 5 | 6 => (0.299, 0.114), 9 | 10 => (0.2627, 0.0593), 2 | 3 if w.min(h) < 720 => (0.299, 0.114), _ => (0.2126, 0.0722f32) };
@@ -188,7 +189,7 @@ pub struct Reader {
     ready: Vec<(u32, Planes)>, now: Option<(u32, Arc<Pixels>)>,
 }
 impl Reader {
-    pub fn new(data: Arc<Vec<u8>>, movie: &Movie) -> Result<Self, String> {
+    pub fn new(data: Arc<Vec<u8>>, movie: &Movie) -> Result<Self, Said> {
         let track = movie.seen.clone();
         let mut order: Vec<u32> = (0..track.pieces.len() as u32).collect();
         order.sort_by(|a, b| track.pieces[*a as usize].time.total_cmp(&track.pieces[*b as usize].time));
@@ -201,9 +202,9 @@ impl Reader {
     pub fn count(&self) -> usize { self.order.len() }
     /// When a picture begins to show.
     pub fn time(&self, i: usize) -> f64 { self.order.get(i).map_or(self.track.end, |i| self.track.pieces[*i as usize].time) }
-    pub fn at(&mut self, t: f64) -> Result<Arc<Pixels>, String> { self.picture(self.index(t.min(self.track.end - 1e-3))) }
-    pub fn picture(&mut self, i: usize) -> Result<Arc<Pixels>, String> {
-        let want = *self.order.get(i).ok_or("there are no pictures in it")?;
+    pub fn at(&mut self, t: f64) -> Result<Arc<Pixels>, Said> { self.picture(self.index(t.min(self.track.end - 1e-3))) }
+    pub fn picture(&mut self, i: usize) -> Result<Arc<Pixels>, Said> {
+        let want = *self.order.get(i).ok_or(say!("there are no pictures in it"))?;
         if let Some((n, p)) = &self.now && *n == want { return Ok(p.clone()); }
         let time = self.track.pieces[want as usize].time;
         // the last whole picture that is not shown later: from there on everything needed comes
@@ -238,7 +239,7 @@ impl Reader {
         let got = self.ready.iter().position(|r| r.0 == want);
         let Some(p) = got.map(|i| self.ready.swap_remove(i).1) else {
             // a damaged picture: the one before stays
-            return self.now.as_ref().map(|n| n.1.clone()).ok_or_else(|| wrong.map_or("its pictures cannot be read".into(), |e| format!("its pictures cannot be read: {e}")));
+            return self.now.as_ref().map(|n| n.1.clone()).ok_or_else(|| wrong.map_or(say!("its pictures cannot be read"), |e| say!("its pictures cannot be read: {e}")));
         };
         let p = Arc::new(painted(&p, self.colour, self.track.turns)?);
         self.now = Some((want, p.clone()));

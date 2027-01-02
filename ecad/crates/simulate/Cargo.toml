@@ -18,6 +18,7 @@ ecad-copper.workspace = true
 ecad-geom.workspace = true
 ecad-ibis.workspace = true
 ecad-library.workspace = true
+ecad-measured.workspace = true
 ecad-project.workspace = true
 ecad-roles.workspace = true
 ecad-schematic.workspace = true

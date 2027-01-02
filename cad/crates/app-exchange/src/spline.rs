@@ -144,6 +144,23 @@ impl Rows {
         let p = self.p.iter().chain(&self.p[1..]).cloned().collect();
         Self { d: self.d, k, p }.cut(at, at + b - a)
     }
+    /// One of its knots if this number is meant to be one. Two knots that differ in the last digit are a corner that nobody wanted.
+    pub fn snap(&self, t: f64) -> f64 { let [a, b] = self.ends(); self.k.iter().copied().find(|k| (k - t).abs() < 1e-9 * (b - a)).unwrap_or(t) }
+    /// The numbers inside of it where the curve has a corner.
+    pub fn corners(&self) -> Vec<f64> {
+        let [a, b] = self.ends();
+        let mut out = vec![];
+        for i in self.d + 1..self.p.len() {
+            let k = self.k[i];
+            // as many equal numbers as its degree, seen from the first of them, let it turn at once
+            if k <= a || k >= b || self.k[i - 1] == k || self.k[i..].iter().take_while(|x| **x == k).count() < self.d { continue; }
+            let p = |j: usize| self.p[j][0].0 / self.p[j][0].1;
+            // where it stands still for a while is an end too
+            let still = |d: Vec3| if d.norm() < 1e-7 { None } else { d.normalized() };
+            match (still(p(i - 1) - p(i - 2)), still(p(i) - p(i - 1))) { (Some(x), Some(y)) if x.dot(y) >= 1.0 - 1e-8 => {} (None, None) => {} _ => out.push(k) }
+        }
+        out
+    }
     pub fn at(&self, t: f64, lane: usize) -> Vec3 {
         let one = Self { d: self.d, k: self.k.clone(), p: vec![] };
         let span = (self.d..self.p.len()).rev().find(|s| one.k[*s] <= t).unwrap_or(self.d);

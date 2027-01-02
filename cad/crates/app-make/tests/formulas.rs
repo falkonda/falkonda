@@ -114,6 +114,6 @@ fn a_sheet() {
     // an angle with bends that are round, and one with plain corners
     let l = |r: f64| format!("p=poly([0,0],[40,0],[40,2],[2,2],[2,30],[0,30])\nb=p.extrude(50){}", if r > 0.0 { ".fillet(2,near([2,2,25])).fillet(4,near([0,0,25]))" } else { "" });
     let v = bent(&l(2.0));
-    assert!(v.facts.contains(&("Bends", "1".into())) && v.grade() == Grade::Good, "{:?} {:?}", v.facts, v.points);
+    assert!(v.facts.contains(&("Bends".into(), "1".into())) && v.grade() == Grade::Good, "{:?} {:?}", v.facts, v.points);
     assert!(has(&bent(&l(0.0)), About::Bend, Grade::Warn));
 }

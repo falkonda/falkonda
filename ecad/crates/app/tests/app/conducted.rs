@@ -10,7 +10,7 @@ use ecad_app::input::{Event, Key, Mods};
 use ecad_bench::conducted::Rule;
 
 fn waits(p: &mut Person) {
-    for _ in 0..20_000 {
+    for _ in crate::person::patience() {
         p.wait(0.01);
         if !p.app.conducted.is_busy() {
             return p.wait(0.5);
@@ -42,7 +42,7 @@ fn one_click_draws_the_filter() {
     assert!(item.over.unwrap() > 20.0 && !item.offers.is_empty(), "{:?}", item.says);
     assert!(item.says.head.starts_with("J1 (VIN)"), "{}", item.says.head);
     p.clicks_button("draw emi filter");
-    for _ in 0..5_000 {
+    for _ in crate::person::patience() {
         p.wait(0.01);
         if p.app.notice.is_some() {
             break;

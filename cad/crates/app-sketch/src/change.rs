@@ -1,5 +1,6 @@
 //! Changing what is drawn: rounds, cuts, copies at a distance and mirror images. Each is tried on a copy first.
 
+use ecad_say::{Said, say};
 use crate::beside::{Beside, runs};
 use crate::curve::Recipe;
 use crate::geom::{Exact, Piece, area, left_of, meet, meets, wrap};
@@ -10,7 +11,7 @@ use kern_math::{Point2, Vec2};
 use std::f64::consts::TAU;
 use std::sync::Arc;
 
-const TIGHT: &str = "A curve is too tight for this distance.";
+const TIGHT: Said = say!("A curve is too tight for this distance.");
 
 /// What a cut has done.
 #[derive(Clone, Debug, PartialEq)]
@@ -71,7 +72,7 @@ impl Sketch {
     /// the largest radius there is room for.
     pub fn fillet(&mut self, corners: &[PointId], r: f64) -> Result<Made, Refusal> {
         if !r.is_finite() { return Err(say(NO_NUMBER)); }
-        if !(r >= LEAST) { return Err(say("A radius has to be more than zero.")); }
+        if !(r >= LEAST) { return Err(say(say!("A radius has to be more than zero."))); }
         let mut t = self.clone();
         let (mut pts, mut first) = (vec![], None);
         for &p in corners {
@@ -82,18 +83,18 @@ impl Sketch {
                 for (begins, q) in e.what.ends().into_iter().flat_map(|[a, b]| [(true, a), (false, b)]) { if same.contains(&q) { l.push((i, begins)); } }
             }
             let two = if let [(i, a), (j, b)] = l[..] { (i != j).then_some([(i, a), (j, b)]) } else { None };
-            let Some(two) = two else { return Err(say(if l.len() > 2 { "More than two lines meet here." } else { "Pick a corner where two lines meet." })) };
+            let Some(two) = two else { return Err(say(if l.len() > 2 { say!("More than two lines meet here.") } else { say!("Pick a corner where two lines meet.") })) };
             let [(i, from_i), (j, from_j)] = two;
             let (Some(g), Some(h)) = (t.piece_of(&t.ents[i].what), t.piece_of(&t.ents[j].what)) else { continue };
             let (g, h) = (if from_i { g.flip() } else { g }, if from_j { h } else { h.flip() });
             let (p, q, m, left) = match round_in(&g, &h, r) {
                 Corner::Round { p, q, m, left } => (p, q, m, left),
-                Corner::Smooth => return Err(say("This corner is smooth already.")),
+                Corner::Smooth => return Err(say(say!("This corner is smooth already."))),
                 Corner::NoRoom => {
                     let (mut a, mut b) = (0.0, r.min(200.0 * t.size())); // where two lines are nearly in a row, a big one fits
                     for _ in 0..40 { let m = (a + b) / 2.0; if let Corner::Round { .. } = round_in(&g, &h, m) { a = m; } else { b = m; } }
                     let a = (a * 100.0).floor() / 100.0;
-                    return Err(if a > 0.0 { Refusal { most: Some(a), ..say(format!("There is room for a radius of up to {} here.", num(a))) } } else { say("There is no room for a fillet here.") });
+                    return Err(if a > 0.0 { Refusal { most: Some(a), ..say(say!("There is room for a radius of up to {} here.", num(a))) } } else { say(say!("There is no room for a fillet here.")) });
                 }
             };
             let (a, b, c) = (t.push(p), t.push(q), t.push(m));
@@ -113,7 +114,7 @@ impl Sketch {
             pts.extend([a, b, c]);
         }
         t.remove(&[], &[]);
-        if !t.solve().ok { return Err(say("The rest of the sketch has no room for this fillet.")); }
+        if !t.solve().ok { return Err(say(say!("The rest of the sketch has no room for this fillet."))); }
         let made = Made { size: first.map(|f| f.1), ..t.since(self.n, pts) };
         *self = t;
         Ok(made)
@@ -186,7 +187,7 @@ impl Sketch {
 
     /// The piece under a place, and the cuts it lies between.
     fn cut_at(&self, id: EntityId, at: Point2) -> Result<Taken, Refusal> {
-        let Some(g) = self.piece(id) else { return Err(say("Pick a line, a circle, an arc or a curve to cut.")) };
+        let Some(g) = self.piece(id) else { return Err(say(say!("Pick a line, a circle, an arc or a curve to cut."))) };
         self.check(at)?;
         let (tol, len, s, full) = (1e-6 * self.size(), g.length(), g.nearest(at), g.is_full());
         let mut cuts: Vec<Cut> = vec![];
@@ -222,7 +223,7 @@ impl Sketch {
             *self = t;
             return Ok(Trimmed { piece, ents: vec![], pts: vec![], cons: vec![], dropped });
         }
-        let no = || say("The rest of the sketch does not allow this cut.");
+        let no = || say(say!("The rest of the sketch does not allow this cut."));
         let (Some(i), tol) = (t.index(id), 1e-6 * self.size()) else { return Err(no()) };
         let old = t.ents[i].what.clone();
         // first, since a point that nothing ends at yet would lose what holds it
@@ -370,7 +371,7 @@ impl Sketch {
         let mut t = self.clone();
         if let [id] = ids && let Some(Entity::Circle { c, r }) = t.entity(*id) {
             let d = match toward { Some(at) if at.dist(t.pt(c)) < r => -d.abs(), Some(_) => d.abs(), None => d };
-            if r + d <= 1e-6 { return Err(say("That is more than the circle has inside.")); }
+            if r + d <= 1e-6 { return Err(say(say!("That is more than the circle has inside."))); }
             let help = t.drawn(*id).is_some_and(|e| e.help);
             let copy = t.put(Entity::Circle { c, r: r + d }, help);
             let size = t.bind(K::Apart(*id, copy).value(d.abs()));
@@ -379,13 +380,13 @@ impl Sketch {
         // one curve that closes in itself
         if let [id] = ids && t.entity(*id).is_some_and(|e| e.is_curve() && e.ends().is_none_or(|[a, b]| a == b)) && let Some(g) = t.piece(*id) {
             let left = match toward { Some(at) => if g.left_of(at) < 0.0 { -d.abs() } else { d.abs() }, None => if area(std::iter::once(&g)) > 0.0 { -d } else { d } };
-            if g.at(0.0).1.dot(g.at(1.0).1) < 1.0 - 1e-6 { return Err(say("This curve has a corner where it closes. Split it somewhere else first.")); }
+            if g.at(0.0).1.dot(g.at(1.0).1) < 1.0 - 1e-6 { return Err(say(say!("This curve has a corner where it closes. Split it somewhere else first."))); }
             let help = t.drawn(*id).is_some_and(|e| e.help);
             let copy = t.put_beside(*id, left, None, [None; 2], help)?;
             let size = t.bind(K::Apart(*id, copy).value(d.abs()));
             return self.become_copy(t, vec![], Some(size));
         }
-        let Some((row, closed)) = t.row(ids) else { return Err(say("Pick lines, arcs and curves that run in one row.")) };
+        let Some((row, closed)) = t.row(ids) else { return Err(say(say!("Pick lines, arcs and curves that run in one row."))) };
         let s: Vec<Piece> = row.iter().filter_map(|&(i, back)| t.piece_of(&t.ents[i].what).map(|g| if back { g.flip() } else { g })).collect();
         let n = s.len();
         // how far to the left of the way it runs
@@ -397,7 +398,7 @@ impl Sketch {
                 if l < best - 1e-9 { best = l; side = if g.left_of(at) < 0.0 { -d.abs() } else { d.abs() }; }
             }
         }
-        if s.iter().any(|g| matches!(*g, Piece::Arc { r, left, .. } if r - if left { side } else { -side } < 1e-6 * r)) { return Err(say("An arc is too tight for this distance.")); }
+        if s.iter().any(|g| matches!(*g, Piece::Arc { r, left, .. } if r - if left { side } else { -side } < 1e-6 * r)) { return Err(say(say!("An arc is too tight for this distance."))); }
         // the corners of the copy, and which of them are smooth
         let beside = |(p, u): (Point2, Vec2)| p + u.perp() * side;
         let (mut smooth, mut c) = (vec![false; n], vec![Point2::ZERO; n + 1]);
@@ -406,7 +407,7 @@ impl Sketch {
             let ((p, u), (_, v)) = (g.at(1.0), h.at(0.0));
             smooth[i] = u.dot(v) > 1.0 - 1e-9;
             c[i + 1] = if smooth[i] { beside((p, u)) } else {
-                meet(g, h, side, side, p + (u + v).perp() / 2.0 * side).ok_or_else(|| say("The copies of two neighbours do not meet."))?
+                meet(g, h, side, side, p + (u + v).perp() / 2.0 * side).ok_or_else(|| say(say!("The copies of two neighbours do not meet.")))?
             };
         }
         if closed { c[0] = c[n]; } else { (c[0], c[n]) = (beside(s[0].at(0.0)), beside(s[n - 1].at(1.0))); }
@@ -432,7 +433,7 @@ impl Sketch {
                     !g.is_full() && (wrap(v - w) * turn < -w.abs() || v * turn > TAU - 1e-6)
                 }
             };
-            if gone { return Err(say("A side would vanish at this distance.")); }
+            if gone { return Err(say(say!("A side would vanish at this distance."))); }
         }
         let pts: Vec<PointId> = c[..if closed { n } else { n + 1 }].iter().map(|&p| t.push(p)).collect();
         let mut more = vec![];
@@ -515,8 +516,8 @@ impl Sketch {
     /// Mirror images of things about a line or an axis. They follow the originals. `pts` are the new points.
     pub fn mirror(&mut self, ids: &[EntityId], axis: EntityId) -> Result<Made, Refusal> {
         let mut t = self.clone();
-        let Some((line, [a, b])) = t.entity(axis).and_then(|e| t.line_of(&e).map(|l| (e, l))) else { return Err(say("Pick a line to mirror about.")) };
-        if ids.iter().all(|&i| i == axis) { return Err(say("Pick what to mirror.")); }
+        let Some((line, [a, b])) = t.entity(axis).and_then(|e| t.line_of(&e).map(|l| (e, l))) else { return Err(say(say!("Pick a line to mirror about."))) };
+        if ids.iter().all(|&i| i == axis) { return Err(say(say!("Pick what to mirror."))); }
         let w = 2.0 * (b.y - a.y).atan2(b.x - a.x);
         let (turn, tol) = (Vec2::new(w.cos(), w.sin()), 1e-7 * t.size());
         let own: Vec<PointId> = line.ends().map_or(vec![], |l| l.to_vec());
@@ -564,10 +565,10 @@ impl Sketch {
         let level = if back { [level[1], level[0]] } else { level };
         let b = Beside { base, of: Some(id), r: r + if back { -left } else { left }, ends: ends.map(turn), level };
         let (c, t) = self.base_of(&b);
-        if !(t[1] > t[0]) { return Err(say("A side would vanish at this distance.")); }
+        if !(t[1] > t[0]) { return Err(say(say!("A side would vanish at this distance."))); }
         if !runs(&c, t, b.r) { return Err(say(TIGHT)); }
         let copy = self.put(Entity::Beside(Arc::new(b)), help);
-        if self.piece(copy).is_some_and(|g| !g.crosses_itself(1e-6 * self.size()).is_empty()) { return Err(say("The copy would cross itself at this distance.")); }
+        if self.piece(copy).is_some_and(|g| !g.crosses_itself(1e-6 * self.size()).is_empty()) { return Err(say(say!("The copy would cross itself at this distance."))); }
         Ok(copy)
     }
 
@@ -576,7 +577,7 @@ impl Sketch {
 
     /// Solves what was made on a copy and takes it over.
     fn become_copy(&mut self, mut t: Self, pts: Vec<PointId>, size: Option<ConId>) -> Result<Made, Refusal> {
-        if !t.solve().ok { return Err(say("This does not fit here.")); }
+        if !t.solve().ok { return Err(say(say!("This does not fit here."))); }
         let made = Made { size, ..t.since(self.n, pts) };
         *self = t;
         Ok(made)

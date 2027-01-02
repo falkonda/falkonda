@@ -43,7 +43,7 @@ pub fn command(args: impl Iterator<Item = String>) -> Result<bool, String> {
         let opt = Options { limits: Limits::default(), cancel: Cancel::new(), export_dir: Some(out.clone()), inputs: inputs(&beside, &src), ..Options::default() };
         let mut runner = Runner::new(kern_occt::Occt);
         let mut ran = run_beside(&mut runner, &src, &opt, Some(&beside));
-        if ran.report.ok() && ran.jobs.is_empty() && ran.saves.is_empty() && !ran.checked {
+        if ran.report.ok() && ran.jobs.is_empty() && ran.saves.is_empty() && ran.robots.is_empty() && !ran.checked {
             let all: Vec<&str> = ran.report.bodies.iter().map(|b| b.0.as_str()).collect();
             if all.is_empty() { print!("{}", ran.report); return Err("there is no body in the script to film".into()); }
             let stem = file.file_stem().map_or("part".into(), |s| s.to_string_lossy().into_owned());
@@ -56,6 +56,11 @@ pub fn command(args: impl Iterator<Item = String>) -> Result<bool, String> {
         if !ran.report.ok() { return Ok(false); }
         std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
         for (f, p) in &ran.saves { let to = out.join(f); keep(&to, p.write().as_bytes())?; println!("{}", to.display()); }
+        for (f, form, r) in &ran.robots {
+            let (main, k) = app_robot::pack::beside(r, *form, &out.join(f))?;
+            println!("{}", main.display());
+            for n in r.notes.iter().chain(&k.notes) { println!("{f}: {}", n.english()); }
+        }
         // it gets ready while the first picture is made
         app_picture::use_card(card && !look);
         for j in &ran.jobs {
@@ -92,7 +97,7 @@ pub fn command(args: impl Iterator<Item = String>) -> Result<bool, String> {
     }).map_err(|e| e.to_string())?;
     made.join().map_err(|_| "it broke off".to_string())?
 }
-fn keep(to: &Path, b: &[u8]) -> Result<(), String> { app_doc::file::replace(to, b).map_err(|e| format!("{}: {e}", to.display())) }
+fn keep(to: &Path, b: &[u8]) -> Result<(), String> { app_doc::file::replace(to, b).map_err(|e| format!("{}: {}", to.display(), e.english())) }
 fn lasts(d: Duration) -> String { let s = d.as_secs_f64(); if s < 90.0 { format!("{} s", s.round().max(1.0)) } else if s < 5400.0 { format!("{} min", (s / 60.0).round()) } else { format!("{:.1} h", s / 3600.0) } }
 
 /// The files beside the script that it names, and those that these name.

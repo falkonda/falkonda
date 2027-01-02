@@ -1,0 +1,1216 @@
+# Texts in the code that only the program reads: ids, keys, lines of files. One per line: file, colon, text.
+app-bear/src/spring.rs: CrSi
+app-board/src/harness.rs: {} to {}
+app-clip/src/heard.rs: Ogg
+app-clip/src/heard.rs: WebM
+app-clip/src/mov.rs: Dolby Vision
+app-clip/src/mov.rs: MPEG-4 Part 2
+app-clip/src/mov.rs: Motion JPEG
+app-clip/src/mov.rs: ProRes
+app-cog/src/stuff.rs: Resin
+app-differ/src/gears.rs:  1/min
+app-differ/src/gears.rs:  Nm
+app-differ/src/rows.rs: {} {} last {}\n
+app-differ/src/shape.rs: {} kg
+app-differ/src/shape.rs: {} × {} × {} mm
+app-differ/src/team.rs: Standard
+app-doc/src/many.rs:  of {}
+app-doc/src/many.rs: Circle
+app-doc/src/many.rs: Holes
+app-doc/src/many.rs: Mirror
+app-doc/src/many.rs: Row
+app-doc/src/meant.rs: alloy steel
+app-doc/src/meant.rs: carbon fiber*
+app-doc/src/meant.rs: carbon fibre*
+app-doc/src/meant.rs: carbon steel
+app-doc/src/meant.rs: cast iron
+app-doc/src/meant.rs: ferro fundido
+app-doc/src/meant.rs: fr 4
+app-doc/src/meant.rs: glass fiber*
+app-doc/src/meant.rs: grade 5
+app-doc/src/meant.rs: gray iron
+app-doc/src/meant.rs: grey iron
+app-doc/src/meant.rs: hierro fundido
+app-doc/src/meant.rs: iron cast
+app-doc/src/meant.rs: iron gray
+app-doc/src/meant.rs: material nicht festgelegt
+app-doc/src/meant.rs: material not specified
+app-doc/src/meant.rs: nicht festgelegt
+app-doc/src/meant.rs: no material
+app-doc/src/meant.rs: non spécifié
+app-doc/src/meant.rs: not specified
+app-doc/src/meant.rs: nylon 12
+app-doc/src/meant.rs: não especificado
+app-doc/src/meant.rs: pa 12
+app-doc/src/meant.rs: pa 6*
+app-doc/src/meant.rs: pe hd
+app-doc/src/meant.rs: sin especificar
+app-doc/src/meant.rs: steel alloy
+app-doc/src/meant.rs: steel carbon
+app-doc/src/meant.rs: ti 6al 4v
+app-doc/src/norms.rs: ASME B18.21.1 type A
+app-doc/src/norms.rs: {a}/{b} in
+app-doc/src/norms.rs: {w} in
+app-doc/src/norms.rs: {w} {a}/{b} in
+app-doc/src/norms.rs: {} mm
+app-doc/src/pmi.rs: APPLICATION_CONTEXT(\'managed model based 3d engineering\')
+app-doc/src/pmi.rs: APPLICATION_PROTOCOL_DEFINITION(\'international standard\',\'ap242_managed_model_based_3d_engineering\',2014,{})
+app-doc/src/pmi.rs: DESCRIPTIVE_REPRESENTATION_ITEM(\'dimensional note\',\'auxiliary\')
+app-doc/src/pmi.rs: DESCRIPTIVE_REPRESENTATION_ITEM(\'dimensional note\',\'theoretical\')
+app-doc/src/pmi.rs: DIMENSIONAL_LOCATION(\'linear distance\',\'\',#{s},#{b})
+app-doc/src/pmi.rs: TOLERANCE_ZONE_FORM(\'cylindrical or circular\')
+app-doc/src/pmi.rs: lower limit
+app-doc/src/pmi.rs: nominal value
+app-doc/src/pmi.rs: upper limit
+app-doc/src/setup.rs: Standard
+app-doc/src/setup.rs: Variant {n}
+app-doc/src/sizes.rs: Material
+app-doc/src/sizes.rs: Name
+app-doc/src/stepfile.rs: MEASURE_REPRESENTATION_ITEM('density measure',POSITIVE_RATIO_MEASURE({:?}),#{unit})
+app-doc/src/stepfile.rs: MEASURE_REPRESENTATION_ITEM(\'density measure\',POSITIVE_RATIO_MEASURE({:?}),#{unit})
+app-doc/src/stepfile.rs: OVER_RIDING_STYLED_ITEM('overriding color',(#{s}),#{face},#{w})
+app-doc/src/stepfile.rs: OVER_RIDING_STYLED_ITEM(\'overriding color\',(#{s}),#{face},#{w})
+app-doc/src/stepfile.rs: PROPERTY_DEFINITION('material property','{what}',#{part})
+app-doc/src/stepfile.rs: PROPERTY_DEFINITION(\'material property\',\'{what}\',#{part})
+app-doc/src/stepfile.rs: material name
+app-doc/src/steps.rs: along an edge
+app-doc/src/steps.rs: for the head of a screw
+app-doc/src/steps.rs: free space
+app-doc/src/steps.rs: how many times round
+app-doc/src/steps.rs: slope of a wall
+app-doc/src/tables.rs: Rc
+app-doc/src/tables.rs: Rc 1
+app-doc/src/tables.rs: Rc 1 1/2
+app-doc/src/tables.rs: Rc 1 1/4
+app-doc/src/tables.rs: Rc 1/16
+app-doc/src/tables.rs: Rc 1/2
+app-doc/src/tables.rs: Rc 1/4
+app-doc/src/tables.rs: Rc 1/8
+app-doc/src/tables.rs: Rc 2
+app-doc/src/tables.rs: Rc 3/4
+app-doc/src/tables.rs: Rc 3/8
+app-draw/src/quads.rs: no stage
+app-draw/src/stage.rs: blur x
+app-draw/src/stage.rs: blur y
+app-draw/src/stage.rs: dark 2
+app-draw/src/stage.rs: dark corners
+app-draw/src/stage.rs: free top
+app-draw/src/stage.rs: glass back
+app-draw/src/stage.rs: glass front
+app-draw/src/stage.rs: only depth
+app-draw/src/stage.rs: shadow depth
+app-draw/src/stage.rs: sheet top
+app-draw/src/stage.rs: spread x
+app-draw/src/stage.rs: spread y
+app-engine/src/boards.rs: No,Count,Board,Material,Along the grain (mm),Across (mm),Thick (mm),Cut along (mm),Cut across (mm),Band left end (mm),Band right end (mm),Band lower edge (mm),Band upper edge (mm),Grain,One (kg),All (kg)\n
+app-engine/src/boards.rs: \nEdge band (mm),Length (m)\n
+app-engine/src/boards.rs: \nNo,Board,Side,Along (mm),Across or height (mm),Diameter (mm),Depth (mm),Sink (mm),For\n
+app-engine/src/boards.rs: \nNo,Board,Side,Groove begins along (mm),across (mm),Long (mm),Wide (mm),Deep (mm)\n
+app-engine/src/boards.rs: \nSheet,Thick (mm),Boards,Area (m²)\n
+app-engine/src/boards.rs: \nTo buy,Count\n
+app-engine/src/cuts.rs: No {} is longer than a bar
+app-engine/src/cuts.rs: No,Count,Part,Material,Length (mm),Short side (mm),Tip to tip (mm),First end (° from square),Second end (° from square),Second turned by (°),Note,One (kg),All (kg)\n
+app-engine/src/cuts.rs: \nTo buy,Material,Bars of {} mm,Cut from each\n
+app-engine/src/cuts.rs: {} (rest {})
+app-engine/src/lib.rs: seen of
+app-engine/src/run.rs: changing radius
+app-engine/src/run.rs: loft skin
+app-engine/src/run.rs: net above
+app-engine/src/run.rs: net below
+app-engine/src/run.rs: pull skin
+app-engine/src/run.rs: shapes are missing
+app-engine/src/run.rs: shapes lack faces
+app-engine/src/run.rs: smooth fillet
+app-engine/src/run.rs: sweep skin
+app-engine/src/run.rs: the pitch is 
+app-engine/src/run.rs: the shape is 
+app-engine/src/run.rs: the turns are 
+app-engine/src/run.rs: turn skin
+app-engine/src/run.rs: with radius 
+app-engine/src/run.rs: write the file again, as AP214 or AP242
+app-engine/src/run/convert.rs: sheet of
+app-engine/src/run/frame.rs: End cap {} × {} × {}
+app-engine/src/run/frame.rs: End cap ⌀{} × {}
+app-engine/src/run/frame.rs: Gusset {} × {} × {}
+app-engine/src/run/gear.rs: the gear fell apart
+app-engine/src/run/meshes.rs: net solid
+app-engine/src/run/project.rs: before a floor
+app-engine/src/run/project.rs: down to the root
+app-engine/src/run/project.rs: on a wall
+app-engine/src/run/project.rs: up to the top
+app-engine/src/run/rib.rs: rib draft
+app-engine/src/run/score.rs: pull skin
+app-engine/src/script/pick.rs: all and 
+app-engine/src/script/write.rs:  comes later
+app-engine/src/script/write.rs:  does not work: {}
+app-engine/src/script/write.rs:  draws lines on the part, for which the language has no word
+app-engine/src/script/write.rs:  has an angle, written as a second size
+app-engine/src/script/write.rs:  is a band on edges of boards, which changes no shape
+app-engine/src/script/write.rs:  is a flat place {}
+app-engine/src/script/write.rs:  is a point at {}
+app-engine/src/script/write.rs:  is an axis through {} along {}
+app-engine/src/script/write.rs:  is not in here: {why}
+app-engine/src/script/write.rs:  is only drawn, so nothing is cut
+app-engine/src/script/write.rs:  is switched off
+app-engine/src/script/write.rs:  lies on {} to draw over
+app-engine/src/script/write.rs:  mm from {}
+app-engine/src/script/write.rs:  through {} points
+app-engine/src/script/write.rs:  to ⌀
+app-engine/src/script/write.rs:  waits for {n}
+app-engine/src/script/write.rs:  was left out for speed
+app-engine/src/script/write.rs: # {}: from the end of {} to that of {}
+app-engine/src/script/write.rs: # {}: where {} meets {}
+app-engine/src/script/write.rs: , t from 
+app-engine/src/script/write.rs: , turned by 
+app-engine/src/script/write.rs: : lines of this part follow it in the app, here they are written as they are now
+app-engine/src/script/write.rs: False
+app-engine/src/script/write.rs: Front
+app-engine/src/script/write.rs: None
+app-engine/src/script/write.rs: Part
+app-engine/src/script/write.rs: Right
+app-engine/src/script/write.rs: Top
+app-engine/src/script/write.rs: True
+app-engine/src/script/write.rs: a face has the first size on one edge and the second on another, which the language says in two steps
+app-engine/src/script/write.rs: a face of {}
+app-engine/src/script/write.rs: a finished shape, its numbers are in its card
+app-engine/src/script/write.rs: a finished shape, made of the triangles
+app-engine/src/script/write.rs: a surface
+app-engine/src/script/write.rs: all the way
+app-engine/src/script/write.rs: an edge
+app-engine/src/script/write.rs: another step
+app-engine/src/script/write.rs: as a finished shape
+app-engine/src/script/write.rs: bent, as a finished shape
+app-engine/src/script/write.rs: cut free for the bends
+app-engine/src/script/write.rs: everything on one side
+app-engine/src/script/write.rs: halfway between two others
+app-engine/src/script/write.rs: insert for {}
+app-engine/src/script/write.rs: it bends one of several bodies that are together here
+app-engine/src/script/write.rs: it bends only some of the bodies that are together here
+app-engine/src/script/write.rs: it hollows only one of the bodies that are together here
+app-engine/src/script/write.rs: it is empty
+app-engine/src/script/write.rs: it is too short
+app-engine/src/script/write.rs: it joins one of several bodies that are together here
+app-engine/src/script/write.rs: it makes solids of several meshes at once
+app-engine/src/script/write.rs: it moves only one of the bodies that are together here
+app-engine/src/script/write.rs: it overlaps with only one of the bodies that are together here
+app-engine/src/script/write.rs: it repeats only one of the bodies that are together here
+app-engine/src/script/write.rs: it stands on several bodies at once
+app-engine/src/script/write.rs: it takes a whole body away
+app-engine/src/script/write.rs: it takes only some of the bodies that are together here
+app-engine/src/script/write.rs: it takes only some of the surfaces that are together here
+app-engine/src/script/write.rs: it was not drilled
+app-engine/src/script/write.rs: it works on one of several bodies that are together here
+app-engine/src/script/write.rs: its angle comes to a different size on each edge
+app-engine/src/script/write.rs: its axis is gone
+app-engine/src/script/write.rs: its bodies are gone
+app-engine/src/script/write.rs: its bodies reach into each other, and the language would make one of them
+app-engine/src/script/write.rs: its body is gone
+app-engine/src/script/write.rs: its cage is gone
+app-engine/src/script/write.rs: its edge is gone
+app-engine/src/script/write.rs: its edges are gone
+app-engine/src/script/write.rs: its line is gone
+app-engine/src/script/write.rs: its place is gone
+app-engine/src/script/write.rs: its plane is gone
+app-engine/src/script/write.rs: its radius changes on rims and on edges with ends in one go, which the language says in two steps
+app-engine/src/script/write.rs: its screw is not in the table
+app-engine/src/script/write.rs: its shape cannot be written
+app-engine/src/script/write.rs: its shape is gone
+app-engine/src/script/write.rs: its shapes are gone
+app-engine/src/script/write.rs: its sketch is gone
+app-engine/src/script/write.rs: its surface is gone
+app-engine/src/script/write.rs: its surfaces are gone
+app-engine/src/script/write.rs: its triangles are damaged
+app-engine/src/script/write.rs: its walls
+app-engine/src/script/write.rs: its way begins beside the shape
+app-engine/src/script/write.rs: its way has a curve that the language bends another way
+app-engine/src/script/write.rs: its way has no direction
+app-engine/src/script/write.rs: its way is a helix
+app-engine/src/script/write.rs: its way is gone
+app-engine/src/script/write.rs: made shorter for the caps
+app-engine/src/script/write.rs: one of its boards is gone
+app-engine/src/script/write.rs: one of its copies has sizes of its own
+app-engine/src/script/write.rs: several shapes at once are repeated once more
+app-engine/src/script/write.rs: sheet of {} mm
+app-engine/src/script/write.rs: square to a line
+app-engine/src/script/write.rs: that touches a round face
+app-engine/src/script/write.rs: the face that takes their place is gone
+app-engine/src/script/write.rs: the surface that divides them is gone
+app-engine/src/script/write.rs: the surface that splits it is gone
+app-engine/src/script/write.rs: the tip of the drill
+app-engine/src/script/write.rs: there are no words for its {}
+app-engine/src/script/write.rs: through three points
+app-engine/src/script/write.rs: up to {}
+app-engine/src/script/write.rs: what cuts
+app-engine/src/script/write.rs: what it repeats has no name of its own
+app-engine/src/script/write.rs: what it repeats is gone
+app-engine/src/script/write.rs: with its joints, as a finished shape
+app-engine/src/script/write.rs: {} faces
+app-engine/src/script/write.rs: {} pipe thread
+app-engine/src/script/write.rs: {} thread
+app-exchange/src/steps/partly.rs: {name}: a row of {} edges, fine {fine}, fits {fit:.2}
+app-exchange/src/steps/partly.rs: {name}: {} of {count} edges in {} rows can be built, {:.1} s
+app-exchange/src/steps/piece.rs: piece of {}: {word} {} pieces in {:.1} s
+app-film/src/command.rs: , {} left
+app-film/src/command.rs: film part.kern [options]: runs a PartScript and makes the pictures and films in it.\n  --out folder   where the files go; without it, beside the script\n  --look         only small pictures from each film on one sheet, to see it before it is made\n  --at 1.5,3     with --look: these seconds of the film\n  --processor    leaves the graphics card alone\nA script without film(...) and picture(...) gets a film of everything in it.
+app-film/src/command.rs: it broke off
+app-film/src/command.rs: one script at a time.\n{HELP}
+app-film/src/command.rs: there is no body in the script to film
+app-film/src/command.rs: {a} is not known.\n{HELP}
+app-film/src/command.rs: {a} wants something behind it
+app-film/src/command.rs: {} min
+app-film/src/joints.rs:   {} and {}: {} mm at {}{}
+app-film/src/joints.rs:   {} more pairs further apart
+app-film/src/joints.rs:   {} runs {} mm into {} at {}{}{}
+app-film/src/joints.rs: , and does so before it moves
+app-film/src/joints.rs: a body
+app-film/src/joints.rs: the joints do not fit together as the bodies stand
+app-film/src/joints.rs: their shapes do not say how they drive each other, so say it: couple(j1,j2,-0.5)
+app-film/src/joints.rs: they are no {}
+app-film/src/joints.rs: turns and slides
+app-film/src/joints.rs: {head}: nothing comes nearer than {FAR} mm
+app-film/src/joints.rs: {head}: nothing touches, the nearest is {} mm
+app-film/src/joints.rs: {head}: {h} {} run into each other
+app-film/src/joints.rs: {pair} do not lie on each other, so say which way is up with axis=Z
+app-film/src/joints.rs: {pair} have no ball in a socket, so say where it sits with at=[x,y,z]
+app-film/src/joints.rs: {pair} have no round face in a hole in common, so say where it turns with at=[x,y,z] and axis=Z
+app-film/src/joints.rs: {} and {}
+app-film/src/joints.rs: {} and {} more
+app-film/src/joints.rs: {} and {}: {e}
+app-film/src/joints.rs: {} from {} to {}{}
+app-film/src/joints.rs: {} was not built
+app-film/src/joints.rs: {}: say how far with to=
+app-film/src/lib.rs: Aluminium
+app-film/src/lib.rs: Brass
+app-film/src/lib.rs: Bronze
+app-film/src/lib.rs: Carbon fibre
+app-film/src/lib.rs: Cast iron
+app-film/src/lib.rs: Copper
+app-film/src/lib.rs: Fabric
+app-film/src/lib.rs: Glass
+app-film/src/lib.rs: Leather
+app-film/src/lib.rs: Oak
+app-film/src/lib.rs: Plastic
+app-film/src/lib.rs: Rubber
+app-film/src/lib.rs: Steel
+app-film/src/lib.rs: Titanium
+app-film/src/lib.rs: Ubuntu Sans
+app-film/src/lib.rs: Walnut
+app-film/src/lib.rs: a body
+app-film/src/lib.rs: end with film([...],\"part.mp4\")
+app-film/src/lib.rs: give them more room, or let the joint go less far with min= and max=
+app-film/src/lib.rs: no film shows the last scenes
+app-film/src/lib.rs: scene {}: {}
+app-film/src/lib.rs: there is no picture
+app-film/src/lib.rs: there is nothing in it
+app-film/src/lib.rs: {:.2} kg
+app-film/src/lib.rs: {} and {} come nearer than {} mm
+app-film/src/lib.rs: {} is empty
+app-film/src/lib.rs: {} was not built
+app-film/src/lib.rs: {} × {} × {} mm
+app-film/src/said.rs: # Own colours, and surfaces of single faces, are only in the window
+app-film/src/said.rs: # The photo that gives the light is only in the window
+app-film/src/said.rs: False
+app-film/src/said.rs: True
+app-film/src/save.rs: Part
+app-film/src/save.rs: it could not be written as text
+app-film/src/save.rs: the joints do not hold
+app-film/src/save.rs: {called} was not built
+app-film/src/words.rs: Part
+app-film/src/words.rs: Showroom, Black glass, Clean room
+app-film/src/words.rs: \"song.mp3\", loud=80
+app-film/src/words.rs: \"{file}\" is not a name for this file
+app-film/src/words.rs: \nlook(what:body|list,surface:str,color:str=) +none\nlabel(what:body|list,file:str,side:str|list=,wide:num=,turn:num=,at:list=,finish:str=) +none\nready_look(name:str,turn:num=) +none\nlight(name:str,power:num=,turn:num=,up:num=,wide:num=,warm:num=,tall:num=,fill:num=,color:str=) +none\nlamp(turn:num,up:num,power:num=,wide:num=,warm:num=,tall:num=,color:str=) +none\nground(name:str,shine:num=) +none\nlens(mm:num,deep:num=) +none\nmusic(file:str,loud:num=) +none\nscene(long:num=,view:str|list=,to:str|list=,title:str=,say:str=,apart:num|list=,turn:num=,start:str=,blur:num|list=,even:bool=) +none\nhide(*what:body|list) +none\n
+app-film/src/words.rs: \nlook(what:body|list,surface:str,color:str=) +none\nlabel(what:body|list,file:str,side:str|list=,wide:num=,turn:num=,at:list=,finish:str=) +none\nready_look(name:str,turn:num=) +none\nlight(name:str,power:num=,turn:num=,up:num=,wide:num=,warm:num=,tall:num=,fill:num=,color:str=) +none\nlamp(turn:num,up:num,power:num=,wide:num=,warm:num=,tall:num=,color:str=) +none\nground(name:str,shine:num=) +none\nlens(mm:num,deep:num=) +none\nmusic(file:str,loud:num=) +none\nscene(long:num=,view:str|list=,to:str|list=,title:str=,say:str=,apart:num|list=,turn:num=,start:str=,blur:num|list=,even:bool=,come:str=,place:str=) +none\nclip(file:str,at:num=,long:num=,speed:num=,whole:bool=,near:num|list=,loud:num=,start:str=,title:str=,say:str=,come:str=,place:str=) +none\nvoice(file:str,start:num=,loud:num=) +none\nhide(*what:body|list) +none\n
+app-film/src/words.rs: a body
+app-film/src/words.rs: a fixed joint does not move
+app-film/src/words.rs: a joint
+app-film/src/words.rs: a joint cannot follow itself
+app-film/src/words.rs: a joint has its axis from join
+app-film/src/words.rs: a joint knows its way
+app-film/src/words.rs: a screw needs its pitch
+app-film/src/words.rs: add it to film([...])
+app-film/src/words.rs: as the bodies stand is 0, and that has to be allowed
+app-film/src/words.rs: b,\"black anodised\"
+app-film/src/words.rs: b,\"logo.png\",\"top\", wide=20
+app-film/src/words.rs: box, window, evening, own, three lamps
+app-film/src/words.rs: give each file its own name
+app-film/src/words.rs: give it a kind that moves
+app-film/src/words.rs: how far the second one goes when the first goes 1, below 0 for the other way
+app-film/src/words.rs: leave pitch= out, or kind \"screw\"
+app-film/src/words.rs: leave style= out, or the scenes
+app-film/src/words.rs: min= at most 0, max= at least 0
+app-film/src/words.rs: mm, deep=
+app-film/src/words.rs: move that one
+app-film/src/words.rs: only a screw has a pitch
+app-film/src/words.rs: pitch=0.7, for each turn in mm
+app-film/src/words.rs: put scene(...) before it
+app-film/src/words.rs: say how it moves: \"turns\", \"slides\", \"ball\", ...
+app-film/src/words.rs: stay within min= and max= of the joint
+app-film/src/words.rs: such as \"part.{end}\", without a folder
+app-film/src/words.rs: the axis has no direction
+app-film/src/words.rs: the film has scenes of its own already
+app-film/src/words.rs: the pitch is 0
+app-film/src/words.rs: the ratio is 0
+app-film/src/words.rs: there is no body in it
+app-film/src/words.rs: there is no scene yet
+app-film/src/words.rs: this is not a joint
+app-film/src/words.rs: to={}, in this order: {}
+app-film/src/words.rs: where does it go?
+app-film/src/words.rs: white, grey, none
+app-film/src/words.rs: {SHARED}\nanimate(what:body|list,x:num=,y:num=,z:num=,deg:num=,axis:list=,at:list=,start:num=,end:num=) +none\nfilm(what:body|list=,file:str=,style:str=,name:str=,size:str|list=,quality:str=) +none\npicture(what:body|list=,file:str=,view:str|list=,size:str|list=,quality:str=) +none\n
+app-film/src/words.rs: {SHARED}\nanimate(what:body|list|joint,x:num=,y:num=,z:num=,deg:num=,axis:list=,at:list=,start:num=,end:num=,to:num|list=) +none\njoin(a:body|list,b:body|list,kind:str=,at:list=,axis:list=,min:num=,max:num=,pitch:num=,name:str=) +joint\nhold(*what:body|list) +none\ncouple(a:joint,b:joint,ratio:num|str=) +none\ndrive(j:joint,to:num|list) +none\nclearance(j:joint,to:num|list=,gap:num=,steps:num=,what:body|list=) +none\ncable(a:body,at:list,b:body,end:list,out:list=,back:list=,by:list=,kind:str=,d:num=,wires:num=,bend:num=,gap:num=,long:num=,wall:num=,what:body|list=,name:str=) +none\nstackup(a:body,at:list,b:body,end:list,min:num=,max:num=,out:num=,name:str=) +none\nassembly(what:body|list,file:str,name:str=) +none\nrobot(what:body|list,file:str,name:str=,free:bool=) +none\nfilm(what:body|list,file:str,style:str=,name:str=,size:str|list=,quality:str=) +none\npicture(what:body|list,file:str,view:str|list=,size:str|list=,quality:str=) +none\n
+app-film/src/words.rs: {file} is made twice
+app-film/src/words.rs: {} follows {}
+app-film/src/words.rs: {} has {most} number{}
+app-film/src/words.rs: {} is fixed
+app-film/src/words.rs: {} is on both sides
+app-film/src/words.rs: {} moves, but is not in the film
+app-film/src/words.rs: {} on {}
+app-film/src/words.rs: {} only goes from {} to {}
+app-film/src/words.rs: {} to {}
+app-mesh/src/step.rs: APPLICATION_CONTEXT('automotive design')
+app-mesh/src/step.rs: APPLICATION_CONTEXT(\'automotive design\')
+app-mesh/src/step.rs: PRODUCT_DEFINITION_CONTEXT('part definition',#{app},'design')
+app-mesh/src/step.rs: PRODUCT_DEFINITION_CONTEXT(\'part definition\',#{app},\'design\')
+app-mill/src/check.rs:  The drill goes {} mm into the board: no screws and no metal below the holes.
+app-mill/src/check.rs: Clamp the block in the vise: {} x {} x {} mm (left to right, front to back, height). The jaws hold the lowest {} mm, front and back.
+app-mill/src/check.rs: Measure the lengths of {}, then run {}.{}
+app-mill/src/check.rs: Put in {} ({}), set Z 0 again, and run file {}: {}.{}
+app-mill/src/check.rs: Put the plate on a board that may be cut: {} x {} x {} mm. Clamp or screw it down at its rim, not further in than {} mm.{}
+app-mill/src/check.rs: Set the zero point: {}.
+app-mill/src/check.rs: The part hangs on {} bridges, {} mm thick. Cut them and file the edge smooth.
+app-mill/src/check.rs: The part hangs on {} tabs, {} mm thick. Cut them and file the edge smooth.
+app-mill/src/check.rs: Threads are cut by hand afterwards.
+app-mill/src/check.rs: Turn the part over, front to back: the edge that was in front is now at the back. Clamp the finished sides, {} mm deep, resting on parallels.
+app-mill/src/check.rs: Turn the plate over, front to back: the edge that was in front is now at the back. Clamp it down again.
+app-mill/src/gcode.rs:  side {}
+app-mill/src/gcode.rs: , file {k} of {of}
+app-mill/src/gcode.rs: , side {} of {}
+app-mill/src/gcode.rs: Block {} x {} x {} mm, {}
+app-mill/src/gcode.rs: Made by Falkonda for {}
+app-mill/src/gcode.rs: Try it in the air first, with a hand on the stop button
+app-mill/src/gcode.rs: T{} {}, sticks out {} mm
+app-mill/src/tools.rs: Fanuc
+app-mill/src/tools.rs: Grbl
+app-mill/src/tools.rs: Haas
+app-mill/src/tools.rs: LinuxCNC
+app-mill/src/tools.rs: Mach3 and Mach4
+app-mill/src/tools.rs: Siemens Sinumerik
+app-mould/src/lib.rs: lower half
+app-mould/src/lib.rs: no direction was found in which a mould can open
+app-mould/src/lib.rs: no plane for the line between the halves
+app-mould/src/lib.rs: slide {}
+app-mould/src/lib.rs: the pieces of the mould don't fill their block: {off:.1e} of it is wrong
+app-mould/src/lib.rs: the pieces of the mould don\'t fill their block: {off:.1e} of it is wrong
+app-mould/src/lib.rs: upper half
+app-mould/src/slide.rs: Slide
+app-paper/src/dxf.rs: Centre ____ _ ____ _
+app-paper/src/dxf.rs: Hidden __ __ __ __
+app-paper/src/dxf.rs: Solid line
+app-paper/src/frame.rs: Count
+app-paper/src/frame.rs: Ends
+app-paper/src/frame.rs: Fit
+app-paper/src/frame.rs: General tolerances, sizes in inches
+app-paper/src/frame.rs: General tolerances, sizes in inches [mm]
+app-paper/src/frame.rs: General tolerances, sizes in mm [inches]
+app-paper/src/frame.rs: Length
+app-paper/src/frame.rs: Lower
+app-paper/src/frame.rs: Mass
+app-paper/src/frame.rs: Material
+app-paper/src/frame.rs: No.
+app-paper/src/frame.rs: Part
+app-paper/src/frame.rs: Part {}
+app-paper/src/frame.rs: See list of parts
+app-paper/src/frame.rs: Several
+app-paper/src/frame.rs: Upper
+app-paper/src/frame.rs: {} of {}, {}
+app-paper/src/letters.rs: àa èe ìı òo ùu ÀA ÈE ÌI ÒO ÙU
+app-paper/src/letters.rs: áa ée íı óo úu ýy ćc ńn śs źz ÁA ÉE ÍI ÓO ÚU ÝY ĆC ŃN ŚS ŹZ
+app-paper/src/letters.rs: âa êe îı ôo ûu ÂA ÊE ÎI ÔO ÛU
+app-paper/src/letters.rs: ãa õo ñn ÃA ÕO ÑN
+app-paper/src/letters.rs: äa ëe ïı öo üu ÿy ÄA ËE ÏI ÖO ÜU ŸY
+app-paper/src/letters.rs: åa ůu ÅA ŮU
+app-paper/src/letters.rs: çc şs ÇC ŞS
+app-paper/src/letters.rs: āa ēe īı ōo ūu ĀA ĒE ĪI ŌO ŪU
+app-paper/src/letters.rs: ăa ğg ĂA ĞG
+app-paper/src/letters.rs: ąa ęe ĄA ĘE
+app-paper/src/letters.rs: čc ďd ěe ňn řr šs ťt žz ČC ĎD ĚE ŇN ŘR ŠS ŤT ŽZ
+app-paper/src/letters.rs: őo űu ŐO ŰU
+app-paper/src/pdf.rs: <</Title {}/Producer(app-paper)>>
+app-paper/src/pdf.rs: <</Type/Catalog/Pages {pages} 0 R/OCProperties<</OCGs[{0}]/D<</Order[{0}]/ON[{0}]>>>>/ViewerPreferences<</PrintScaling/None>>>>
+app-paper/src/pdf.rs: <</Type/Font/Subtype/Type3/FontBBox[0 -330 1000 1000]/FontMatrix[.001 0 0 .001 0 0]/Resources<<>>/FirstChar 33/LastChar {}/Widths[{}]/Encoding<</Type/Encoding/Differences[33{names}]>>/CharProcs<<{procs}>>/ToUnicode {map} 0 R>>
+app-paper/src/pdf.rs: <</Type/Page/Parent {pages} 0 R/MediaBox[0 0 {}]/Resources {res} 0 R/Contents {body} 0 R>>
+app-paper/src/pdf.rs: <</Type/Pages/Count {}/Kids[{}]>>
+app-paper/src/pdf.rs: > Tj ET\n
+app-paper/src/pdf.rs: Tf 
+app-paper/src/pdf.rs: Tm <
+app-paper/src/pdf.rs: cm 1 j 1 J\n
+app-paper/src/pdf.rs: endcmap CMapName currentdict /CMap defineresource pop end end\n
+app-paper/src/pdf.rs: trailer\n<</Size {}/Root {root} 0 R/Info {info} 0 R>>\nstartxref\n{start}\n%%EOF\n
+app-paper/src/pdf.rs: xref\n0 {}\n0000000000 65535 f \n
+app-paper/src/pdf.rs: {no} 0 obj\n<</Length {}/Filter/FlateDecode>>\nstream\n
+app-paper/src/pdf.rs: {no} 0 obj\n{body}\nendobj\n
+app-paper/src/pdf.rs: {} beginbfchar\n
+app-paper/src/sheet.rs: Ra 3.2
+app-paper/src/sheet.rs: Ra {}
+app-paper/src/sheet.rs: Ra {} µin
+app-paper/src/tables.rs: , from behind
+app-paper/src/tables.rs: , through
+app-paper/src/tables.rs: Angle
+app-paper/src/tables.rs: Bend
+app-paper/src/tables.rs: Bends
+app-paper/src/tables.rs: By
+app-paper/src/tables.rs: Change
+app-paper/src/tables.rs: Changes
+app-paper/src/tables.rs: Count
+app-paper/src/tables.rs: Date
+app-paper/src/tables.rs: Direction
+app-paper/src/tables.rs: Down
+app-paper/src/tables.rs: Hole
+app-paper/src/tables.rs: Holes
+app-paper/src/tables.rs: Inner radius
+app-paper/src/tables.rs: Length
+app-paper/src/tables.rs: Place
+app-paper/src/tables.rs: Rev.
+app-paper/src/tables.rs: Size
+app-paper/src/tables.rs: Up
+app-paper/src/tables.rs: new sheet
+app-paper/src/template.rs: Frame
+app-paper/src/template.rs: {sheet} of {sheets}, {paper}
+app-paper/src/template.rs: {} of {}
+app-paper/src/text.rs:  crop wavy
+app-paper/src/text.rs:  half high
+app-paper/src/text.rs:  half low
+app-paper/src/text.rs: rules 1\n
+app-paper/src/text.rs: template 1\n
+app-paper/src/told.rs: , from behind
+app-paper/src/told.rs: , through
+app-paper/src/units.rs: {} kg
+app-paper/src/units.rs: {} lb
+app-print/src/back.rs: Custom
+app-print/src/back.rs: Gap
+app-print/src/back.rs: Internal infill
+app-print/src/back.rs: Ironing
+app-print/src/back.rs: Prime
+app-print/src/back.rs: Skirt
+app-print/src/back.rs: Support
+app-print/src/back.rs: Wipe tower
+app-print/src/gcode.rs: Bridge infill
+app-print/src/gcode.rs: External perimeter
+app-print/src/gcode.rs: Internal infill
+app-print/src/gcode.rs: Ironing
+app-print/src/gcode.rs: Perimeter
+app-print/src/gcode.rs: Solid infill
+app-print/src/gcode.rs: Support material
+app-print/src/gcode.rs: Wipe tower
+app-print/src/gcode.rs: {}, {} changes
+app-print/src/machines.rs: A1 mini
+app-print/src/machines.rs: Bambu Lab A1 mini
+app-print/src/machines.rs: Bambu Lab P1S
+app-print/src/machines.rs: CORE One
+app-print/src/machines.rs: Creality Ender-3 V3 SE
+app-print/src/machines.rs: Creality K1 Max
+app-print/src/machines.rs: K1 Max
+app-print/src/machines.rs: Prusa CORE One
+app-print/src/machines.rs: Prusa MINI+
+app-print/src/machines.rs: Prusa MK4S
+app-print/src/machines.rs: Sovol SV08
+app-puck/src/allow.rs: # 3D mice may be read by whoever sits at the screen. Written by Falkonda.\nSUBSYSTEM==\"hidraw\", KERNELS==\"*:256F:*\", TAG+=\"uaccess\"\nSUBSYSTEM==\"hidraw\", KERNELS==\"*:046D:C603.*|*:046D:C605.*|*:046D:C606.*|*:046D:C621.*|*:046D:C623.*|*:046D:C625.*|*:046D:C626.*|*:046D:C627.*|*:046D:C628.*|*:046D:C629.*|*:046D:C62B.*\", TAG+=\"uaccess\"\n
+app-puck/src/allow.rs: cat > {FILE} && udevadm control --reload && udevadm trigger --subsystem-match=hidraw
+app-puck/src/devices.rs: 3D mouse
+app-puck/src/devices.rs: 3Dconnexion 3D mouse
+app-puck/src/devices.rs: 3Dconnexion Universal Receiver
+app-puck/src/devices.rs: CadMan
+app-puck/src/devices.rs: Delete
+app-puck/src/devices.rs: Dominant
+app-puck/src/devices.rs: Fit
+app-puck/src/devices.rs: Left
+app-puck/src/devices.rs: Lock
+app-puck/src/devices.rs: Menu
+app-puck/src/devices.rs: Minus
+app-puck/src/devices.rs: Plus
+app-puck/src/devices.rs: Right
+app-puck/src/devices.rs: Roll
+app-puck/src/devices.rs: Space
+app-puck/src/devices.rs: SpaceExplorer
+app-puck/src/devices.rs: SpaceMouse
+app-puck/src/devices.rs: SpaceMouse Classic
+app-puck/src/devices.rs: SpaceMouse Compact
+app-puck/src/devices.rs: SpaceMouse Enterprise
+app-puck/src/devices.rs: SpaceMouse Module
+app-puck/src/devices.rs: SpaceMouse Plus XT
+app-puck/src/devices.rs: SpaceMouse Pro
+app-puck/src/devices.rs: SpaceMouse Pro Wireless
+app-puck/src/devices.rs: SpaceMouse Wireless
+app-puck/src/devices.rs: SpaceNavigator
+app-puck/src/devices.rs: SpaceNavigator for Notebooks
+app-puck/src/devices.rs: SpacePilot
+app-puck/src/devices.rs: SpacePilot Pro
+app-puck/src/devices.rs: SpaceTraveler
+app-puck/src/devices.rs: Spaceball 5000
+app-puck/src/lib.rs: 3D mouse
+app-robot/src/pack.rs: <?xml version=\"1.0\"?>\n<model>\n  <name>{name}</name>\n  <version>1.0</version>\n  <sdf version=\"{version}\">model.sdf</sdf>\n  <description>The robot {name}</description>\n</model>\n
+app-robot/src/pack.rs: <?xml version=\"1.0\"?>\n<package format=\"3\">\n  <name>{name}</name>\n  <version>1.0.0</version>\n  <description>The robot {name}</description>\n  <maintainer email=\"nobody@example.com\">Nobody yet</maintainer>\n  <license>Proprietary</license>\n  <buildtool_depend>ament_cmake</buildtool_depend>\n  <exec_depend>robot_state_publisher</exec_depend>\n  <exec_depend>joint_state_publisher_gui</exec_depend>\n  <exec_depend>rviz2</exec_depend>\n  <export>\n    <build_type>ament_cmake</build_type>\n  </export>\n</package>\n
+app-robot/src/pack.rs: <launch>\n  <node pkg=\"robot_state_publisher\" exec=\"robot_state_publisher\">\n    <param name=\"robot_description\" value=\"$(command \'cat $(find-pkg-share {name})/urdf/{name}.urdf\')\" type=\"str\"/>\n  </node>\n  <node pkg=\"joint_state_publisher_gui\" exec=\"joint_state_publisher_gui\"/>\n  <node pkg=\"rviz2\" exec=\"rviz2\"/>\n</launch>\n
+app-robot/src/pack.rs: <mujoco model=\"{name} scene\">\n  <include file=\"{name}.xml\"/>\n  <statistic center=\"0 0 0.3\" extent=\"1\"/>\n  <visual>\n    <headlight diffuse=\"0.6 0.6 0.6\" ambient=\"0.3 0.3 0.3\" specular=\"0 0 0\"/>\n    <global azimuth=\"120\" elevation=\"-20\"/>\n  </visual>\n  <asset>\n    <texture type=\"skybox\" builtin=\"gradient\" rgb1=\"0.3 0.5 0.7\" rgb2=\"0 0 0\" width=\"512\" height=\"3072\"/>\n    <texture type=\"2d\" name=\"ground\" builtin=\"checker\" mark=\"edge\" rgb1=\"0.2 0.3 0.4\" rgb2=\"0.1 0.2 0.3\" markrgb=\"0.8 0.8 0.8\" width=\"300\" height=\"300\"/>\n    <material name=\"ground\" texture=\"ground\" texuniform=\"true\" texrepeat=\"5 5\" reflectance=\"0.2\"/>\n  </asset>\n  <worldbody>\n    <light pos=\"0 0 3\" dir=\"0 0 -1\" directional=\"true\"/>\n    <geom name=\"ground\" size=\"0 0 0.05\" type=\"plane\" material=\"ground\"/>\n  </worldbody>\n</mujoco>\n
+app-robot/src/pack.rs: cmake_minimum_required(VERSION 3.8)\nproject({name})\nfind_package(ament_cmake REQUIRED)\ninstall(DIRECTORY urdf launch{} DESTINATION share/${{PROJECT_NAME}})\nament_package()\n
+app-robot/src/urdf.rs: Effort
+app-robot/src/urdf.rs: Position
+app-robot/src/urdf.rs: Velocity
+app-robot/src/xml.rs: <?xml version=\"1.0\" encoding=\"UTF-8\"?>\n
+app-ui/src/font.rs: DejaVu Sans
+app-ui/src/font.rs: Nirmala UI
+app-ui/src/font.rs: Noto Sans
+app-ui/src/font.rs: Noto Sans Malayalam
+app-ui/src/font.rs: Noto Sans Math
+app-ui/src/font.rs: Noto Sans Symbols2
+app-ui/src/font.rs: Segoe UI
+app-ui/src/font.rs: Segoe UI Symbol
+app-ui/src/letters.rs: an empty line
+app-ui/src/letters.rs: no path for {k}
+app-ui/src/letters.rs: no width for {k}
+app-ui/src/scene.rs: no path: {l}
+app-ui/src/vector.rs: a number is missing at {from}
+app-ui/src/vector.rs: an arc needs 0 or 1
+app-ui/src/vector.rs: an empty layer
+app-ui/src/vector.rs: unknown layer {c}
+app-ui/src/vector.rs: unknown path command {}
+app/src/air.rs: 120 mm
+app/src/air.rs: 25 mm
+app/src/air.rs: 30 mm
+app/src/air.rs: 40 mm
+app/src/air.rs: 50 mm
+app/src/air.rs: 60 mm
+app/src/air.rs: 80 mm
+app/src/asm/act.rs: Group
+app/src/asm/act.rs: Space
+app/src/asm/act.rs: Start
+app/src/asm/cables.rs: Elbow {}
+app/src/asm/cables.rs: {b} pin {}
+app/src/asm/cables.rs: {} pin {pin}
+app/src/asm/cabling.rs: Branch of {name}
+app/src/asm/flat.rs: All lengths in mm
+app/src/asm/flat.rs: Along the middle
+app/src/asm/flat.rs: Bend
+app/src/asm/flat.rs: Bend by
+app/src/asm/flat.rs: Between the plugs
+app/src/asm/flat.rs: Cable
+app/src/asm/flat.rs: Colour
+app/src/asm/flat.rs: Cut to
+app/src/asm/flat.rs: Date
+app/src/asm/flat.rs: Elbow
+app/src/asm/flat.rs: End
+app/src/asm/flat.rs: Feed
+app/src/asm/flat.rs: From
+app/src/asm/flat.rs: It cannot be opened
+app/src/asm/flat.rs: Length
+app/src/asm/flat.rs: Made from
+app/src/asm/flat.rs: Middle
+app/src/asm/flat.rs: Middle to middle
+app/src/asm/flat.rs: Name
+app/src/asm/flat.rs: Piece
+app/src/asm/flat.rs: Product
+app/src/asm/flat.rs: Scale
+app/src/asm/flat.rs: There is no assembly with a cable in this file
+app/src/asm/flat.rs: There is no sheet for {n}
+app/src/asm/flat.rs: To
+app/src/asm/flat.rs: Turn
+app/src/asm/flat.rs: Turned before
+app/src/asm/flat.rs: Wire
+app/src/asm/flat.rs: a cable
+app/src/asm/flat.rs: a file
+app/src/asm/flat.rs: a name
+app/src/asm/flat.rs: falkonda-cad cable product.cad [options]\nLays all cables, hoses and pipes of an assembly and tells how long they are and what is wrong with them.\n  --name NAME       the assembly, where the project has several\n  --table FILE.csv  lengths and every wire as a table\n  --flat FILE.pdf   drawings laid flat, one sheet for each; .dxf and .svg take the first cable, or the one of --only\n  --only CABLE      the sheet of this one\n  --real            the drawings as large as the cables are\nIt ends with an error if a cable is too short, caught or finds no way.
+app/src/asm/flat.rs: {w} is not known here.\n\n{HELP}
+app/src/asm/flat.rs: {w} wants {what} after it
+app/src/asm/flat.rs: {} cables
+app/src/asm/flat.rs: {} cables.csv
+app/src/asm/flat.rs: {} mm
+app/src/asm/flat.rs: {}: it was not laid
+app/src/asm/gearing.rs: Nm
+app/src/asm/gearing.rs: gear apart
+app/src/asm/gearing.rs: gear bore1
+app/src/asm/gearing.rs: gear bore2
+app/src/asm/gearing.rs: gear few
+app/src/asm/gearing.rs: gear form
+app/src/asm/gearing.rs: gear hours
+app/src/asm/gearing.rs: gear lean
+app/src/asm/gearing.rs: gear long
+app/src/asm/gearing.rs: gear m
+app/src/asm/gearing.rs: gear of 1
+app/src/asm/gearing.rs: gear of 2
+app/src/asm/gearing.rs: gear play
+app/src/asm/gearing.rs: gear q
+app/src/asm/gearing.rs: gear ratio
+app/src/asm/gearing.rs: gear speed
+app/src/asm/gearing.rs: gear style
+app/src/asm/gearing.rs: gear torque
+app/src/asm/gearing.rs: gear wide
+app/src/asm/gearing.rs: gear x1
+app/src/asm/gearing.rs: gear x2
+app/src/asm/gearing.rs: gear z1
+app/src/asm/gearing.rs: gear z2
+app/src/asm/gearing.rs: gear z3
+app/src/asm/howto.rs: , mirrored
+app/src/asm/howto.rs: {main} (ready made)
+app/src/asm/howto_out.rs: , {} of them
+app/src/asm/howto_out.rs: Done
+app/src/asm/howto_out.rs: How it goes together: {}
+app/src/asm/howto_out.rs: It was stopped
+app/src/asm/howto_out.rs: Makes assembly instructions, as from a furniture maker, without a window: the order is worked out from what is in the way of what.\nAn order that was changed in the window is kept. The file is not changed here.\n\n  howto product.cad [--pdf name.pdf] [--html name.html] [--film name.mp4]\n\nWithout a name for a file it only says the steps.\n  --no-film          leaves the film out of the page for the browser, which makes it quicker and smaller\n  --assembly NAME    which one, if there are several in the file. Without it, the largest
+app/src/asm/howto_out.rs: Step {}: {}
+app/src/asm/howto_out.rs: The assembly has no solid parts
+app/src/asm/howto_out.rs: The letters are missing
+app/src/asm/howto_out.rs: There is no assembly called {n} in {}
+app/src/asm/howto_out.rs: There is no assembly in {}
+app/src/asm/howto_out.rs: Tools: {}
+app/src/asm/howto_out.rs: a file
+app/src/asm/howto_out.rs: its name
+app/src/asm/howto_out.rs: {w} is not known here.\n\n{HELP}
+app/src/asm/howto_out.rs: {w} wants {what} after it
+app/src/asm/howto_out.rs: {}, how it goes together.{}
+app/src/asm/howto_out.rs: {}, {} of them. 
+app/src/asm/howto_parts.rs: Hammer
+app/src/asm/howto_parts.rs: Hex key {} mm
+app/src/asm/howto_parts.rs: Pliers for rings
+app/src/asm/howto_parts.rs: Pliers for rings in a bore
+app/src/asm/howto_parts.rs: Pliers for rings on a shaft
+app/src/asm/howto_parts.rs: Soldering iron
+app/src/asm/howto_parts.rs: Spanner {} mm
+app/src/asm/howto_parts.rs: din 125
+app/src/asm/howto_parts.rs: din 471
+app/src/asm/howto_parts.rs: din 472
+app/src/asm/howto_parts.rs: din 6325
+app/src/asm/howto_parts.rs: din 7991
+app/src/asm/howto_parts.rs: din 912
+app/src/asm/howto_parts.rs: din 931
+app/src/asm/howto_parts.rs: din 933
+app/src/asm/howto_parts.rs: din 934
+app/src/asm/howto_parts.rs: din 985
+app/src/asm/howto_parts.rs: iso 10642
+app/src/asm/howto_parts.rs: iso 2338
+app/src/asm/howto_parts.rs: iso 4014
+app/src/asm/howto_parts.rs: iso 4017
+app/src/asm/howto_parts.rs: iso 4032
+app/src/asm/howto_parts.rs: iso 4762
+app/src/asm/howto_parts.rs: iso 7040
+app/src/asm/howto_parts.rs: iso 7089
+app/src/asm/howto_parts.rs: iso 7090
+app/src/asm/howto_parts.rs: iso 7380
+app/src/asm/howto_parts.rs: iso 8734
+app/src/asm/howto_parts.rs: retaining ring
+app/src/asm/howto_parts.rs: snap ring
+app/src/asm/insert.rs: Assembly
+app/src/asm/joining.rs: Fixed
+app/src/asm/joining.rs: Lies flat
+app/src/asm/joining.rs: Pin in a slot
+app/src/asm/joining.rs: Slides
+app/src/asm/joining.rs: Turns
+app/src/asm/joining.rs: Turns and slides
+app/src/asm/left.rs: Space
+app/src/asm/looms.rs: Branch {name}
+app/src/asm/machines.rs: bar d 0
+app/src/asm/machines.rs: bar d 1
+app/src/asm/machines.rs: bar d 10
+app/src/asm/machines.rs: bar d 11
+app/src/asm/machines.rs: bar d 2
+app/src/asm/machines.rs: bar d 3
+app/src/asm/machines.rs: bar d 4
+app/src/asm/machines.rs: bar d 5
+app/src/asm/machines.rs: bar d 6
+app/src/asm/machines.rs: bar d 7
+app/src/asm/machines.rs: bar d 8
+app/src/asm/machines.rs: bar d 9
+app/src/asm/machines.rs: bar long 0
+app/src/asm/machines.rs: bar long 1
+app/src/asm/machines.rs: bar long 10
+app/src/asm/machines.rs: bar long 11
+app/src/asm/machines.rs: bar long 2
+app/src/asm/machines.rs: bar long 3
+app/src/asm/machines.rs: bar long 4
+app/src/asm/machines.rs: bar long 5
+app/src/asm/machines.rs: bar long 6
+app/src/asm/machines.rs: bar long 7
+app/src/asm/machines.rs: bar long 8
+app/src/asm/machines.rs: bar long 9
+app/src/asm/machines.rs: bar round 0
+app/src/asm/machines.rs: bar round 1
+app/src/asm/machines.rs: bar round 10
+app/src/asm/machines.rs: bar round 11
+app/src/asm/machines.rs: bar round 2
+app/src/asm/machines.rs: bar round 3
+app/src/asm/machines.rs: bar round 4
+app/src/asm/machines.rs: bar round 5
+app/src/asm/machines.rs: bar round 6
+app/src/asm/machines.rs: bar round 7
+app/src/asm/machines.rs: bar round 8
+app/src/asm/machines.rs: bar round 9
+app/src/asm/machines_view.rs: bar bevel
+app/src/asm/machines_view.rs: parts rub
+app/src/asm/machines_view.rs: stage d
+app/src/asm/machines_view.rs: stage long
+app/src/asm/many.rs: a round part
+app/src/asm/many.rs: beside it
+app/src/asm/many.rs: the holes
+app/src/asm/many.rs: {} of {}
+app/src/asm/running.rs: a button
+app/src/asm/running.rs: a file
+app/src/asm/running.rs: a knob or a sensor
+app/src/asm/running.rs: a number
+app/src/asm/running.rs: a text
+app/src/asm/solid.rs: , elbow {}
+app/src/asm/stack.rs: {x} to {y}
+app/src/asm/stack_out.rs:           held by a joint{}
+app/src/asm/stack_out.rs:           {} touches {}
+app/src/asm/stack_out.rs:     {} of {}: {} instead of {}
+app/src/asm/stack_out.rs:   As drawn {} mm, smallest {} mm, largest {} mm, all but 3 of 1,000 from {} to {} mm
+app/src/asm/stack_out.rs:   It may be {may}: {}
+app/src/asm/stack_out.rs:   Joints turn when these sizes change, so it was worked out with them
+app/src/asm/stack_out.rs:   The cheapest way to make it fit:
+app/src/asm/stack_out.rs:   Tighter tolerances alone do not make it fit
+app/src/asm/stack_out.rs:   {:>4} %  Play up to {} mm to each side{}\n          {}\n          {}
+app/src/asm/stack_out.rs:   {} of {} matters most, {} %
+app/src/asm/stack_out.rs: , as many as allowed
+app/src/asm/stack_out.rs: , in the middle
+app/src/asm/stack_out.rs: , pushed so that the gap is larger
+app/src/asm/stack_out.rs: , pushed so that the gap is smaller
+app/src/asm/stack_out.rs: , {} mm
+app/src/asm/stack_out.rs: All but 3 of 1000 from
+app/src/asm/stack_out.rs: All but 3 of 1000 to
+app/src/asm/stack_out.rs: Do not fit in a million
+app/src/asm/stack_out.rs: Does not fit: {}
+app/src/asm/stack_out.rs: Gap as drawn
+app/src/asm/stack_out.rs: Has to be at least
+app/src/asm/stack_out.rs: Has to be at most
+app/src/asm/stack_out.rs: It could not be worked out
+app/src/asm/stack_out.rs: Largest
+app/src/asm/stack_out.rs: No gap is watched in {}. Open it, click Tolerance stack-up and pick two faces.
+app/src/asm/stack_out.rs: Part,Size,Nominal mm,Up mm,Down mm,Counts,Share %,Where the tolerance is from
+app/src/asm/stack_out.rs: Says whether an assembly still fits when every part is a bit off, without a window: the smallest and the largest gap, how many of 1,000\ndo not fit, which size matters most, and the cheapest way out. It looks at the gaps that were picked in the window, with Tolerance stack-up.\nThe file is not changed.\n\n  stack product.cad [--csv folder]\n\n  --made usual|well|drifts|even   how sizes are spread, instead of what the file says\n  --csv FOLDER                    a table for each gap, for a spreadsheet\n  --assembly NAME                 which one, if there are several in the file. Without it, the one with gaps\nIt ends with an error if one of them does not fit, so that a script can stop there.
+app/src/asm/stack_out.rs: Smallest
+app/src/asm/stack_out.rs: There is no assembly called {n} in {}
+app/src/asm/stack_out.rs: There is no assembly in {}
+app/src/asm/stack_out.rs: There is no file {}
+app/src/asm/stack_out.rs: a folder
+app/src/asm/stack_out.rs: at least {} mm
+app/src/asm/stack_out.rs: at most {} mm
+app/src/asm/stack_out.rs: it always fits
+app/src/asm/stack_out.rs: its name
+app/src/asm/stack_out.rs: usual, well, drifts or even
+app/src/asm/stack_out.rs: {o} is not known here. It is usual, well, drifts or even
+app/src/asm/stack_out.rs: {w} is not known here.\n\n{HELP}
+app/src/asm/stack_out.rs: {w} wants {what} after it
+app/src/asm/stack_out.rs: {} to {} mm
+app/src/asm/stack_out.rs: {} {}.csv
+app/src/asm/stack_view.rs: {} mm
+app/src/asm/stage.rs: Compare
+app/src/asm/stage.rs: Drawing
+app/src/asm/stage.rs: Exploded view
+app/src/asm/stage.rs: Ground
+app/src/asm/stage.rs: Group
+app/src/asm/stage.rs: Insert
+app/src/asm/stage.rs: Joint
+app/src/asm/stage.rs: More
+app/src/asm/stage.rs: Nest
+app/src/asm/stage.rs: Parts list
+app/src/asm/stage.rs: Picture
+app/src/asm/stage.rs: Play
+app/src/asm/stage.rs: Section
+app/src/asm/stage.rs: Simulate
+app/src/asm/stage.rs: Space
+app/src/asm/stage.rs: Start pose
+app/src/asm/stage.rs: Stop at contact
+app/src/bars.rs: Longer than a bar: {}
+app/src/bars.rs: There are no bars and no boards in this part
+app/src/bars.rs: There is no frame in this part
+app/src/bars.rs: To buy: {} × {} mm {}
+app/src/bars.rs: Together {}
+app/src/bars.rs: bar size
+app/src/bars.rs: frame kind
+app/src/bars.rs: frame size
+app/src/bars.rs: {}. {} × {}, {} mm, {more}
+app/src/base.rs: base clear
+app/src/base.rs: base far
+app/src/base.rs: base high
+app/src/clips.rs: Voice {i}
+app/src/curve.rs: law more
+app/src/desktop.rs: Notify
+app/src/desktop.rs: Read
+app/src/desktop.rs: SettingChanged
+app/src/dialog.rs: Documents
+app/src/dialog.rs: OpenFile
+app/src/dialog.rs: Response
+app/src/dialog.rs: SaveFile
+app/src/dialog.rs: ShowItems
+app/src/differ/command.rs:     The shape could not be compared: {}\n
+app/src/differ/command.rs:     {{\"kind\": {}, \"did\": \"{}\", \"of\": {}, \"name\": {}, \"words\": {}, \"only_looks\": {}}}
+app/src/differ/command.rs:     {{\"of\": {}, \"name\": {}, \"before\": {}, \"after\": {}}}
+app/src/differ/command.rs: Falkonda, by steps and parts
+app/src/differ/command.rs: Puts the changes of two people together:\n  cad-app merge BEFORE MINE THEIRS [-o FILE] [--theirs]\nWhere both changed the same, yours stays, or theirs with --theirs, and it is told. The result goes into MINE, or into FILE.\n  cad-app merge --git    from now on git merges .cad files like this, in this repository
+app/src/differ/command.rs: There is no part called {n}
+app/src/differ/command.rs: What differs between two versions of a project, or between a part and a STEP file:\n  cad-app diff OLD NEW                    .cad, .step, and the files of Fusion 360 and SolidWorks\n  cad-app diff part.cad                   since the last commit, or since the earlier version the program kept\n  cad-app diff part.cad --git v1.2        since a commit, a tag or a branch\n  cad-app diff part.cad --back 3          since the third version back\n  --all     also what only looks different: places of sizes in a drawing, the camera of a picture\n  --json    for other programs\n  --part NAME    which part is meant, where the other file is only a shape
+app/src/differ/command.rs: \'{own}\' merge %O %A %B --name %P
+app/src/differ/command.rs: git cannot be started: {e}
+app/src/differ/command.rs: git says: {}
+app/src/differ/command.rs: take either --git or --back
+app/src/differ/command.rs: the last commit
+app/src/differ/command.rs: there is no such earlier version. Name two files, or a commit with --git
+app/src/differ/command.rs: there is nothing in the first one
+app/src/differ/command.rs: there is nothing in the second one
+app/src/differ/command.rs: two files need neither --git nor --back
+app/src/differ/command.rs: {more} more only look different: --all shows them\n
+app/src/differ/command.rs: {w} is not known here.\n\n{DIFF}
+app/src/differ/command.rs: {w} is not known here.\n\n{MERGE}
+app/src/differ/command.rs: {{\n  \"changes\": {},\n  \"sums\": {}\n}}
+app/src/differ/command.rs: {}: there is no such file
+app/src/export.rs: {} mould.{}
+app/src/fasten.rs: fasten head
+app/src/fasten.rs: fasten hold
+app/src/fasten.rs: fasten kind
+app/src/fasten.rs: fasten many
+app/src/fasten.rs: fasten nut
+app/src/fasten.rs: fasten size
+app/src/fault.rs: Linux
+app/src/fault.rs: Windows
+app/src/fault.rs: {now} ({i}).txt
+app/src/fault.rs: {} {} on {} {}\n{}\n\n{said}\n
+app/src/files.rs: Project
+app/src/find.rs: About
+app/src/find.rs: Copy
+app/src/find.rs: Dark look
+app/src/find.rs: Guides
+app/src/find.rs: Less motion
+app/src/find.rs: Light look
+app/src/find.rs: More contrast
+app/src/find.rs: Open a file
+app/src/find.rs: Place it
+app/src/find.rs: Settings
+app/src/find.rs: Speed
+app/src/flexing.rs: flex how
+app/src/flexing.rs: flex how 2
+app/src/flexing.rs: flex keeps
+app/src/flexing.rs: flex one
+app/src/flexing.rs: flex stays
+app/src/fly.rs: Button {n}
+app/src/fly.rs: Space
+app/src/foreign.rs: Fusion 360
+app/src/foreign.rs: SolidWorks
+app/src/form/tools.rs: form a
+app/src/form/tools.rs: form last
+app/src/form/tools.rs: form sharp
+app/src/form/view.rs: form a
+app/src/form/view.rs: form b
+app/src/form/view.rs: form begin
+app/src/form/view.rs: form c
+app/src/form/view.rs: form dx
+app/src/form/view.rs: form dy
+app/src/form/view.rs: form dz
+app/src/form/view.rs: form k
+app/src/form/view.rs: form last
+app/src/form/view.rs: form m
+app/src/form/view.rs: form n
+app/src/form/view.rs: form picked
+app/src/form/view.rs: form whole
+app/src/form/view.rs: {} mm
+app/src/front.rs: Down
+app/src/front.rs: End
+app/src/front.rs: Home
+app/src/front.rs: Left
+app/src/front.rs: Right
+app/src/front.rs: Space
+app/src/front.rs: Ubuntu Sans
+app/src/front.rs: Ubuntu Sans Mono
+app/src/front.rs: Up
+app/src/front.rs: tool back
+app/src/gcode.rs: Test {}
+app/src/guide.rs: Good to know
+app/src/lib.rs: Falkonda CAD
+app/src/lib.rs: mill; milled
+app/src/lib.rs: print; printed
+app/src/lib.rs: save {s}; lighter; save {s}
+app/src/lib.rs: {a} is not known. {HELP}
+app/src/mac.rs: AppleInterfaceStyle
+app/src/mac.rs: C-unwind
+app/src/mac.rs: Control 
+app/src/mac.rs: Control Ctrl F
+app/src/make.rs: Up
+app/src/mesh.rs: mesh faces
+app/src/mesh.rs: mesh kind
+app/src/mesh.rs: mesh unit
+app/src/metal.rs: Down
+app/src/metal.rs: Space
+app/src/metal.rs: flat k
+app/src/metal.rs: flat one
+app/src/metal.rs: flat strip
+app/src/metal.rs: flat two
+app/src/moulds.rs: there is no mould
+app/src/moulds.rs: {} mould.{end}
+app/src/nets.rs: 0 mm
+app/src/nets.rs: mesh by
+app/src/nets.rs: mesh holes
+app/src/nets.rs: {} mm
+app/src/norms.rs: norm kind
+app/src/norms.rs: norm len
+app/src/norms.rs: norm nut
+app/src/norms.rs: norm size
+app/src/norms.rs: norm sizes
+app/src/paper.rs: Across
+app/src/paper.rs: Along grain
+app/src/paper.rs: Band
+app/src/paper.rs: Board
+app/src/paper.rs: Boards
+app/src/paper.rs: Count
+app/src/paper.rs: Cut list
+app/src/paper.rs: Ends
+app/src/paper.rs: First issue
+app/src/paper.rs: Length
+app/src/paper.rs: No.
+app/src/paper.rs: Note
+app/src/paper.rs: Profile
+app/src/paper.rs: Ra {}
+app/src/paper.rs: Sheet {}: {t}
+app/src/paper.rs: Thick
+app/src/paper.rs: paper form
+app/src/paper.rs: paper gap 1
+app/src/paper.rs: paper gap 2
+app/src/paper.rs: paper gap 3
+app/src/paper.rs: paper gap 4
+app/src/paper.rs: paper lo
+app/src/paper.rs: paper r
+app/src/paper.rs: paper ra
+app/src/paper.rs: paper up
+app/src/picture.rs: Space
+app/src/print.rs: Down
+app/src/print.rs: Fillet
+app/src/print.rs: Right
+app/src/print.rs: Round
+app/src/print.rs: Space
+app/src/reach.rs: Down
+app/src/reach.rs: Up
+app/src/rec.rs: Recording {i}
+app/src/robots.rs: , {} to {}
+app/src/robots.rs: Robots for simulators, there and back:\n  cad-app robot arm.cad arm.urdf       an assembly for ROS and Isaac Sim, .sdf for Gazebo, .xml for MuJoCo\n  cad-app robot arm.urdf arm.cad       a robot as an assembly with working joints\n  cad-app robot arm.urdf arm.xml       from one simulator to another\n  cad-app robot arm.urdf               only says what is in it\n\nA robot is several files, so it goes into a folder with its name.\n  --touch simple     what touches: simple, hull, hulls (hollows stay), same (every triangle) or none\n  --free             nothing holds it: it walks, drives or falls\n  --no-motors        joints without a motor of their own get none
+app/src/robots.rs: {w} is not known here.\n\n{HELP}
+app/src/robots.rs: {} mm
+app/src/script.rs: Down
+app/src/script.rs: Up
+app/src/script.rs: another body
+app/src/send.rs: Bambu Studio
+app/src/send.rs: BambuStudio
+app/src/send.rs: Content-Type
+app/src/send.rs: Overwrite
+app/src/send.rs: Print-After-Upload
+app/src/send.rs: ProgramFiles
+app/src/send.rs: X-Api-Key: {key}\r\n
+app/src/send.rs: multipart/form-data; boundary={edge}
+app/src/send.rs: {what} {}{path} HTTP/1.1\r\nHost: {}{}\r\nUser-Agent: cad\r\nAccept: application/json\r\nConnection: close\r\nContent-Length: {}\r\n
+app/src/set.rs: Library/Application Support
+app/src/show3d.rs:                 uniform token subsetFamily:materialBind:familyType = \"partition\"\n
+app/src/show3d.rs:             def Scope \"Looks\"\n            {\n
+app/src/show3d.rs:             }\n            def Mesh \"Mesh\" (\n                prepend apiSchemas = [\"MaterialBindingAPI\"]\n            )\n            {\n
+app/src/show3d.rs:     int[] indices
+app/src/show3d.rs: #usda 1.0\n(\n    defaultPrim = \"{top}\"\n    metersPerUnit = 1\n    upAxis = \"Y\"\n    customLayerData = {{\n        string creator = {}\n    }}\n)\n\ndef Xform \"{top}\" (\n    displayName = {}\n    kind = \"{}\"\n)\n{{\n
+app/src/show3d.rs: float3[] extent
+app/src/show3d.rs: int[] faceVertexCounts
+app/src/show3d.rs: int[] faceVertexIndices
+app/src/show3d.rs: matrix4d xformOp:transform = ( {}, {}, {}, {} )\n        uniform token[] xformOpOrder = [\"xformOp:transform\"]
+app/src/show3d.rs: normal3f[] normals
+app/src/show3d.rs: point3f[] points
+app/src/sizes.rs: All sizes of a part: what each comes to, and a file for each.\n\n  sizes part.cad                     what every size weighs and measures, and why one gives no solid\n  sizes part.cad --table sizes.csv   takes a table first: a row for each size, its columns numbers, steps or Material\n  sizes part.cad --csv out.csv       writes the table with mass and size\n  sizes part.cad --step folder       writes every size as STEP; also --stl and --3mf\n  sizes part.cad --save new.cad      writes the part with its table; needs --table\n\n  --part NAME    which part, if the file has several\n  --fine N       triangles: 0 coarse, 1 fine, 2 finest
+app/src/sizes.rs: Left out
+app/src/sizes.rs: New numbers that nothing uses yet
+app/src/sizes.rs: No part in this file has a table of sizes. Say which one with --part
+app/src/sizes.rs: One size does not work:
+app/src/sizes.rs: There is no part called {n} in this file
+app/src/sizes.rs: a file
+app/src/sizes.rs: a folder
+app/src/sizes.rs: a name
+app/src/sizes.rs: a number
+app/src/sizes.rs: nothing solid
+app/src/sizes.rs: {:>10}  {} × {} × {} mm
+app/src/sizes.rs: {w} is not known here.\n\n{HELP}
+app/src/sizes.rs: {w} wants {what} after it
+app/src/sizes.rs: {} has only one size. Give it a table with --table
+app/src/sizes.rs: {} sizes do not work:
+app/src/sizes.rs: {}: it could not be built
+app/src/sketch/bring.rs: bring at
+app/src/sketch/bring.rs: bring unit
+app/src/sketch/bring.rs: sk bring border
+app/src/sketch/bring.rs: sk bring high
+app/src/sketch/bring.rs: sk bring turn
+app/src/sketch/bring.rs: sk bring wide
+app/src/sketch/bring.rs: sk bring x
+app/src/sketch/bring.rs: sk bring y
+app/src/sketch/bring.rs: trace bright
+app/src/sketch/bring.rs: trace calm
+app/src/sketch/curves.rs: sk full
+app/src/sketch/hand.rs: size name
+app/src/sketch/many.rs: repeat kind
+app/src/sketch/moving.rs: sk move size
+app/src/sketch/moving.rs: sk move turn
+app/src/sketch/moving.rs: sk move x
+app/src/sketch/moving.rs: sk move y
+app/src/sketch/panel.rs: add rule
+app/src/sketch/panel.rs: hold it at this size
+app/src/sketch/panel.rs: size name row
+app/src/sketch/reach.rs: sk angle
+app/src/sketch/reach.rs: sk other side
+app/src/sketch/tool.rs: sk sides
+app/src/sketch/view.rs: sk loose
+app/src/spools.rs: print {list} {i} {what}
+app/src/stock.rs: mat density
+app/src/stock.rs: mat grows
+app/src/stock.rs: mat leads
+app/src/stock.rs: mat softens
+app/src/stock.rs: mat stiffness
+app/src/stock.rs: mat stores
+app/src/stock.rs: mat strength
+app/src/stock.rs: mat thinning
+app/src/tells.rs: Linux
+app/src/tells.rs: Picture for the form.png
+app/src/tells.rs: Windows
+app/src/tells.rs: tells kind
+app/src/told.rs: The drawing has
+app/src/told.rs: {a} and {b}
+app/src/told.rs: {names} are
+app/src/variants.rs: Mass
+app/src/variants.rs: Mass (g)
+app/src/variants.rs: Problem
+app/src/variants.rs: Size
+app/src/variants.rs: Size X
+app/src/variants.rs: Size Y
+app/src/variants.rs: Size Z
+app/src/variants.rs: Sizes
+app/src/variants.rs: Yes
+app/src/view/air.rs: flow speed
+app/src/view/air.rs: flow tilt
+app/src/view/air.rs: flow turn
+app/src/view/case.rs: fan size
+app/src/view/case.rs: its wall
+app/src/view/first.rs: first card
+app/src/view/first.rs: first scale
+app/src/view/hands.rs: fingers speed
+app/src/view/hands.rs: puck button
+app/src/view/hands.rs: puck holds
+app/src/view/hands.rs: puck speed
+app/src/view/hands.rs: puck takes
+app/src/view/helper.rs: lies too
+app/src/view/helper.rs: rod too
+app/src/view/home.rs: projects found
+app/src/view/cloth.rs: Space
+app/src/view/cloth.rs: cloth allow
+app/src/view/cloth.rs: cloth give
+app/src/view/cloth.rs: cloth hem
+app/src/view/cloth.rs: cloth lean
+app/src/view/cloth.rs: cloth marks
+app/src/view/cloth.rs: cloth thick
+app/src/view/cloth.rs: cloth turn
+app/src/view/layers.rs: Space
+app/src/view/layers.rs: print at
+app/src/view/lighter.rs: lighter corner
+app/src/view/lighter.rs: lighter most
+app/src/view/lighter.rs: lighter wall
+app/src/view/marks.rs: between two numbers
+app/src/view/metal.rs: Down
+app/src/view/metal.rs: Space
+app/src/view/metal.rs: Up
+app/src/view/metal.rs: chart a
+app/src/view/metal.rs: chart r
+app/src/view/metal.rs: chart v
+app/src/view/metal.rs: flat one
+app/src/view/metal.rs: flat strip
+app/src/view/metal.rs: flat two
+app/src/view/mill.rs: Space
+app/src/view/mill.rs: mill above
+app/src/view/mill.rs: mill around
+app/src/view/mill.rs: mill below
+app/src/view/mill.rs: mill grip
+app/src/view/mill.rs: mill hurry
+app/src/view/mill.rs: mill leave
+app/src/view/mill.rs: mill ridge
+app/src/view/mill.rs: mill spindle
+app/src/view/mill.rs: mill t d
+app/src/view/mill.rs: mill t deep
+app/src/view/mill.rs: mill t feed
+app/src/view/mill.rs: mill t flute
+app/src/view/mill.rs: mill t teeth
+app/src/view/mill.rs: mill t turns
+app/src/view/mould.rs: mould fill
+app/src/view/mould.rs: mould way
+app/src/view/picture.rs: pic deep
+app/src/view/picture.rs: pic h
+app/src/view/picture.rs: pic label turn
+app/src/view/picture.rs: pic label wide
+app/src/view/picture.rs: pic lens
+app/src/view/picture.rs: pic loud
+app/src/view/picture.rs: pic power
+app/src/view/picture.rs: pic strong
+app/src/view/picture.rs: pic turn
+app/src/view/picture.rs: pic up
+app/src/view/picture.rs: pic w
+app/src/view/plastic.rs: boss sizes
+app/src/view/plastic.rs: lip side
+app/src/view/print.rs: Space
+app/src/view/print.rs: print angle
+app/src/view/print.rs: print bottom
+app/src/view/print.rs: print brim
+app/src/view/print.rs: print grow
+app/src/view/print.rs: print infill
+app/src/view/print.rs: print layer
+app/src/view/print.rs: print price
+app/src/view/print.rs: print top
+app/src/view/print.rs: print turn
+app/src/view/print.rs: print walls
+app/src/view/print.rs: print width
+app/src/view/reel.rs: Space
+app/src/view/reel.rs: pic clip from
+app/src/view/reel.rs: pic clip loud
+app/src/view/reel.rs: pic part from
+app/src/view/reel.rs: pic part to
+app/src/view/reel.rs: pic part turn
+app/src/view/reel.rs: pic part x
+app/src/view/reel.rs: pic part y
+app/src/view/reel.rs: pic part z
+app/src/view/reel.rs: pic scene long
+app/src/view/reel.rs: pic scene turn
+app/src/view/reel.rs: pic voice at
+app/src/view/reel.rs: pic voice loud
+app/src/view/script.rs: code 2
+app/src/view/script.rs: code 3
+app/src/view/script.rs: code 4
+app/src/view/sheets.rs: Space
+app/src/view/sheets.rs: new version
+app/src/view/spools.rs: print answer
+app/src/view/spools.rs: print copies
+app/src/view/stage.rs: Space
+app/src/view/tool.rs: all sizes
+app/src/view/tool.rs: hole d
+app/src/view/tool.rs: hole deep
+app/src/view/tool.rs: hole h
+app/src/view/tool.rs: hole seat
+app/src/view/tool.rs: net a
+app/src/view/tool.rs: net b
+app/src/view/tool.rs: net c
+app/src/view/tool.rs: net d
+app/src/view/tool.rs: not closed
+app/src/view/tool.rs: thread sizes
+app/src/view/tool.rs: {} mm
+app/src/view/variants.rs: size col
+app/src/view/variants.rs: size more
+app/src/view/variants.rs: size stuff
+app/src/window.rs: Ctrl F10
+app/src/window.rs: Menu
+app/src/window.rs: Shift F10
+app/src/window.rs: first picture
+app/src/window.rs: graphics card found: {}
+app/src/window.rs: graphics card ready
+app/src/window.rs: letters ready
+app/src/window.rs: the processor
+app/src/wood.rs: , band {}, cut {} × {}
+app/src/wood.rs: Boards
+app/src/wood.rs: Edge band {} mm: {} m
+app/src/wood.rs: To buy: {} × {}
+app/src/wood.rs: {name} underside
+app/src/wood.rs: {} {} mm: {}, {} m²
+app/src/wood.rs: {}. {} × {}, {} × {} × {} mm, {}{}
+app/src/words.rs: Text

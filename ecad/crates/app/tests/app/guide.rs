@@ -11,7 +11,7 @@ use std::time::Duration;
 impl Person {
     pub fn waits_for_the_path(&mut self) {
         self.wait(0.5);
-        for _ in 0..5_000 {
+        for _ in crate::person::patience() {
             if !self.app.guide.is_behind() && self.app.guide.path().is_some() {
                 return;
             }
@@ -212,10 +212,13 @@ fn follows(p: &mut Person, places: &[(f64, f64)]) {
                     || *places.next().unwrap_or_else(|| panic!("a part for “{}”", task.title));
                 let is_part = matches!(ask.act, Do::Place(_));
                 if let (true, Some((_, pin))) = (is_part, ask.pin) {
-                    // Right on the pin that is marked, it stays in the hand.
+                    // Right on the pin that is marked, it goes beside it.
                     let before = p.parts();
                     p.clicks(mm(pin).0, mm(pin).1);
-                    assert_eq!(p.parts(), before);
+                    assert_eq!(p.parts().len(), before.len() + 1);
+                    let _ = places.next();
+                    p.waits_for_the_path();
+                    continue;
                 }
                 let (x, y) = ask.pin.filter(|_| !is_part).map_or_else(own, |(_, at)| mm(at));
                 p.clicks(x, y);
@@ -229,7 +232,10 @@ fn follows(p: &mut Person, places: &[(f64, f64)]) {
             }
             Do::Value => {
                 p.app.do_task();
-                p.types("10k");
+                // The course knows what fits here, and has typed it already.
+                if ask.value.is_none() {
+                    p.types("10k");
+                }
                 p.presses(Key::Enter);
             }
             act => panic!("{act:?}"),
@@ -285,7 +291,11 @@ fn plays(id: &str, places: &[(f64, f64)], nets: &[&str]) {
     assert!(p.doc().board.tracks.is_empty());
     p.app.run(Command::Route);
     p.waits_until("it is routed", |p| title(p).is_some_and(|t| t == "Get your files"));
+    assert!(p.app.is_unsaved());
     assert_eq!(p.asks_for_files(), [""; 0]);
+    p.waits_until("the files are there", |p| p.app.has_made_files());
+    // Whoever has the files has the design, too.
+    assert!(!p.app.is_unsaved());
     // Work in the background can still write there.
     drop(p);
     let _ = std::fs::remove_dir_all(&home);
@@ -304,12 +314,12 @@ fn a_beginner_can_make_a_lamp_blink() {
     let others = [(165.0, 95.0), (162.0, 115.0), (142.0, 78.0)];
     let nets = [
         "C1.1 R2.2 U1.2 U1.6",
-        "C1.2 C2.1 C3.1 D1.1 J1.2 U1.1",
-        "C2.2 J1.1 R1.1 U1.4 U1.8",
+        "C1.2 C2.2 C3.1 D1.1 J1.2 U1.1",
+        "C2.1 J1.1 R1.1 U1.4 U1.8",
         "C3.2 U1.5",
-        "D1.2 R3.1",
+        "D1.2 R3.2",
         "R1.2 R2.1 U1.7",
-        "R3.2 U1.3",
+        "R3.1 U1.3",
     ];
     plays("blinker", &[&parts[..], &timing, &others].concat(), &nets);
 }
@@ -361,7 +371,7 @@ fn ground_flows_in_with_one_click() {
     let title = "DDR_A3 has no ground under it";
     let i = p.open_in(Stage::Tracks).iter().position(|t| t == title).expect("there is none");
     p.app.fix_tip(i);
-    for _ in 0..5_000 {
+    for _ in crate::person::patience() {
         if !p.doc().board.zones[0].fills.is_empty() {
             break;
         }

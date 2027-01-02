@@ -273,6 +273,8 @@ impl Features {
                 let (m, p) = (s.faces[*g as usize].normal(*a), s.faces[*q as usize].normal(*b));
                 let long = |e: &Line| e.space.at(0.0).dist(e.space.at(1.0));
                 if m.dot(p).abs() > 0.94 || wide < 1e-9 { continue; }
+                // and it leans to both: the end of a slanted block stands square on its bottom
+                if [m, p].iter().any(|q| !(0.08..0.997).contains(&n.dot(*q))) { continue; }
                 // it is only an edge if it is narrow beside the faces it joins
                 let room = |g: u32, along: Vec3| { let g = &s.faces[g as usize]; let across = g.normal(*a).cross(along); let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY); for t in &s.tri[g.tris.clone()] { for i in t.p { let x = s.at[i as usize].dot(across); (lo, hi) = (lo.min(x), hi.max(x)); } } hi - lo };
                 if wide > 0.4 * room(*g, *d).min(room(*q, *d)) || wide > 0.6 * long(e).max(long(h)) { continue; }

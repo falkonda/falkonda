@@ -1,4 +1,5 @@
 //! The part as a script beside the stage, and the line below it: what is typed there, what could follow, and what came of it.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::*;
 use crate::num::N;
@@ -7,7 +8,7 @@ use app_doc::pic::Pic;
 use app_doc::reel::Scene;
 use app_doc::steps::Pick;
 use app_doc::{Part, sums};
-use app_engine::script::{Bit, Fact, Of, Said, Script, ask, ask_in, checked, read, sentence, write, write_named};
+use app_engine::script::{Bit, Fact, Of, Said as Made, Script, amiss, ask, ask_in, checked, read, write, write_named};
 use app_engine::{Engine, Order};
 use app_film::{Change, Studio, is_word};
 use app_ui::el::key;
@@ -20,7 +21,7 @@ use std::sync::{Arc, Mutex};
 
 /// What a typed line came to.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Answer { /** It is being worked out. */ Wait, Good(String), Bad(String) }
+pub enum Answer { /** It is being worked out. */ Wait, Good(Said), Bad(Said) }
 #[derive(Clone, Debug)]
 pub struct Told { pub ask: String, pub is: Answer, no: u64 }
 
@@ -52,53 +53,58 @@ pub struct Typed {
 }
 
 /// Something that could be typed next: the whole line with it, the word, and what it is.
-pub struct Next { pub line: String, pub word: String, pub say: String }
+pub struct Next { pub line: String, pub word: String, pub say: Said }
 
 /// What a call wants, for the first part of a line. `b` stands for the body.
-const CALLS: [(&str, &str, &str); 23] = [
-    ("b.fillet", "(", "radius, which edges"), ("b.chamfer", "(", "size, which edges"), ("b.hole", "(", "width, at=[x,y], depth=, cbore=[wide,deep]"), ("b.shell", "(", "wall, open faces"), ("b.draft", "(", "degrees, which faces"),
-    ("b.volume", "", "how much material"), ("b.size", "", "width, depth, height"), ("b.center", "", "centre of mass"), ("b.area", "", "surface"), ("b.edges", "(", "which edges"), ("b.faces", "(", "which faces"), ("b.at", "(", "x,y,z  moves it"), ("b.rotate", "(", "Z,90  turns it"),
-    ("b+=box", "(", "w,d,h).at(x,y,z)"), ("b+=cylinder", "(", "d=,h=).at(x,y,z)"), ("b+=rect", "(", "w,h,r=).extrude(h).at(x,y,z)"), ("b+=b.mirror", "(", "X  and its mirror image"), ("b+=sphere", "(", "d=).at(x,y,z)"),
-    ("b-=box", "(", "w,d,h).at(x,y,z)"), ("b-=cylinder", "(", "d=,h=).at(x,y,z)"), ("b-=circle", "(", "d=).extrude(depth).at(x,y,z)"), ("b-=slot", "(", "w,h).extrude(depth).at(x,y,z)"), ("dist", "(", "a,b  how far apart"),
+const CALLS: [(&str, &str, Said); 23] = [
+    ("b.fillet", "(", say!("radius, which edges")), ("b.chamfer", "(", say!("size, which edges")), ("b.hole", "(", say!("width, at=[x,y], depth=, cbore=[wide,deep]")), ("b.shell", "(", say!("wall, open faces")), ("b.draft", "(", say!("degrees, which faces")),
+    ("b.volume", "", say!("how much material")), ("b.size", "", say!("width, depth, height")), ("b.center", "", say!("centre of mass")), ("b.area", "", say!("surface")), ("b.edges", "(", say!("which edges")), ("b.faces", "(", say!("which faces")), ("b.at", "(", say!("x,y,z  moves it")), ("b.rotate", "(", say!("Z,90  turns it")),
+    ("b+=box", "(", Said::same("w,d,h).at(x,y,z)")), ("b+=cylinder", "(", Said::same("d=,h=).at(x,y,z)")), ("b+=rect", "(", Said::same("w,h,r=).extrude(h).at(x,y,z)")), ("b+=b.mirror", "(", say!("X  and its mirror image")), ("b+=sphere", "(", Said::same("d=).at(x,y,z)")),
+    ("b-=box", "(", Said::same("w,d,h).at(x,y,z)")), ("b-=cylinder", "(", Said::same("d=,h=).at(x,y,z)")), ("b-=circle", "(", Said::same("d=).extrude(depth).at(x,y,z)")), ("b-=slot", "(", Said::same("w,h).extrude(depth).at(x,y,z)")), ("dist", "(", say!("a,b  how far apart")),
 ];
 /// Words that choose edges or faces, for the middle of a line.
-const CHOICE: [(&str, &str); 17] = [("top", "at the top"), ("bottom", "at the bottom"), ("left", "on the left"), ("right", "on the right"), ("front", "in front"), ("back", "at the back"), ("X", "along X"), ("Y", "along Y"), ("Z", "along Z"), ("circle", "round edges"), ("line", "straight edges"), ("convex", "outside corners"), ("concave", "inside corners"), ("inner", "around a hole"), ("outer", "on the outline"), ("new", "of the last step"), ("near", "(x,y,z) the closest one")];
+const CHOICE: [(&str, Said); 17] = [("top", say!("at the top")), ("bottom", say!("at the bottom")), ("left", say!("on the left")), ("right", say!("on the right")), ("front", say!("in front")), ("back", say!("at the back")), ("X", say!("along X")), ("Y", say!("along Y")), ("Z", say!("along Z")), ("circle", say!("round edges")), ("line", say!("straight edges")), ("convex", say!("outside corners")), ("concave", say!("inside corners")), ("inner", say!("around a hole")), ("outer", say!("on the outline")), ("new", say!("of the last step")), ("near", say!("(x,y,z) the closest one"))];
 
-pub fn answer(f: Fact) -> String {
+pub fn answer(f: Fact) -> Said {
     let row = |v: kern_math::Vec3| format!("[{}, {}, {}]", fmt(v.x, 3), fmt(v.y, 3), fmt(v.z, 3));
     match f {
-        Fact::Volume(v) => format!("{} mm³", wide(v)), Fact::Area(v) => format!("{} mm²", wide(v)), Fact::Center(p) | Fact::Size(p) => row(p), Fact::Box(b) => format!("{} to {}", row(b.min), row(b.max)),
-        Fact::Solids(n) => count(n, "body", "bodies"), Fact::Valid(true) => "Yes, it is sound".into(), Fact::Valid(false) => "No, the kernel finds faults in it".into(), Fact::Number(v) => fmt(v, 4),
+        Fact::Volume(v) => say!("{} mm³", wide(v)), Fact::Area(v) => say!("{} mm²", wide(v)), Fact::Center(p) | Fact::Size(p) => Said::name(row(p)), Fact::Box(b) => say!("{} to {}", row(b.min), row(b.max)),
+        Fact::Solids(n) => say!("{n} body|{n} bodies"), Fact::Valid(true) => say!("Yes, it is sound"), Fact::Valid(false) => say!("No, the kernel finds faults in it"), Fact::Number(v) => Said::measure(fmt(v, 4)),
     }
 }
 
 /// What a line does to a part, worked out beside the window.
-enum Got { Part { part: Box<Part>, made: Vec<u32>, say: String }, Picks { on: Vec<Pick>, say: String }, /** Pictures and films; what they were before comes with it. */ Pics { was: Box<Pic>, now: Box<Change> }, Words(String) }
+enum Got { Part { part: Box<Part>, made: Vec<u32>, say: Said }, Picks { on: Vec<Pick>, say: Said }, /** Pictures and films; what they were before comes with it. */ Pics { was: Box<Pic>, now: Box<Change> }, Words(Said) }
+/// What was wrong with a word, and what to do about it, as two sentences.
+fn two((what, fix): app_film::words::Wrong) -> Said { what.sentence().then(fix.sentence(), " ") }
 /// What a line needs to know about the page for pictures: the scenes of the film, and the bodies that can be seen.
 struct Stage { scenes: Vec<Scene>, shown: Vec<app_doc::Body>, /** Of the project, for pictures of labels. */ folder: Option<std::path::PathBuf> }
-fn work_out(eng: &Engine, part: &Part, line: &str, run: &Mutex<Option<Runner<Occt>>>, stage: Option<Stage>) -> Result<Got, String> {
+fn work_out(eng: &Engine, part: &Part, line: &str, run: &Mutex<Option<Runner<Occt>>>, stage: Option<Stage>) -> Result<Got, Said> {
     let how = Order::default();
-    let built = eng.build(part, &how).ok_or("It was stopped")?;
-    let broken = "The last question went wrong. Start the app again to ask another one.";
+    let built = eng.build(part, &how).ok_or(say!("It was stopped"))?;
+    let broken = say!("The last question went wrong. Start the app again to ask another one.");
     if let Some(g) = stage {
         let s = write_named(eng, part, &built);
         let mut said = Studio::over(&part.pic, &g.scenes).beside(g.folder.as_deref());
         let mut r = run.lock().map_err(|_| broken)?;
-        ask_in(r.get_or_insert_with(|| Runner::with_cache(Occt, 256 << 20)), Some(&mut said), &s, line, &Options::default())?;
-        let now = said.change(&s.holds, &g.shown).map_err(|e| sentence(&e.0, Some(&e.1)))?;
+        // a word of its own says what was wrong in every language, the script only in English
+        let asked = ask_in(r.get_or_insert_with(|| Runner::with_cache(Occt, 256 << 20)), Some(&mut said), &s, line, &Options::default());
+        if let Err(e) = asked { return Err(said.wrong.take().map_or(Said::from(e), two)); }
+        let now = said.change(&s.holds, &g.shown).map_err(two)?;
         return Ok(Got::Pics { was: Box::new(part.pic.clone()), now: Box::new(now) });
     }
     Ok(match read(eng, part, &built, &write(eng, part, &built), line)? {
-        Said::Part { part: new, made, on, mut say } => {
-            let others = checked(eng, &new, &made, &on, &how).ok_or("It was stopped")??;
+        Made::Part { part: new, made, on, say } => {
+            let mut say = say;
+            let others = checked(eng, &new, &made, &on, &how).ok_or(say!("It was stopped"))??;
             // a shape joins and cuts everything it meets
             let l: Vec<String> = others.iter().map(|b| name_of(part, *b)).collect();
-            if !l.is_empty() { say += &format!(", also on {}", l.join(" and ")); }
+            if !l.is_empty() { say += say!(", also on {}", l.join(", ")); }
             Got::Part { part: new, made, say }
         }
-        Said::Picks { on, say } => Got::Picks { on, say },
-        Said::Fact(f) => Got::Words(answer(f)),
-        Said::Ask => { let mut r = run.lock().map_err(|_| broken)?; Got::Words(ask(r.get_or_insert_with(|| Runner::with_cache(Occt, 256 << 20)), eng, part, &built, line, &Options::default())?) }
+        Made::Picks { on, say } => Got::Picks { on, say },
+        Made::Fact(f) => Got::Words(answer(f)),
+        Made::Ask => { let mut r = run.lock().map_err(|_| broken)?; Got::Words(ask(r.get_or_insert_with(|| Runner::with_cache(Occt, 256 << 20)), eng, part, &built, line, &Options::default())?.into()) }
     })
 }
 fn name_of(part: &Part, b: app_doc::Body) -> String { let l = part.look(b).name; if l.is_empty() { part.step(b.step).map_or("another body".into(), |s| s.name.clone()) } else { l } }
@@ -147,8 +153,8 @@ impl App {
     pub fn show_script(&mut self, on: bool) {
         if let Some(p) = self.here.and_then(|h| self.page.as_mut().filter(|p| p.work == h)) { p.script = on; if on { p.guide = None; self.left = true; } self.sized(); return; }
         (self.script, self.left) = (on, true);
-        if self.here.is_none() { self.script = false; self.tell("Open a part first", None); return; }
-        if self.asm().is_some() { self.script = false; self.tell("An assembly has no script of its own. Double-click a part to see its script, or write the whole as a PartScript with join(...)", None); return; }
+        if self.here.is_none() { self.script = false; self.tell(say!("Open a part first"), None); return; }
+        if self.asm().is_some() { self.script = false; self.tell(say!("An assembly has no script of its own. Double-click a part to see its script, or write the whole as a PartScript with join(...)"), None); return; }
         if on { self.leave_open(); }
         if let Some(w) = self.work_mut() { w.code.seen = None; }
         self.sized();
@@ -205,7 +211,7 @@ impl App {
         if many > 40 { w.code.told.drain(..many - 40); }
         self.worker.later(move |eng| { let got = work_out(eng, &part, &q, &run, stage); move |a: &mut App| a.line_done(id, no, n, &q, got) });
     }
-    fn line_done(&mut self, id: u32, no: u64, n: u64, line: &str, got: Result<Got, String>) {
+    fn line_done(&mut self, id: u32, no: u64, n: u64, line: &str, got: Result<Got, Said>) {
         self.dirty = true;
         let t = self.t;
         let here = self.here == Some(id);
@@ -217,9 +223,9 @@ impl App {
                 w.paint(t, false);
                 Answer::Good(say)
             }
-            Ok(Got::Pics { was, .. }) if w.part.pic != *was || !here => Answer::Bad("The picture has changed meanwhile. Press Enter once more.".into()),
+            Ok(Got::Pics { was, .. }) if w.part.pic != *was || !here => Answer::Bad(say!("The picture has changed meanwhile. Press Enter once more.")),
             Ok(Got::Pics { now, .. }) => { let say = now.say.clone(); self.film_said(*now); Answer::Good(say) }
-            Ok(Got::Part { .. }) if w.no != no || !here => Answer::Bad("The part has changed meanwhile. Press Enter once more.".into()),
+            Ok(Got::Part { .. }) if w.no != no || !here => Answer::Bad(say!("The part has changed meanwhile. Press Enter once more.")),
             Ok(Got::Part { part, made, say }) => {
                 let r = self.edit(|p| { *p = *part; Ok(()) });
                 if r.is_ok() && let Some(s) = made.last() { self.pick(Sel::Step(*s), false); }
@@ -262,23 +268,23 @@ impl App {
             let small = word.trim_start_matches('"').to_lowercase();
             if !word.is_empty() && word.starts_with(|c: char| c == '"' || c.is_alphabetic()) {
                 // the words that choose, and the names of steps
-                if !word.starts_with('"') { for (c, say) in CHOICE { if c.to_lowercase().starts_with(&small) && c != word { out.push(Next { line: format!("{}{c}", &line[..from]), word: c.into(), say: say.into() }); } } }
-                if let Some(s) = &w.code.text { for (id, c) in &s.calls { let bare = c.trim_matches('"'); if bare != small && bare.split([' ', '_']).any(|p| p.starts_with(&small)) || bare.starts_with(&small) && bare != small { let c = if c.starts_with('"') || !word.starts_with('"') { c.clone() } else { continue }; out.push(Next { line: format!("{}{c}", &line[..from]), word: c, say: w.part.step(*id).map_or(String::new(), |s| s.name.clone()) }); } } }
+                if !word.starts_with('"') { for (c, say) in CHOICE { if c.to_lowercase().starts_with(&small) && c != word { out.push(Next { line: format!("{}{c}", &line[..from]), word: c.into(), say }); } } }
+                if let Some(s) = &w.code.text { for (id, c) in &s.calls { let bare = c.trim_matches('"'); if bare != small && bare.split([' ', '_']).any(|p| p.starts_with(&small)) || bare.starts_with(&small) && bare != small { let c = if c.starts_with('"') || !word.starts_with('"') { c.clone() } else { continue }; out.push(Next { line: format!("{}{c}", &line[..from]), word: c, say: w.part.step(*id).map_or(Said::default(), |s| Said::known(s.name.clone())) }); } } }
             }
             if !out.is_empty() { out.truncate(5); return out; }
         }
         let head = v.split('(').next().unwrap_or_default().to_string();
-        let films = || app_film::words::HELP.iter().filter(|h| if v.contains('(') { h.0 == head && !v.ends_with(')') } else { h.0.starts_with(&v) })
-            .map(|h| Next { line: if v.contains('(') { line.clone() } else { format!("{}(", h.0) }, word: format!("{}(", h.0), say: if b == "b" { h.1.into() } else { h.1.strip_prefix('b').map_or(h.1.into(), |r| format!("{b}{r}")) } });
+        let films = || app_film::words::help().into_iter().filter(|h| if v.contains('(') { h.0 == head && !v.ends_with(')') } else { h.0.starts_with(&v) })
+            .map(|h| Next { line: if v.contains('(') { line.clone() } else { format!("{}(", h.0) }, word: format!("{}(", h.0), say: Said::name(if b == "b" { h.1.to_string() } else { h.1.strip_prefix('b').map_or(h.1.into(), |r| ecad_say::plain!("{b}{r}")) }).then(h.2, "  ") });
         if self.page().is_some() { out.extend(films()); }
         for (c, open, say) in CALLS {
             let c = if b == "b" { c.to_string() } else { c.replacen('b', b, 1).replace("=b.", &format!("={b}.")) };
             // once the call is open only that one is explained
-            if if v.contains('(') { c == head && !v.ends_with(')') } else { c.starts_with(&v) } { out.push(Next { line: if v.contains('(') { line.clone() } else { format!("{c}{open}") }, word: format!("{c}{open}"), say: say.into() }); }
+            if if v.contains('(') { c == head && !v.ends_with(')') } else { c.starts_with(&v) } { out.push(Next { line: if v.contains('(') { line.clone() } else { format!("{c}{open}") }, word: format!("{c}{open}"), say }); }
         }
         if self.page().is_none() { out.extend(films()); }
         // numbers with a name
-        if out.is_empty() && !word.is_empty() { for n in w.vals.names.keys() { if n.starts_with(word) && n != word { out.push(Next { line: format!("{}{n}", &line[..from]), word: n.clone(), say: w.vals.get(n).map_or(String::new(), |v| fmt(v, 3)) }); } } }
+        if out.is_empty() && !word.is_empty() { for n in w.vals.names.keys() { if n.starts_with(word) && n != word { out.push(Next { line: format!("{}{n}", &line[..from]), word: n.clone(), say: w.vals.get(n).map_or(Said::default(), |v| Said::measure(fmt(v, 3))) }); } } }
         out.truncate(5);
         out
     }
@@ -290,11 +296,18 @@ impl App {
         let Some(s) = self.work().and_then(|w| w.code.text.clone()) else { return };
         let (one, all) = (s.lines.get(i).map_or(String::new(), |l| l.text()), s.text());
         let mut l = vec![];
-        if let Some(id) = step { l.push(entry(Some("settings"), "Edit the step", act(move |a| a.edit_step(id))).key("Enter")); }
-        l.push(entry(Some("copy"), "Copy this line", act(move |a| { a.clip = Some(one.clone()); a.tell("The line is copied", None); })));
-        l.push(entry(Some("script"), "Copy the whole script", act(move |a| { a.clip = Some(all.clone()); a.tell("The script is copied. It runs in the kern program as well.", None); })));
-        if let Some(id) = step { l.push(divider()); l.push(entry(Some("trash"), "Delete", act(move |a| { a.pick(Sel::Step(id), false); a.delete_picked(); })).key("Del")); }
+        if let Some(id) = step { l.push(entry(Some("settings"), say!("Edit the step"), act(move |a| a.edit_step(id))).key("Enter")); }
+        l.push(entry(Some("copy"), say!("Copy this line"), act(move |a| { a.clip = Some(one.clone()); a.tell(say!("The line is copied"), None); })));
+        l.push(entry(Some("script"), say!("Copy the whole script"), act(move |a| { a.clip = Some(all.clone()); a.tell(say!("The script is copied. It runs in the kern program as well."), None); a.prove_script(); })));
+        if let Some(id) = step { l.push(divider()); l.push(entry(Some("trash"), say!("Delete"), act(move |a| { a.pick(Sel::Step(id), false); a.delete_picked(); })).key("Del")); }
         self.open_here(l);
+    }
+    /// Runs the script that was copied, and says so if it does not make this part again.
+    pub fn prove_script(&mut self) {
+        let Some(w) = self.work() else { return };
+        let (Some(s), Some(b)) = (w.code.text.clone(), w.built.clone()) else { return };
+        if w.code.asked != w.have || w.have != w.no { return; }
+        self.worker.later(move |_| { let odd = amiss(&s, &b, &Options::default()); move |a: &mut App| if let Some(odd) = odd { a.tell(odd, Some((say!("Export"), act(|a| a.open_export())))); } });
     }
     pub fn unfold(&mut self, i: usize, k: usize) { if let Some(w) = self.work_mut() && !w.code.wide.remove(&(i, k)) { w.code.wide.insert((i, k)); } self.dirty = true; }
 }

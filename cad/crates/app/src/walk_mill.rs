@@ -111,7 +111,7 @@ fn through_the_film() {
 fn a_step_left_out_is_told() {
     let mut d = Desk::milling("mill-steps");
     let id = d.cuts().plan().sides[0].ops[0].id.clone();
-    let name = d.cuts().plan().sides[0].ops[0].step.name();
+    let name = d.cuts().plan().sides[0].ops[0].step.name().english().to_owned();
     let had = d.cuts().plan().secs();
     d.s.f.app.mill_step_on(&id);
     d.go("wait 300");

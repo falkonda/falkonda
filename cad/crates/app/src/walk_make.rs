@@ -78,10 +78,10 @@ fn colours_can_be_read() {
     d.go("click Wall thickness; wait 100");
     let p = d.on(0.0, 0.0, 20.0);
     d.go(&format!("move {} {}; wait 100", p.x, p.y));
-    assert_eq!(d.app().makes().unwrap().read.as_deref(), Some("8 mm thick"));
+    assert_eq!(d.app().makes().unwrap().read.as_ref().map(ecad_say::Said::english), Some("8 mm thick"));
     d.go("click Undercuts; wait 100");
     d.go(&format!("move {} {}; wait 100", p.x + 1.0, p.y));
-    assert_eq!((d.app().makes().unwrap().see, d.app().makes().unwrap().read.as_deref()), (See::Reach, Some("Cut straight")));
+    assert_eq!((d.app().makes().unwrap().see, d.app().makes().unwrap().read.as_ref().map(ecad_say::Said::english)), (See::Reach, Some("Cut straight")));
     d.go("click Inner fillets; wait 100; click Section; wait 100");
     assert!(d.app().makes().is_some() && d.app().work().unwrap().cut.open, "the page stays while the part is cut open");
     d.go("key Esc; wait 100");

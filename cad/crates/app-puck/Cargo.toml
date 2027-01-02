@@ -1,0 +1,14 @@
+[package]
+name = "app-puck"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# Linux needs nothing but the standard library. Both others read through one package that is Rust all the way down.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+async-hid = { version = "0.5.3", default-features = false, features = ["win32"] }
+futures-lite = "2.7"
+
+[lints]
+workspace = true

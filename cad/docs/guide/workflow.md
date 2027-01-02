@@ -106,6 +106,7 @@ Always put the **first** marked step right. The ones after it often work again b
 - `X` cuts the view open, so that you see inside. The part stays whole.
 - With nothing picked, the right side shows weight, size and **Checks**. **Show** goes to the thinnest wall.
 - [Strength and heat](strength-and-heat.md) says whether it holds the load.
+- [Air and water](air-and-water.md) says whether the board in its case stays cool, and how hard the wind pushes.
 
 ## Which tool for which form?
 
@@ -117,6 +118,9 @@ Always put the **first** marked step right. The ones after it often work again b
 | one shape that turns into another one, such as a funnel | [Loft](solids.md#loft) |
 | a box with thin walls | Extrude, then [Shell](edges.md#shell) |
 | bent out of one sheet of metal | [Sheet metal](sheet-metal.md) |
+| two halves that snap or screw together | [Plastic parts](plastic-parts.md) |
+| made of bars, such as a table, a rack or a stand | [Frame](frames.md) |
+| made of boards, such as a cabinet, a drawer or a laser cut box | [Wood](wood.md) |
 | soft, like a mouse, a handle or a helmet | [Form](forms.md) |
 | free, but through given lines, like a car body | [Surfaces](surfaces.md) |
 

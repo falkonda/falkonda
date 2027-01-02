@@ -1,4 +1,5 @@
 //! What winds around an axis: coils of Fusion, and helixes that a shape is led along.
+use ecad_say::word;
 use super::*;
 use cadmpeg_ir::design::ops::surface::{CurveDefinition, CurveFeature};
 use cadmpeg_ir::design::ops::swept::{Apex, HelicalSection, HelicalSweep, Helix, HelixLaw, HelixShape, HelixStart, HelixTaper, SectionPlacement, SectionShape, SpiralLaw};
@@ -145,7 +146,7 @@ impl Maker<'_> {
         };
         Some(match self.wound(h).zip(h.placement.resolved.clone()).map(exact).and_then(|(w, f)| self.winding(&w, f, 0.0, w.left.unwrap_or(false), 1.0)).and_then(|c| self.helper(name, Does::Curve(c))) {
             Some(s) => { self.made.insert(id.clone(), vec![s]); How::Same }
-            None => How::Left("How it winds is not known.".into()),
+            None => How::Left(word!("How it winds is not known.").into()),
         })
     }
 }

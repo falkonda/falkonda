@@ -1,4 +1,5 @@
 //! Faces that are divided by lines, a plane or a surface. The body stays as it is.
+use ecad_say::{Said, say};
 use super::*;
 use app_doc::steps::Score;
 use app_sketch::Point2;
@@ -27,8 +28,8 @@ fn led_on(lines: &[(u32, Piece)], far: f64) -> Option<Vec<(u32, Piece)>> {
 
 impl Run<'_> {
     pub(super) fn score(&mut self, s: &Step, q: &Score) -> Do<()> {
-        if q.faces.is_empty() { return no("Pick the faces first"); }
-        if q.of == 0 && q.by.is_none() && q.with.is_none() { return no("Pick what divides them: lines of a sketch, a plane, a face or a surface"); }
+        if q.faces.is_empty() { return no(say!("Pick the faces first")); }
+        if q.of == 0 && q.by.is_none() && q.with.is_none() { return no(say!("Pick what divides them: lines of a sketch, a plane, a face or a surface")); }
         let found = self.faces(s.id, &q.faces)?;
         self.did.on = found.iter().map(|(b, e)| (self.bodies[*b].id, e.clone())).collect();
         if q.of != 0 {
@@ -57,23 +58,23 @@ impl Run<'_> {
             };
             let done = done.and_then(|c| self.parted(s, c, beside));
             (self.did.frame, self.did.span, self.did.shapes) = (Some(flat.frame), Some(span), drawn);
-            let change = done.map_err(|e| told(e, "The lines do not cross these faces", "Close it, or lead it over the border").map_or_else(|e| e, |f| if q.one { f.fix("Other way", Mend::Flip(s.id)).into() } else { f.into() }))?;
+            let change = done.map_err(|e| told(e, say!("The lines do not cross these faces"), say!("Close it, or lead it over the border")).map_or_else(|e| e, |f| if q.one { f.fix(say!("Other way"), Mend::Flip(s.id)).into() } else { f.into() }))?;
             return self.settle(s.id, change, vec![]);
         }
         let (blade, plane) = if let Some(b) = &q.with {
-            let [o] = self.sheets(&[*b], "Pick a surface, a plane or a face to divide with")?[..] else { return no("The surface to divide with is gone") };
-            if found.contains_key(&o) { return no("A surface cannot divide its own faces. Pick another one"); }
+            let [o] = self.sheets(&[*b], say!("Pick a surface, a plane or a face to divide with"))?[..] else { return no(say!("The surface to divide with is gone")) };
+            if found.contains_key(&o) { return no(say!("A surface cannot divide its own faces. Pick another one")); }
             (Some((o, (0..self.bodies[o].faces.len()).collect::<Vec<_>>())), None)
         } else if let Some(On::Face(f)) = &q.by && let (o, i) = self.face(f)? && !matches!(lies(&self.bodies[o].body)?[i].sits, Sits::Plane { .. }) {
-            if found.get(&o).is_some_and(|l| l.contains(&i)) { return no("A face cannot divide itself. Pick another one"); }
+            if found.get(&o).is_some_and(|l| l.contains(&i)) { return no(say!("A face cannot divide itself. Pick another one")); }
             (Some((o, vec![i])), None)
         } else { (None, Some(self.frame(q.by.as_ref().unwrap_or(&On::Top))?)) };
         self.did.frame = plane;
         self.did.sides = blade.iter().map(|(o, l)| (self.bodies[*o].id, l.clone())).collect();
         let by: Vec<(Solid3, Key, Vec<usize>)> = blade.into_iter().map(|(o, l)| (self.bodies[o].body.clone(), self.bodies[o].key, l)).collect();
-        let what = if plane.is_some() { "The plane does not cross these faces" } else { "The surface does not cross these faces" };
+        let what = if plane.is_some() { say!("The plane does not cross these faces") } else { say!("The surface does not cross these faces") };
         let skins: Vec<Sits> = by.iter().map(|(b, _, l)| Ok(lies(b)?.iter().enumerate().filter(|f| l.contains(&f.0)).map(|f| f.1.sits).collect::<Vec<_>>())).collect::<Do<Vec<_>>>()?.concat();
-        let change = self.scored(s, &found, &by, plane).map_err(|e| told(e, what, "Make the surface larger with Extend").map_or_else(|e| e, Stop::from))?;
+        let change = self.scored(s, &found, &by, plane).map_err(|e| told(e, what, say!("Make the surface larger with Extend")).map_or_else(|e| e, Stop::from))?;
         let change = self.parted(s, change, |at, into, _| {
             let n = plane.map(|p| p.z()).or_else(|| skins.iter().filter_map(|k| straight(k, at)).min_by(|a, b| a.0.total_cmp(&b.0)).filter(|a| a.0 < 1e-3).map(|a| a.1));
             (0, n.is_some_and(|n| n.dot(into) > 0.0), false)
@@ -107,7 +108,7 @@ impl Run<'_> {
             let was = lies[all[0]].from.first().copied().unwrap_or(0);
             let (step, copy) = self.eng.name(was);
             let side = |f: usize| self.knows.get(&was).map_or(app_doc::Side::Piece(0), |k| k.side(&lies[f]));
-            let base = mark(&[&Face { step, side: all.iter().map(|f| side(*f)).min().unwrap_or(app_doc::Side::Piece(0)), copy, near: [0.0; 3] }]);
+            let base = mark(&[&Face { step, side: all.iter().map(|f| side(*f)).min().unwrap_or(app_doc::Side::Piece(0)), copy, comp: 0, near: [0.0; 3] }]);
             // which lines are around it, on which side, and whether it reaches the border the face had
             let mut told: Vec<(bool, Vec<(u32, bool, bool)>, [f64; 3], usize)> = all.iter().map(|&f| {
                 let mut l: Vec<_> = lines.iter().flat_map(|b| b.sides.iter().filter(|x| x.0 == f).map(|x| {
@@ -140,10 +141,10 @@ impl Run<'_> {
         let lines = self.along(s.id, &flat.plan, &[], &[])?;
         let size = which.iter().map(|i| Self::bounds(&self.bodies[*i].body)).collect::<Do<Vec<_>>>()?.iter().map(|b| b.size().norm() + (b.center() - flat.frame.origin()).norm()).fold(0.0, f64::max);
         let reach = (size / 10.0).ceil() * 20.0 + 10.0;
-        let name = || self.part.step(of).map_or("the sketch", |s| &s.name).to_string();
-        let Some(row) = crate::shape::rows(&led_on(&lines, reach).unwrap_or(lines)) else { return no(format!("The lines of {} branch, so they do not say what to cut", name())) };
+        let name = || self.part.step(of).map_or(say!("the sketch"), |s| Said::name(s.name.clone()));
+        let Some(row) = crate::shape::rows(&led_on(&lines, reach).unwrap_or(lines)) else { return no(say!("The lines of {} branch, so they do not say what to cut", name())) };
         let one = row.len() < 2 || row.windows(2).all(|w| w[0].1.end().dist(w[1].1.start()) < 1e-6);
-        if row.is_empty() || !one { return no(format!("The lines of {} do not form one way. Cut with one after the other", name())); }
+        if row.is_empty() || !one { return no(say!("The lines of {} do not form one way. Cut with one after the other", name())); }
         let shape = Shape { outer: row, holes: vec![] };
         let z = flat.frame.z();
         let span = (-(self.far(&flat.frame, -z)? + 1.0), self.far(&flat.frame, z)? + 1.0);
@@ -193,10 +194,10 @@ fn straight(s: &Sits, p: Vec3) -> Option<(f64, Vec3)> {
 fn hash(of: &[u32]) -> u32 { of.iter().flat_map(|v| v.to_le_bytes()).fold(0x811c_9dc5, |h: u32, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193)) & 0x7fff_ffff }
 
 /// What the kernel says about dividing, in the words of the window.
-fn told(e: Stop, beside: &str, help: &str) -> Result<Fault, Stop> {
+fn told(e: Stop, beside: Said, help: Said) -> Result<Fault, Stop> {
     match e {
-        Stop::Fault(f) if f.why.contains("nothing divides") || f.why.contains("Nothing divides") => Ok(Fault { why: beside.into(), ..*f }),
-        Stop::Fault(f) if f.why.contains("ends inside") => Ok(Fault { why: format!("A line ends inside a face. {help}"), ..*f }),
+        Stop::Fault(f) if f.why.contains("nothing divides") || f.why.contains("Nothing divides") => Ok(Fault { why: beside, ..*f }),
+        Stop::Fault(f) if f.why.contains("ends inside") => Ok(Fault { why: say!("A line ends inside a face").sentence().then(help, " "), ..*f }),
         e => Err(e),
     }
 }

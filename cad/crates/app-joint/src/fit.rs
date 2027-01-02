@@ -1,5 +1,6 @@
 //! Putting a new joint in: which part comes to which, how it is turned, and which kind of joint is meant.
 
+use ecad_say::{Said, say};
 use crate::assembly::Assembly;
 use crate::mech::{Mech, NONE};
 use crate::model::{Ask, CompId, Connector, JOINT_GONE, Joint, JointId, Kind, Taken, Unit, Value};
@@ -41,7 +42,7 @@ pub struct Guess {
     /// Ready for [`Assembly::add`], with sides, limits and flips as they should be.
     pub ask: Ask,
     /// Why, in one sentence.
-    pub why: String,
+    pub why: Said,
     /// How sure that is, from 0 to 1.
     pub sure: f64,
 }
@@ -74,7 +75,7 @@ impl Assembly {
             }
             if first.is_none() { first = Some(a.why_not()); }
         }
-        Err(first.unwrap_or_else(|| say("This joint does not hold.")))
+        Err(first.unwrap_or_else(|| say(say!("This joint does not hold."))))
     }
 
     /// All ways to put the loose part of a new joint to the other one: both flips where they are not given, and for joints that do not
@@ -162,7 +163,7 @@ impl Assembly {
             if let (Some(old), Some(new)) = (f(&j.a), f(a)) {
                 let along = new.origin() - old.origin();
                 if old.z().cross(new.z()).norm() < 1e-6 && along.cross(old.z()).norm() < 1e-6 * (1.0 + along.norm()) {
-                    out.insert(0, Guess { ask: j.kind.between(*a, *b), why: format!("It is on one line with {}, which already joins these two.", self.name_of(j)), sure: 0.95 });
+                    out.insert(0, Guess { ask: j.kind.between(*a, *b), why: say!("It is on one line with {}, which already joins these two.", self.name_of(j)), sure: 0.95 });
                 }
             }
         }
@@ -213,7 +214,7 @@ fn seated(ask: &Ask, rel: &Rt, flip: bool, start: f64) -> Rt {
 /// What two connectors are probably for, by what they were taken from.
 fn guesses(a: &Connector, b: &Connector) -> Vec<Guess> {
     use Taken::*;
-    let g = |ask: Ask, sure: f64, why: String| Guess { ask, why, sure };
+    let g = |ask: Ask, sure: f64, why: Said| Guess { ask, why, sure };
     let is = |k: Kind| k.between(*a, *b);
     let turned = |k: Kind| k.between(*b, *a);
     match (a.from, b.from) {
@@ -222,22 +223,22 @@ fn guesses(a: &Connector, b: &Connector) -> Vec<Guess> {
             let (hole, shaft) = (small(d), small(s));
             if play < -1e-6 {
                 let sure = if -play < 0.03 * d + 0.05 { 0.8 } else { 0.4 };
-                vec![g(is(Kind::Rigid), sure, format!("The shaft of {shaft} mm is thicker than the hole of {hole} mm: pressed in, it sits firmly.")), g(is(Kind::Turning), 0.3, "If the hole is made larger it can turn.".into())]
+                vec![g(is(Kind::Rigid), sure, say!("The shaft of {shaft} mm is thicker than the hole of {hole} mm: pressed in, it sits firmly.")), g(is(Kind::Turning), 0.3, say!("If the hole is made larger it can turn."))]
             } else if play <= 0.6f64.max(0.08 * d) {
                 vec![
-                    g(is(Kind::Turning), 0.9, format!("A shaft of {shaft} mm in a hole of {hole} mm turns in it.")),
-                    g(is(Kind::Cylinder), 0.5, "If nothing holds it lengthwise it also slides.".into()),
-                    g(is(Kind::Rigid), 0.35, "Pressed or glued in it does not move.".into()),
+                    g(is(Kind::Turning), 0.9, say!("A shaft of {shaft} mm in a hole of {hole} mm turns in it.")),
+                    g(is(Kind::Cylinder), 0.5, say!("If nothing holds it lengthwise it also slides.")),
+                    g(is(Kind::Rigid), 0.35, say!("Pressed or glued in it does not move.")),
                 ]
             } else {
-                vec![g(is(Kind::Turning), 0.5, format!("Both are round, though the shaft of {shaft} mm has much play in the hole of {hole} mm.")), g(is(Kind::Rigid), 0.4, "With something in between it sits firmly.".into())]
+                vec![g(is(Kind::Turning), 0.5, say!("Both are round, though the shaft of {shaft} mm has much play in the hole of {hole} mm.")), g(is(Kind::Rigid), 0.4, say!("With something in between it sits firmly."))]
             }
         }
-        (Bolts { circle, n }, Bolts { circle: c, n: k }) if n == k && (circle - c).abs() <= 0.02 * circle.abs() + 0.2 => vec![g(is(Kind::Rigid), 0.95, format!("Both have {n} holes on a circle of {} mm: they are bolted together.", num(circle)))],
-        (Bolts { .. }, _) | (_, Bolts { .. }) => vec![g(is(Kind::Rigid), 0.7, "Holes on a circle are for bolts, and bolts hold firmly.".into()), g(is(Kind::Turning), 0.3, "It could also turn about the middle of the circle.".into())],
+        (Bolts { circle, n }, Bolts { circle: c, n: k }) if n == k && (circle - c).abs() <= 0.02 * circle.abs() + 0.2 => vec![g(is(Kind::Rigid), 0.95, say!("Both have {n} holes on a circle of {} mm: they are bolted together.", num(circle)))],
+        (Bolts { .. }, _) | (_, Bolts { .. }) => vec![g(is(Kind::Rigid), 0.7, say!("Holes on a circle are for bolts, and bolts hold firmly.")), g(is(Kind::Turning), 0.3, say!("It could also turn about the middle of the circle."))],
         (Hole { d }, Hole { d: e }) if (d - e).abs() <= 0.05 * d.max(e) + 0.05 => vec![
-            g(is(Kind::Turning), 0.6, format!("Two holes of {} mm: a pin through both makes a hinge.", small(d.min(e)))),
-            g(is(Kind::Rigid), 0.5, "With a tight bolt, or with a second pair of holes, they are held firmly.".into()),
+            g(is(Kind::Turning), 0.6, say!("Two holes of {} mm: a pin through both makes a hinge.", small(d.min(e)))),
+            g(is(Kind::Rigid), 0.5, say!("With a tight bolt, or with a second pair of holes, they are held firmly.")),
         ],
         (Slot { width, length }, other) | (other, Slot { width, length }) if matches!(other, Shaft { .. } | Hole { .. } | Thread { .. }) => {
             let d = match other { Shaft { d } | Hole { d } | Thread { d, .. } => d, _ => width };
@@ -246,26 +247,26 @@ fn guesses(a: &Connector, b: &Connector) -> Vec<Guess> {
             let fits = d <= width + 1e-6;
             let firm = if matches!(other, Shaft { .. }) { 0.3 } else { 0.55 };
             vec![
-                g(ask.limits(-far, far), if fits { 0.9 } else { 0.4 }, if fits { format!("A pin of {} mm in a slot of {} mm slides {} mm along it and turns.", small(d), small(width), num(2.0 * far)) } else { format!("The pin of {} mm is thicker than the slot of {} mm.", small(d), small(width)) }),
-                g(is(Kind::Rigid), firm, "With a tight bolt it stays where it is put.".into()),
+                g(ask.limits(-far, far), if fits { 0.9 } else { 0.4 }, if fits { say!("A pin of {} mm in a slot of {} mm slides {} mm along it and turns.", small(d), small(width), num(2.0 * far)) } else { say!("The pin of {} mm is thicker than the slot of {} mm.", small(d), small(width)) }),
+                g(is(Kind::Rigid), firm, say!("With a tight bolt it stays where it is put.")),
             ]
         }
-        (Ball { d }, Socket { d: s }) | (Socket { d: s }, Ball { d }) => vec![g(is(Kind::Ball), 0.95, if (d - s).abs() <= 0.1 * d.max(s) { format!("A ball of {} mm in its socket turns every way.", small(d)) } else { format!("A ball turns every way, though {} mm and {} mm do not match well.", small(d), small(s)) })],
-        (Ball { .. } | Socket { .. }, _) | (_, Ball { .. } | Socket { .. }) => vec![g(is(Kind::Ball), 0.7, "A ball turns every way about its middle.".into()), g(is(Kind::Rigid), 0.3, "Glued on it does not move.".into())],
+        (Ball { d }, Socket { d: s }) | (Socket { d: s }, Ball { d }) => vec![g(is(Kind::Ball), 0.95, if (d - s).abs() <= 0.1 * d.max(s) { say!("A ball of {} mm in its socket turns every way.", small(d)) } else { say!("A ball turns every way, though {} mm and {} mm do not match well.", small(d), small(s)) })],
+        (Ball { .. } | Socket { .. }, _) | (_, Ball { .. } | Socket { .. }) => vec![g(is(Kind::Ball), 0.7, say!("A ball turns every way about its middle.")), g(is(Kind::Rigid), 0.3, say!("Glued on it does not move."))],
         (Thread { d, pitch, inner }, Thread { d: e, pitch: q, inner: i }) if inner != i => {
             let match_ = (d - e).abs() < 0.05 * d.max(e) && (pitch - q).abs() < 0.02 * pitch.abs().max(q.abs());
             vec![
-                g(is(Kind::Screw { pitch }), if match_ { 0.8 } else { 0.35 }, if match_ { format!("An outer thread in an inner one, both M{} with {} mm for each turn.", num(d), num(pitch)) } else { "An outer thread in an inner one, but their sizes do not match.".into() }),
-                g(is(Kind::Rigid), 0.6, "Screwed tight it does not move any more.".into()),
+                g(is(Kind::Screw { pitch }), if match_ { 0.8 } else { 0.35 }, if match_ { say!("An outer thread in an inner one, both M{} with {} mm for each turn.", num(d), num(pitch)) } else { say!("An outer thread in an inner one, but their sizes do not match.") }),
+                g(is(Kind::Rigid), 0.6, say!("Screwed tight it does not move any more.")),
             ]
         }
-        (Thread { .. }, Hole { .. } | Flat | Thread { .. }) | (Hole { .. } | Flat, Thread { .. }) => vec![g(is(Kind::Rigid), 0.7, "A screw holds things firmly.".into()), g(is(Kind::Turning), 0.35, "A screw can also be the axis of a hinge.".into())],
-        (Flat, Flat) => vec![g(is(Kind::Rigid), 0.55, "Two flat faces on each other: most parts are fixed that way.".into()), g(is(Kind::Flat), 0.5, "If nothing holds them they slide on each other and turn.".into()), g(is(Kind::Sliding), 0.15, "On a rail it would slide one way only, along the axis of the first one.".into())],
-        (Edge, Edge) => vec![g(is(Kind::Turning), 0.6, "Two edges on one line are like a hinge.".into()), g(is(Kind::Sliding), 0.4, "Or one slides along the other.".into()), g(is(Kind::Rigid), 0.3, "Glued together they do not move.".into())],
-        (Shaft { .. }, Shaft { .. }) => vec![g(is(Kind::Rigid), 0.6, "Two shafts on one axis: a coupling holds them together.".into()), g(is(Kind::Turning), 0.4, "Or each turns by itself.".into())],
-        (Hole { .. }, Hole { .. }) => vec![g(is(Kind::Turning), 0.5, "Two round holes on one axis: something round between them turns.".into()), g(is(Kind::Rigid), 0.45, "Or it is held firmly.".into())],
-        (Shaft { .. } | Hole { .. }, Flat) | (Flat, Shaft { .. } | Hole { .. }) => vec![g(is(Kind::Rigid), 0.6, "Something round that stands on a flat face is mostly fixed there.".into()), g(is(Kind::Turning), 0.4, "It could also turn about its axis.".into())],
-        (Point, Point) => vec![g(is(Kind::Rigid), 0.45, "Two points on each other, and both parts keep their directions.".into()), g(is(Kind::Ball), 0.4, "Two points on each other alone still let it turn every way.".into())],
-        _ => vec![g(is(Kind::Rigid), 0.4, "Nothing tells what is meant, and most parts are fixed.".into()), g(is(Kind::Turning), 0.3, "It could also turn about the axis.".into())],
+        (Thread { .. }, Hole { .. } | Flat | Thread { .. }) | (Hole { .. } | Flat, Thread { .. }) => vec![g(is(Kind::Rigid), 0.7, say!("A screw holds things firmly.")), g(is(Kind::Turning), 0.35, say!("A screw can also be the axis of a hinge."))],
+        (Flat, Flat) => vec![g(is(Kind::Rigid), 0.55, say!("Two flat faces on each other: most parts are fixed that way.")), g(is(Kind::Flat), 0.5, say!("If nothing holds them they slide on each other and turn.")), g(is(Kind::Sliding), 0.15, say!("On a rail it would slide one way only, along the axis of the first one."))],
+        (Edge, Edge) => vec![g(is(Kind::Turning), 0.6, say!("Two edges on one line are like a hinge.")), g(is(Kind::Sliding), 0.4, say!("Or one slides along the other.")), g(is(Kind::Rigid), 0.3, say!("Glued together they do not move."))],
+        (Shaft { .. }, Shaft { .. }) => vec![g(is(Kind::Rigid), 0.6, say!("Two shafts on one axis: a coupling holds them together.")), g(is(Kind::Turning), 0.4, say!("Or each turns by itself."))],
+        (Hole { .. }, Hole { .. }) => vec![g(is(Kind::Turning), 0.5, say!("Two round holes on one axis: something round between them turns.")), g(is(Kind::Rigid), 0.45, say!("Or it is held firmly."))],
+        (Shaft { .. } | Hole { .. }, Flat) | (Flat, Shaft { .. } | Hole { .. }) => vec![g(is(Kind::Rigid), 0.6, say!("Something round that stands on a flat face is mostly fixed there.")), g(is(Kind::Turning), 0.4, say!("It could also turn about its axis."))],
+        (Point, Point) => vec![g(is(Kind::Rigid), 0.45, say!("Two points on each other, and both parts keep their directions.")), g(is(Kind::Ball), 0.4, say!("Two points on each other alone still let it turn every way."))],
+        _ => vec![g(is(Kind::Rigid), 0.4, say!("Nothing tells what is meant, and most parts are fixed.")), g(is(Kind::Turning), 0.3, say!("It could also turn about the axis."))],
     }
 }

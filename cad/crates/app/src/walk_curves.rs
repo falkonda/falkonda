@@ -26,7 +26,7 @@ impl Desk {
     /// The middle of the curve that is there.
     pub fn halfway(&self) -> (f64, f64) { let p = self.shape().at(0.5).0; (p.x, p.y) }
     /// The words stand somewhere, also in the middle of a text.
-    fn shows(&self, words: &str) -> bool { self.s.f.ui.tree.n.iter().any(|e| matches!(&e.kind, app_ui::el::Kind::Text(q) if q.spans.iter().map(|s| s.text.as_str()).collect::<String>().contains(words))) }
+    pub fn shows(&self, words: &str) -> bool { self.s.f.ui.tree.n.iter().any(|e| matches!(&e.kind, app_ui::el::Kind::Text(q) if q.spans.iter().map(|s| s.text.as_str()).collect::<String>().contains(words))) }
     fn has(&self, f: impl Fn(&ConKind) -> bool) -> bool { self.draft().constraints().iter().any(|c| f(&c.kind)) }
 }
 
@@ -150,7 +150,7 @@ fn a_conic_between_two_lines() {
     d.go("key L").click(-30.0, -20.0).click(-30.0, 0.0).go("key Esc").click(0.0, 20.0).click(30.0, 20.0).go("key Esc; key Esc");
     // it leaves both lines smoothly where the pointer comes near that corner
     d.take_pen("conic").click(-30.0, 0.0).click(0.0, 20.0).hover(-29.6, 19.5);
-    assert_eq!(d.app().pointer_word().map(|w| w.0).as_deref(), Some("Smooth at both ends"));
+    assert_eq!(d.app().pointer_word().map(|w| String::from(w.0)).as_deref(), Some("Smooth at both ends"));
     d.click(-29.6, 19.5).hover(-22.0, 13.0).go("type 0.5; key Enter; key Esc; key Esc");
     let id = d.curve();
     assert!((d.draft().rho(id).unwrap() - 0.5).abs() < 1e-9, "{}", d.told());

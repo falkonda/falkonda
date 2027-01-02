@@ -3,6 +3,7 @@
 use crate::plan::{Hold, Op, Plan, Side, Zero};
 use crate::tools::{Control, Tool, num};
 use crate::way::Go;
+use ecad_say::{Said, say};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct File { /** Without its ending. */ pub name: String, pub text: String, pub side: usize, /** Which tools it uses, by their numbers in `tools`. */ pub tools: Vec<usize>, /** The line where each step begins, and which step. */ pub steps: Vec<(usize, String)> }
@@ -59,12 +60,12 @@ impl Out {
 fn wrap(s: &str, most: usize) -> Vec<String> { let mut l = vec![String::new()]; for w in s.split(' ') { let n = l.len() - 1; if !l[n].is_empty() && l[n].len() + 1 + w.len() > most { l.push(w.into()); } else { if !l[n].is_empty() { l[n].push(' '); } l[n].push_str(w); } } l }
 
 /// Where the zero point is, in words.
-pub fn zero_say(p: &Plan, i: usize) -> String {
+pub fn zero_say(p: &Plan, i: usize) -> Said {
     let s = &p.sides[i];
     let sheet = p.hold == Hold::Board;
-    let xy = match (p.job.zero, i) { (Zero::Middle, _) => "the middle of the part".to_string(), (_, 0) => format!("the front left corner of the {}", if sheet { "plate" } else { "block" }), _ if sheet => "the back left corner of the plate, the same corner as before".into(), _ => "the front left corner of the finished part".into() };
-    let z = if s.zero[2] == s.lo[2] { if sheet { "the board under the plate".to_string() } else if i > 0 { "what the part rests on".into() } else { "what the block rests on".into() } } else { format!("the top of the {}", if sheet { "plate" } else { "block" }) };
-    format!("X and Y 0 at {xy}, Z 0 at {z}")
+    let xy = match (p.job.zero, i) { (Zero::Middle, _) => say!("X and Y 0 at the middle of the part"), (_, 0) if sheet => say!("X and Y 0 at the front left corner of the plate"), (_, 0) => say!("X and Y 0 at the front left corner of the block"), _ if sheet => say!("X and Y 0 at the back left corner of the plate, the same corner as before"), _ => say!("X and Y 0 at the front left corner of the finished part") };
+    let z = if s.zero[2] == s.lo[2] { if sheet { say!("Z 0 at the board under the plate") } else if i > 0 { say!("Z 0 at what the part rests on") } else { say!("Z 0 at what the block rests on") } } else if sheet { say!("Z 0 at the top of the plate") } else { say!("Z 0 at the top of the block") };
+    xy.then(z, ", ")
 }
 
 /// Every file that the machine needs, in the order they are run.
@@ -84,7 +85,7 @@ pub fn write(p: &Plan, name: &str) -> Vec<File> {
         for (k, g) in files.into_iter().enumerate() {
             let of = |o: &Op| all.iter().position(|t| *t == o.tool).unwrap_or(0);
             let used: Vec<usize> = { let mut u: Vec<usize> = g.iter().map(|g| of(g[0])).collect(); u.sort_unstable(); u.dedup(); u };
-            let n = if many > 1 { format!("{name}{side} {} {}", k + 1, plain(&g[0][0].tool.name().replace('°', ""))) } else { format!("{name}{side}") };
+            let n = if many > 1 { format!("{name}{side} {} {}", k + 1, plain(&g[0][0].tool.name().english().replace('°', ""))) } else { format!("{name}{side}") };
             let (text, steps) = text(p, s, i, name, &all, &g, (k + 1, many));
             l.push(File { name: n, text, side: i, tools: used, steps });
         }
@@ -102,8 +103,8 @@ fn text(p: &Plan, s: &Side, i: usize, name: &str, all: &[Tool], groups: &[Vec<&O
     o.say(&format!("Made by Falkonda for {}", m.name));
     o.say("Try it in the air first, with a hand on the stop button");
     o.say(&format!("Block {} x {} x {} mm, {}", num(s.hi[0] - s.lo[0], 2), num(s.hi[1] - s.lo[1], 2), num(s.hi[2] - s.lo[2], 2), p.job.stuff.name));
-    o.say(&zero_say(p, i));
-    for g in groups { let t = &g[0].tool; o.say(&format!("T{} {}, sticks out {} mm", no_of(t), t.name(), num(out(s, t), 0))); }
+    o.say(zero_say(p, i).english());
+    for g in groups { let t = &g[0].tool; o.say(&format!("T{} {}, sticks out {} mm", no_of(t), t.name().english(), num(out(s, t), 0))); }
     // how high it goes above the zero point
     let safe = s.safe - s.zero[2];
     match c {
@@ -131,7 +132,7 @@ fn text(p: &Plan, s: &Side, i: usize, name: &str, all: &[Tool], groups: &[Vec<&O
             Control::Siemens => { o.line(&format!("T{id}")); o.line("M6"); o.line(&format!("{turns} M3 D1")); o.line(&format!("G0 X{} Y{}", no(at[0]), no(at[1]))); o.line(&format!("G0 Z{}", no(safe))); }
         }
         o.last = [f64::NAN, f64::NAN, (safe * 1000.0).round() / 1000.0];
-        for op in g { o.word = ""; o.steps.push((o.t.matches('\n').count(), op.id.clone())); o.say(op.step.name()); o.moves(op, s.zero); }
+        for op in g { o.word = ""; o.steps.push((o.t.matches('\n').count(), op.id.clone())); o.say(op.step.name().english()); o.moves(op, s.zero); }
     }
     match c {
         Control::Grbl | Control::Mach | Control::LinuxCnc => { o.line(&format!("G0 Z{}", no(safe))); o.line("M5"); o.line(if c == Control::Grbl { "M2" } else { "M30" }); }

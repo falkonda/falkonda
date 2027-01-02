@@ -1,5 +1,6 @@
 //! How an assembly goes together: the order is worked out beside the window from what is in the way of what, and shown on the stage step by
 //! step. Whoever wants another order drags a step to another place. The pages for it are in `howto_view`, the files in `howto_out`.
+use ecad_say::{say};
 use super::howto_parts::{of_norm, of_shape};
 use super::{Asm, Piece};
 use crate::app::App;
@@ -135,7 +136,7 @@ pub struct Ask { pub units: Vec<Unit>, pub ids: Vec<Id>, pub kinds: HashMap<u64,
 
 impl Asm {
     /// How everything stands, as one number: another one means that the order may be another.
-    fn howto_stamp(&self) -> u64 {
+    pub(super) fn howto_stamp(&self) -> u64 {
         let mut h = DefaultHasher::new();
         for c in self.doc.cables.values().filter(|c| !c.hide) { c.name.hash(&mut h); }
         for p in &self.pieces {
@@ -180,9 +181,11 @@ impl App {
             let p = &a.pieces[g[0]];
             let of = self.works.iter().find(|w| w.id == p.which.0);
             let norm = of.and_then(|w| w.part.is_norm()).map(|n| n.1);
-            let size = p.which.1.and_then(|r| of?.part.variants.get(r)).map_or(String::new(), |v| format!(", {}", v.name));
-            let plain = match (p.only, of) { (Some(b), Some(w)) => app_film::same::one_of_many(&w.body_name(b)).to_string(), (None, Some(w)) => w.part.name.clone(), _ => a.name(p.comp) };
-            let name = format!("{}{size}", plain.trim());
+            let size = p.which.1.and_then(|r| of?.part.size_no(r)).map_or(String::new(), |v| format!(", {}", v.name));
+            let plain = match (p.only, of) { (Some(b), Some(w)) => app_film::same::one_of_many(w.body_name(b).english()).to_string(), (None, Some(w)) => w.part.name.clone(), _ => a.name(p.comp).english().into() };
+            // whoever builds it has to take the right hand of the two
+            let hand = if p.which.2 && self.shapes.done.get(&p.which).is_none_or(|s| s.turn(p.only).is_none()) { ", mirrored" } else { "" };
+            let name = format!("{}{size}{hand}", plain.trim());
             let bodies: Vec<Body> = g.iter().map(|i| { let q = &a.pieces[*i]; Body { skin: q.is().skin.clone(), place: place(q) } }).collect();
             let t = place(p);
             let mut h = norm.map_or_else(|| of_shape(&name, &bodies), of_norm);
@@ -209,14 +212,16 @@ impl App {
     pub fn howto(&self) -> Option<&Page> { self.asm()?.howto.as_ref() }
     pub fn howto_mut(&mut self) -> Option<&mut Page> { self.asm_mut()?.howto.as_mut() }
     pub fn open_howto(&mut self) {
-        let Some(a) = self.asm() else { self.tell("Open an assembly first", None); return };
-        if a.pieces.is_empty() { self.tell("Put some parts in first", None); return; }
+        let Some(a) = self.asm() else { self.tell(say!("Open an assembly first"), None); return };
+        if a.pieces.is_empty() { self.tell(say!("Put some parts in first"), None); return; }
+        self.close_trial();
         self.asm_halt();
         self.close_norms();
         self.close_fasten();
         self.close_run();
+        self.close_stack();
         self.asm_pick(None, false);
-        if let Some(a) = self.asm_mut() { (a.cables.making, a.cables.page, a.cables.point) = (None, None, None); (a.joining, a.list, a.explode, a.apart, a.apart_to) = (None, false, false, 0.0, 0.0); if a.howto.is_none() { a.howto = Some(Page::default()); } }
+        if let Some(a) = self.asm_mut() { (a.want, a.swap) = (None, None); (a.cables.making, a.cables.page, a.cables.point) = (None, None, None); (a.joining, a.list, a.explode, a.apart, a.apart_to) = (None, false, false, 0.0, 0.0); if a.howto.is_none() { a.howto = Some(Page::default()); } }
         self.right = true;
         self.sized();
         self.dirty = true;
@@ -339,7 +344,7 @@ impl App {
     /// Changes what is kept. What the program found is written down first, so that all the rest stays as it is.
     pub fn howto_edit(&mut self, f: impl FnOnce(&mut HowTo) -> bool) {
         let Some(p) = self.howto() else { return };
-        if p.busy.is_some() { self.tell("The order is still being worked out", None); return; }
+        if p.busy.is_some() { self.tell(say!("The order is still being worked out"), None); return; }
         let Some(kept) = p.plan.as_ref().map(|p| p.kept()) else { return };
         let mut h = kept;
         if !f(&mut h) { return; }
@@ -367,7 +372,7 @@ impl App {
         let (cam, at) = (w.flight_end(), p.at);
         let v = (((cam.yaw.to_degrees() + 90.0 + 180.0).rem_euclid(360.0) - 180.0).round(), cam.pitch.to_degrees().round());
         self.howto_say(at.0, at.1, |d| d.view = Some(v));
-        self.tell_done("The step is drawn from here now");
+        self.tell_done(say!("The step is drawn from here now"));
     }
     /// Forgets what was changed.
     pub fn howto_anew(&mut self) { self.asm_edit(|d| { d.howto = HowTo::default(); Ok(()) }); self.howto_tick(0.0); }
@@ -378,7 +383,7 @@ impl App {
         let id = self.here;
         self.worker.later(move |_| {
             let to = plan.world.better(&plan.chapters, c, s);
-            move |a: &mut App| { if a.here != id || a.howto().and_then(|p| p.plan.as_ref()).is_none_or(|p| !Arc::ptr_eq(p, &plan)) { return; } match to { Some(k) => { a.howto_shift(part, s, k); a.tell_done("It has a place now where it gets in"); } None => a.tell("There is no place for it where nothing is in the way. Drag what is in the way behind it", None) } }
+            move |a: &mut App| { if a.here != id || a.howto().and_then(|p| p.plan.as_ref()).is_none_or(|p| !Arc::ptr_eq(p, &plan)) { return; } match to { Some(k) => { a.howto_shift(part, s, k); a.tell_done(say!("It has a place now where it gets in")); } None => a.tell(say!("There is no place for it where nothing is in the way. Drag what is in the way behind it"), None) } }
         });
     }
 }
@@ -475,7 +480,7 @@ impl Work {
         let Some(g) = p.page() else { return };
         let (yaw, pitch) = ((g.view.0 - 90.0).to_radians(), g.view.1.to_radians());
         let near = g.near.then(|| p.scene()).flatten().map(|s| s.new.iter().fold(kern_math::Aabb3::EMPTY, |b, m| { let q = p.plan.as_ref().map_or(kern_math::Aabb3::EMPTY, |p| p.world.boxes[m.unit]); if q.is_empty() { b } else { b.union(q).union(kern_math::Aabb3 { min: q.min + m.by, max: q.max + m.by }) } }));
-        let to = match near { Some(b) if !b.is_empty() => app_stage::Cam { yaw, pitch, fov: app_stage::cam::DEEP, ..self.scene.cam }.fit(b, f64::from(self.room.w), f64::from(self.room.h), [0.0; 4], 2.4), _ => self.best(yaw, pitch, app_stage::cam::DEEP) };
+        let to = match near { Some(b) if !b.is_empty() => app_stage::Cam { yaw, pitch, fov: app_stage::cam::DEEP, roll: 0.0, ..self.scene.cam }.fit(b, f64::from(self.room.w), f64::from(self.room.h), [0.0; 4], 2.4), _ => self.best(yaw, pitch, app_stage::cam::DEEP) };
         self.own_view = false;
         self.fly(to, now, ms);
     }

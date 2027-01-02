@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 07:43:39 +0000
+Subject: [PATCH] occt-intss: a line between two surfaces that become parallel
+ reaches their border
+
+Where two surfaces become parallel towards their common border, the walk along their line ends a little earlier. The end was moved
+onto the border within a thousandth of the smallest range, but never more than 0.001, also where the range is 30 mm. A line that
+ended 0.00102 mm before the border lay inside of both faces and did not divide them, and joins and cuts of a twisted bar with its
+mirror image came out wrong. It is a hundredth at most now, and the point is checked as before.
+---
+ crates/occt-intss/src/intwalk/pwalking_boundary.rs | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/crates/occt-intss/src/intwalk/pwalking_boundary.rs b/crates/occt-intss/src/intwalk/pwalking_boundary.rs
+index 19cd817..7f5d268 100644
+--- a/crates/occt-intss/src/intwalk/pwalking_boundary.rs
++++ b/crates/occt-intss/src/intwalk/pwalking_boundary.rs
+@@ -418,7 +418,10 @@ impl PWalking<'_> {
+         let v2b_first = s2.first_v_parameter();
+         let v2b_last = s2.last_v_parameter();
+         let smin = super::smin;
+-        let mut tol = 1.0;
++        // Departure from OCCT, which takes 1.0 here. Where two surfaces become parallel towards their common border, the
++        // walk ends a little earlier: 0.00102 mm before the end of a twisted bar that met its mirror image. The line then
++        // ended inside of both faces and did not divide them. What is added below is a point of both surfaces all the same.
++        let mut tol = 10.0;
+         tol = smin(tol, u1b_last - u1b_first);
+         tol = smin(tol, u2b_last - u2b_first);
+         tol = smin(tol, v1b_last - v1b_first);

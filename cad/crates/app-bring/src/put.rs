@@ -1,4 +1,5 @@
 //! Brings a drawing into a sketch.
+use ecad_say::{Said, say};
 use crate::Drawing;
 use crate::shape::{Place, Shape};
 use app_sketch::{ConKind, Entity, EntityId, FAR, PointId, Point2, Sketch, Span};
@@ -106,7 +107,7 @@ impl Drawing {
     }
 
     /// Draws it into a sketch. Nothing that is there already changes; ends join only among themselves.
-    pub fn put(&self, sk: &mut Sketch, w: &Way) -> Result<Put, String> {
+    pub fn put(&self, sk: &mut Sketch, w: &Way) -> Result<Put, Said> {
         let place = self.place(w);
         let gap = w.gap.clamp(1e-6, 1.0);
         let mut out = Put::default();
@@ -124,7 +125,7 @@ impl Drawing {
         } }
         lines.extend(all(&self.lines[at..]));
         let far = lines.iter().map(|l| l.0.bounds()).fold(0.0, |m: f64, (a, b)| [a.x, a.y, b.x, b.y].iter().fold(m, |m, v| m.max(v.abs())));
-        if far > FAR { return Err(if w.at == Corner::File { "It lies too far from the origin. Put its middle there instead".into() } else { "It is too large. Choose another unit".into() }); }
+        if far > FAR { return Err(if w.at == Corner::File { say!("It lies too far from the origin. Put its middle there instead") } else { say!("It is too large. Choose another unit") }); }
         for (s, help) in lines {
             // solid lines and helper lines may lie on each other
             let mut key = same(&s, gap);
@@ -176,7 +177,7 @@ impl Drawing {
             if help { for e in &new { t.set_help(*e, true); } }
             out.ents.extend(new);
         }
-        if out.ents.is_empty() { return Err(if w.on.iter().all(|o| !o) { "Switch on a layer".into() } else { "It is too small to be drawn. Choose another unit".into() }); }
+        if out.ents.is_empty() { return Err(if w.on.iter().all(|o| !o) { say!("Switch on a layer") } else { say!("It is too small to be drawn. Choose another unit") }); }
         if w.rules && out.ents.len() <= RULED {
             let mut q = t.clone();
             out.rules = hold(&mut q, &out.ents);

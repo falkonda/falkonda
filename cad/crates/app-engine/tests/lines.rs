@@ -19,14 +19,14 @@ fn sizes<'a>(l: impl Iterator<Item = &'a Body>) -> Vec<(f64, f64)> {
 impl Talk {
     fn new() -> Self { Self { eng: Engine::default(), run: Runner::new(Occt), part: Part::new("Talk"), lines: vec![] } }
     fn built(&self) -> Built { self.eng.build(&self.part, &Order::default()).unwrap() }
-    fn read(&self, line: &str) -> Result<Said, String> { let b = self.built(); read(&self.eng, &self.part, &b, &write(&self.eng, &self.part, &b), line) }
+    fn read(&self, line: &str) -> Result<Said, String> { let b = self.built(); read(&self.eng, &self.part, &b, &write(&self.eng, &self.part, &b), line).map_err(String::from) }
     /// Types a line. What it makes is only kept if it works.
     fn say(&mut self, line: &str) -> Result<String, String> {
         let Said::Part { part, made, on, say } = self.read(line)? else { return Err("that is no step".into()) };
         checked(&self.eng, &part, &made, &on, &Order::default()).unwrap()?;
         self.part = *part;
         self.lines.push(line.into());
-        Ok(say)
+        Ok(say.into())
     }
     /// Types a line and holds the part against the language.
     #[track_caller]
@@ -186,7 +186,7 @@ fn a_blind_hole_ends_in_a_tip() {
 fn what_does_not_work_says_why() {
     let mut t = all(&["b=box(20,20,5)", "b+=cylinder(5,10,name=\"pin\").at(0,0,5)"]);
     t.both("b.fillet(1,\"pin\",top)");
-    let mut no = |l: &str, w: &str| { let e = t.say(l).unwrap_err(); assert!(e.contains(w), "{l}: {e}"); };
+    let mut no = |l: &str, w: &str| { let e = t.say(l).unwrap_err(); assert!(e.contains(w), "{l}: {e:?}"); };
     no("b.fillet(20,Z)", "does not fit");
     no("b.fillet(1,Z,smooth=3)", "True or False");
     no("b.fillet(1,\"pan\")", "No step is called pan. There are");
@@ -216,7 +216,7 @@ fn questions_are_answered() {
     assert!(matches!(t.read("b.size"), Ok(Said::Fact(Fact::Size(s))) if (s.y - 30.0).abs() < 1e-6));
     assert!(matches!(t.read("2+3*4"), Ok(Said::Fact(Fact::Number(14.0)))));
     let Ok(Said::Picks { on, say }) = t.read("b.edges(\"screws\",top)") else { panic!() };
-    assert_eq!((on.len(), say.as_str()), (3, "3 edges: 3 circle r 2"));
+    assert_eq!((on.len(), say.english()), (3, "3 edges: 3 circle r 2"));
     assert!(matches!(t.read("b.faces(round).count"), Ok(Said::Fact(Fact::Number(3.0)))));
     let b = t.built();
     let mut run = Runner::new(Occt);
@@ -227,7 +227,7 @@ fn questions_are_answered() {
     assert_eq!(q("b.edges(\"screws\",bottom).count+1").unwrap(), "4");
     assert!(q("b.inside(0,0)").is_ok());
     let e = q("dist(b,box(3,3))").unwrap_err();
-    assert!(e.contains("Box needs h"), "{e}");
+    assert!(e.contains("Box needs h"), "{e:?}");
     let _ = &mut t;
 }
 
